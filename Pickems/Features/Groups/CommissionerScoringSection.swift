@@ -192,6 +192,7 @@ struct CommissionerScoringSection: View {
     /// The form's unsaved rules. Kept in step so Save can't write the old type back.
     @Binding var rules: GroupRules
     var model: CommissionerScoringSwitch
+    var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
     var body: some View {
         Section {
@@ -269,7 +270,7 @@ struct CommissionerScoringSection: View {
             }
         }
         .disabled(model.isSwitching)
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.scoringLeagueType, active: highlightedSearchRow)
     }
 
     /// Shown only while this week is scored differently from the league (e.g. after Start next week).

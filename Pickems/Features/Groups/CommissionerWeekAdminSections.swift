@@ -15,6 +15,26 @@ struct CommissionerWeekAdminSections: View {
     var managePicks: (GroupMember, WeekSummary, [SlateGame]) -> Void = { _, _, _ in }
     /// Hub chevron — full member list on a sub-page, not inline on the hub.
     var openManagePickemsHub: (WeekSummary) -> Void = { _ in }
+    var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
+    @Binding var userChosenWeekId: String?
+
+    init(
+        group: PickemGroup,
+        present: @escaping (CommissionerSheetRequest) -> Void,
+        onReopenSelectionsConfirmed: @escaping (WeekSummary) -> Void = { _ in },
+        managePicks: @escaping (GroupMember, WeekSummary, [SlateGame]) -> Void = { _, _, _ in },
+        openManagePickemsHub: @escaping (WeekSummary) -> Void = { _ in },
+        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil,
+        userChosenWeekId: Binding<String?> = .constant(nil)
+    ) {
+        self.group = group
+        self.present = present
+        self.onReopenSelectionsConfirmed = onReopenSelectionsConfirmed
+        self.managePicks = managePicks
+        self.openManagePickemsHub = openManagePickemsHub
+        self.highlightedSearchRow = highlightedSearchRow
+        _userChosenWeekId = userChosenWeekId
+    }
 
     private var picksVM: PicksViewModel { appState.picksViewModel }
     private var groupId: String { group.id }
@@ -38,9 +58,6 @@ struct CommissionerWeekAdminSections: View {
     private var uniqueGames: Int {
         Set(pinnedNominations.map(\.espnEventId) + pinnedSlate.map(\.espnEventId)).count
     }
-
-    /// Set synchronously on chip tap so late commissioner week loads cannot snap back.
-    @State private var userChosenWeekId: String?
 
     private var observedWeek: WeekSummary? {
         guard appState.groupService.currentWeekGroupId == groupId else { return nil }
@@ -290,6 +307,7 @@ struct CommissionerWeekAdminSections: View {
             .buttonStyle(.plain)
             .modifier(phaseActionRowStyle)
             .accessibilityLabel(pickAllTitle)
+            .commissionerSearchHighlight(.thisWeekSkipSelections, active: highlightedSearchRow)
         }
     }
 
@@ -311,6 +329,7 @@ struct CommissionerWeekAdminSections: View {
             ) {
                 openManagePickemsHub(week)
             }
+            .commissionerSearchHighlight(.thisWeekManagePickems, active: highlightedSearchRow)
         }
     }
 
@@ -411,7 +430,7 @@ struct CommissionerWeekAdminSections: View {
         }
         .disabled(reopenDisabled)
         .foregroundStyle(theme.accent)
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.thisWeekReopenSelections, active: highlightedSearchRow)
     }
 
     private func confirmReopenSelections(_ tappedWeek: WeekSummary) {
@@ -469,6 +488,7 @@ struct CommissionerWeekAdminSections: View {
             ) {
                 present(.selections(week))
             }
+            .commissionerSearchHighlight(.thisWeekSelections, active: highlightedSearchRow)
         }
         if canShowSlate(week) {
             CommissionerAdminRow(
@@ -479,6 +499,7 @@ struct CommissionerWeekAdminSections: View {
             ) {
                 present(.slate(week))
             }
+            .commissionerSearchHighlight(.thisWeekSlate, active: highlightedSearchRow)
         }
     }
 
@@ -527,13 +548,14 @@ struct CommissionerWeekAdminSections: View {
         ) {
             present(.selectionDeadline(week))
         }
+        .commissionerSearchHighlight(.thisWeekSelectionDeadline, active: highlightedSearchRow)
     }
 
     private func setSelectionDeadlineButton(_ week: WeekSummary) -> some View {
         Button("Set Selection Deadline") {
             present(.selectionDeadline(week))
         }
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.thisWeekSelectionDeadline, active: highlightedSearchRow)
     }
 
     @ViewBuilder
@@ -563,13 +585,14 @@ struct CommissionerWeekAdminSections: View {
         ) {
             present(.pickDeadline(week))
         }
+        .commissionerSearchHighlight(.thisWeekPickemsDeadline, active: highlightedSearchRow)
     }
 
     private func reopenPickemsButton(_ week: WeekSummary) -> some View {
         Button("Reopen Pickems") {
             present(.pickDeadline(week))
         }
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.thisWeekReopenPickems, active: highlightedSearchRow)
     }
 
     private func rollingPickemsDeadlineButton(_ week: WeekSummary) -> some View {
@@ -577,14 +600,14 @@ struct CommissionerWeekAdminSections: View {
             present(.pickDeadline(week))
         }
         .foregroundStyle(theme.accent)
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.thisWeekLockRemaining, active: highlightedSearchRow)
     }
 
     private func setPickemsDeadlineButton(_ week: WeekSummary) -> some View {
         Button("Set Pickems Deadline") {
             present(.pickDeadline(week))
         }
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.thisWeekPickemsDeadline, active: highlightedSearchRow)
     }
 
     @ViewBuilder
@@ -623,7 +646,7 @@ struct CommissionerWeekAdminSections: View {
                             "\(tieGroupTitle(group)), \(LeagueWeekRecapGenerator.joinNames(group.map(\.displayName))). Rank."
                         )
                         .accessibilityHint("Opens a list. Drag to set This Week order, then save.")
-                        .listRowBackground(PickemsColors.cardBackground)
+                        .commissionerSearchHighlight(.thisWeekResolveTies, active: highlightedSearchRow)
                     }
                 } header: {
                     HStack {
