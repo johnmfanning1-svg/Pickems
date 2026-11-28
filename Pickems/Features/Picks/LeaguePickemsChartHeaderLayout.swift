@@ -1,5 +1,8 @@
 import CoreGraphics
 import SwiftUI
+#if DEBUG
+import UIKit
+#endif
 
 /// Placement rules for league Pickems chart header accessories (expand / share).
 enum LeaguePickemsChartHeaderLayout {
@@ -61,6 +64,7 @@ enum LeaguePickemsChartHeaderLayout {
     }
 }
 
+#if DEBUG
 // MARK: - UIKit anchors (unit tests traverse `UIView.accessibilityIdentifier`)
 
 final class LeaguePickemsChartHeaderAnchorView: UIView {}
@@ -101,9 +105,15 @@ private struct LeaguePickemsChartHeaderLayoutAnchorModifier: ViewModifier {
         }
     }
 }
+#endif
 
 extension View {
+    @ViewBuilder
     func leaguePickemsChartHeaderLayoutAnchor(_ identifier: String) -> some View {
+#if DEBUG
         modifier(LeaguePickemsChartHeaderLayoutAnchorModifier(identifier: identifier))
+#else
+        self
+#endif
     }
 }
