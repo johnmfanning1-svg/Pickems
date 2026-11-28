@@ -44,6 +44,8 @@ struct CommissionerSettingsView: View {
     @State private var settingsSearchText = ""
     @State private var searchHighlightRow: CommissionerSettingsSearchIndex.RowID?
     @State private var retainSearchHighlightOnQueryClear = false
+    @State private var adminUserChosenWeekId: String?
+    @State private var scrollToSearchHighlight: CommissionerSettingsSearchIndex.RowID?
 
     @FocusState private var codeFieldFocused: Bool
 
@@ -147,33 +149,34 @@ struct CommissionerSettingsView: View {
                         .listRowBackground(PickemsColors.cardBackground)
                 }
             }
+            CommissionerWeekAdminSections(
+                group: group,
+                present: { (request: CommissionerSheetRequest) in presentCommissionerSheet(request) },
+                onReopenSelectionsConfirmed: { (week: WeekSummary) in presentReopenSelectionDeadline(week) },
+                managePicks: { (member: GroupMember, week: WeekSummary, slate: [SlateGame]) in
+                    capturedPicksMember = member
+                    capturedPicksWeek = week
+                    capturedPicksSlate = slate
+                    picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
+                },
+                openManagePickemsHub: { (week: WeekSummary) in
+                    managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
+                },
+                highlightedSearchRow: searchHighlightRow,
+                userChosenWeekId: $adminUserChosenWeekId
+            )
+            .hidden(isSearchingSettings)
+            .accessibilityHidden(isSearchingSettings)
             if isSearchingSettings {
                 settingsSearchResultsSection
-            } else {
-                CommissionerWeekAdminSections(
-                    group: group,
-                    present: { (request: CommissionerSheetRequest) in presentCommissionerSheet(request) },
-                    onReopenSelectionsConfirmed: { (week: WeekSummary) in presentReopenSelectionDeadline(week) },
-                    managePicks: { (member: GroupMember, week: WeekSummary, slate: [SlateGame]) in
-                        capturedPicksMember = member
-                        capturedPicksWeek = week
-                        capturedPicksSlate = slate
-                        picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
-                    },
-                    openManagePickemsHub: { (week: WeekSummary) in
-                        managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
-                    },
-                    highlightedSearchRow: searchHighlightRow
-                )
-                if appState.canOperateWeek, !appState.isCommissioner {
-                    coordinatorPickLockSection
-                }
-                if appState.isCommissioner {
-                    hubCategorySection
-                    hubDangerZoneSection
-                }
+            } else if appState.canOperateWeek, !appState.isCommissioner {
+                coordinatorPickLockSection
+            } else if appState.isCommissioner {
+                hubCategorySection
+                hubDangerZoneSection
             }
         }
+        .scrollPosition(id: $scrollToSearchHighlight, anchor: .center)
         .scrollContentBackground(.hidden)
         .pickemsScreenBackground()
         .navigationTitle(appState.isCommissioner ? "Commissioner Settings" : "Week Operations")
@@ -190,12 +193,26 @@ struct CommissionerSettingsView: View {
         .onChange(of: liveGroup.name) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
         .onChange(of: liveGroup.isPublic) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
         .onChange(of: liveGroup.commissionerOnlyInvites) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+        .onChange(of: searchHighlightRow) { _, row in
+            guard row != nil else {
+                scrollToSearchHighlight = nil
+                return
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                scrollToSearchHighlight = row
+            }
+        }
+        .onChange(of: groupId) { _, _ in
+            adminUserChosenWeekId = nil
+        }
     }
 
     private var settingsSearchResultsSection: some View {
         let groups = CommissionerSettingsSearchIndex.groupedResults(
             query: settingsSearchText,
-            isCommissioner: appState.isCommissioner
+            isCommissioner: appState.isCommissioner,
+            availableThisWeekRows: searchAvailableThisWeekRows
         )
         return Group {
             if groups.isEmpty {
@@ -227,7 +244,80 @@ struct CommissionerSettingsView: View {
         }
     }
 
+    private var settingsAdminWeek: WeekSummary? {
+        let service = appState.groupService
+        let observed = service.currentWeekGroupId == groupId ? service.currentWeek : nil
+        return CommissionerAdminWeekSelection.displayedWeek(
+            userChosenWeekId: adminUserChosenWeekId,
+            observedWeek: observed,
+            commissionerWeeks: service.commissionerAvailableWeeks,
+            weeksBelongToPin: service.commissionerAvailableWeeksBelong(to: groupId)
+        )
+    }
+
+    private var searchAvailableThisWeekRows: Set<CommissionerSettingsSearchIndex.RowID> {
+        let week = settingsAdminWeek
+        let observed = appState.groupService.currentWeekGroupId == groupId
+            ? appState.groupService.currentWeek
+            : nil
+        let ready = CommissionerAdminWeekSelection.adminWeekReadyForWrites(
+            adminWeekId: week?.id,
+            groupObservedWeekId: observed?.id,
+            pickObservingGroupId: appState.pickService.observingGroupId,
+            pickObservedWeekId: appState.pickService.observedWeekId,
+            settingsGroupId: groupId
+        )
+        let skipVisible: Bool = {
+            guard let week, let title = appState.picksViewModel.pickAllEligibleButtonTitle(
+                week: week,
+                appState: appState
+            ) else { return false }
+            return CommissionerWeekActionEligibility.showsSkipSelections(
+                buttonTitle: title,
+                canOperateWeek: appState.canOperateWeek
+            )
+        }()
+        let canManageSelections = week.map {
+            WeekTransition.commissionerCanManageSelections($0) && $0.selectionMode == .member
+        } ?? false
+        let displaySlate = appState.pickService.observingGroupId == groupId
+            ? appState.pickService.displaySlateGames
+            : []
+        let canShowSlate = week.map {
+            !displaySlate.isEmpty
+                && (WeekTransition.isSlateEditable($0) || $0.status == .selection)
+        } ?? false
+        let slate = appState.pickService.observingGroupId == groupId
+            ? appState.pickService.slateGames
+            : []
+        let resolveTies = week.map { w in
+            ready
+                && ScoringEngine.canShowCommissionerTieBreak(
+                    week: w,
+                    games: slate,
+                    tieBreaker: group.rules.tieBreaker
+                )
+                && !ScoringEngine.unresolvedWeeklyTieGroups(
+                    from: appState.rankedStandings(weekly: true)
+                ).isEmpty
+        } ?? false
+        let context = CommissionerSettingsSearchWeekAvailability.makeContext(
+            week: week,
+            group: group,
+            adminWeekReadyForWrites: ready,
+            canOperateWeek: appState.canOperateWeek,
+            skipSelectionsVisible: skipVisible,
+            canManageSelections: canManageSelections,
+            canShowSlate: canShowSlate,
+            resolveTiesVisible: resolveTies
+        )
+        return CommissionerSettingsSearchWeekAvailability.availableThisWeekRows(context)
+    }
+
     private func openSearchResult(_ result: CommissionerSettingsSearchIndex.Result) {
+        guard searchAvailableThisWeekRows.contains(result.rowID)
+            || !CommissionerSettingsSearchWeekAvailability.thisWeekRowIDs.contains(result.rowID)
+        else { return }
         searchHighlightRow = CommissionerSettingsSearchIndex.highlightRow(for: result)
         retainSearchHighlightOnQueryClear = true
         settingsSearchText = ""

@@ -16,6 +16,25 @@ struct CommissionerWeekAdminSections: View {
     /// Hub chevron — full member list on a sub-page, not inline on the hub.
     var openManagePickemsHub: (WeekSummary) -> Void = { _ in }
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
+    @Binding var userChosenWeekId: String?
+
+    init(
+        group: PickemGroup,
+        present: @escaping (CommissionerSheetRequest) -> Void,
+        onReopenSelectionsConfirmed: @escaping (WeekSummary) -> Void = { _ in },
+        managePicks: @escaping (GroupMember, WeekSummary, [SlateGame]) -> Void = { _, _, _ in },
+        openManagePickemsHub: @escaping (WeekSummary) -> Void = { _ in },
+        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil,
+        userChosenWeekId: Binding<String?> = .constant(nil)
+    ) {
+        self.group = group
+        self.present = present
+        self.onReopenSelectionsConfirmed = onReopenSelectionsConfirmed
+        self.managePicks = managePicks
+        self.openManagePickemsHub = openManagePickemsHub
+        self.highlightedSearchRow = highlightedSearchRow
+        _userChosenWeekId = userChosenWeekId
+    }
 
     private var picksVM: PicksViewModel { appState.picksViewModel }
     private var groupId: String { group.id }
@@ -39,9 +58,6 @@ struct CommissionerWeekAdminSections: View {
     private var uniqueGames: Int {
         Set(pinnedNominations.map(\.espnEventId) + pinnedSlate.map(\.espnEventId)).count
     }
-
-    /// Set synchronously on chip tap so late commissioner week loads cannot snap back.
-    @State private var userChosenWeekId: String?
 
     private var observedWeek: WeekSummary? {
         guard appState.groupService.currentWeekGroupId == groupId else { return nil }

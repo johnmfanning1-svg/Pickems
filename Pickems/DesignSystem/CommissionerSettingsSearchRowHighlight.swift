@@ -9,6 +9,7 @@ struct CommissionerSettingsSearchRowHighlight: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .id(rowID)
             .listRowBackground(rowBackground)
             .overlay(alignment: .leading) {
                 if activeID == rowID {

@@ -298,9 +298,16 @@ enum CommissionerSettingsSearchIndex {
     /// Group key is the breadcrumb segment before `›` (area name).
     static func groupedResults(
         query: String,
-        isCommissioner: Bool
+        isCommissioner: Bool,
+        availableThisWeekRows: Set<RowID>? = nil
     ) -> [(area: String, results: [Result])] {
-        let hits = results(query: query, isCommissioner: isCommissioner)
+        var hits = results(query: query, isCommissioner: isCommissioner)
+        if let availableThisWeekRows {
+            hits = CommissionerSettingsSearchWeekAvailability.filterResults(
+                hits,
+                availableThisWeekRows: availableThisWeekRows
+            )
+        }
         var order: [String] = []
         var buckets: [String: [Result]] = [:]
         for hit in hits {
@@ -360,9 +367,18 @@ enum CommissionerSettingsSearchIndex {
     }
 
     private static func matches(entry: CatalogEntry, tokens: [String]) -> Bool {
-        let haystack = (entry.title + " " + entry.breadcrumb + " " + entry.terms.joined(separator: " ")).lowercased()
+        let titleWords = tokenize(entry.title + " " + entry.breadcrumb.replacingOccurrences(of: "›", with: " "))
+        let terms = entry.terms.map { $0.lowercased() }
         return tokens.allSatisfy { token in
-            haystack.contains(token)
+            if titleWords.contains(token) { return true }
+            if terms.contains(token) { return true }
+            if token.count >= 3, terms.contains(where: { $0.contains(token) }) { return true }
+            if terms.contains(where: { term in
+                term.contains(" ") && term.split(separator: " ").map(String.init).contains(token)
+            }) {
+                return true
+            }
+            return false
         }
     }
 }

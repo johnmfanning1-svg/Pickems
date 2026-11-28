@@ -41,8 +41,8 @@ set -e
 # Season Ledger polish adds 4 (collapsed weeks + column width).
 # Mode B bowl season adds 4 tests in CFBBowlSeasonTests.
 # Commissioner Settings hub (hybrid save, toolbar, Skip Selections eligibility, pickems summary) adds 6 tests.
-# Commissioner Settings search index adds 9 tests.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-905}"
+# Commissioner Settings search index adds 9 tests; availability + match tightening adds 3 more.
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-908}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then

@@ -74,4 +74,55 @@ import Testing
         #expect(!hits.isEmpty)
         #expect(hits.allSatisfy { $0.visibleToCoordinator })
     }
+
+    @Test func weekAvailabilityOmitsSkipWhenNotEligible() {
+        let pickingWeek = WeekSummary(
+            id: "w1",
+            seasonYear: 2026,
+            weekNumber: 10,
+            status: .picking,
+            slateSize: 12,
+            selectionMode: .member,
+            selectionsPerMember: 2,
+            nominationCount: 0
+        )
+        let context = CommissionerSettingsSearchWeekAvailability.makeContext(
+            week: pickingWeek,
+            group: PickemGroup(
+                id: "g1",
+                name: "T",
+                inviteCode: "ABCD",
+                commissionerId: "c1",
+                memberIds: ["c1"],
+                rules: .default,
+                createdAt: .distantPast,
+                isPublic: false
+            ),
+            adminWeekReadyForWrites: true,
+            canOperateWeek: true,
+            skipSelectionsVisible: false,
+            canManageSelections: false,
+            canShowSlate: false,
+            resolveTiesVisible: false
+        )
+        let available = CommissionerSettingsSearchWeekAvailability.availableThisWeekRows(context)
+        #expect(!available.contains(.thisWeekSkipSelections))
+    }
+
+    @Test func searchFiltersUnavailableThisWeekRows() {
+        let pickemsHit = CommissionerSettingsSearchIndex.results(query: "skip", isCommissioner: true).first {
+            $0.rowID == .thisWeekSkipSelections
+        }
+        #expect(pickemsHit != nil)
+        let filtered = CommissionerSettingsSearchWeekAvailability.filterResults(
+            [pickemsHit!],
+            availableThisWeekRows: []
+        )
+        #expect(filtered.isEmpty)
+    }
+
+    @Test func matchingTightensSpuriousSubstrings() {
+        let hits = CommissionerSettingsSearchIndex.results(query: "mode", isCommissioner: true)
+        #expect(!hits.contains { $0.rowID == .membersCoordinators })
+    }
 }
