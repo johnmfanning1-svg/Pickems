@@ -247,8 +247,8 @@ struct PicksView: View {
 
     private var displayedWeeks: [WeekSummary] {
         let rules = appState.groupService.selectedGroup?.rules ?? .default
-        let weeks = BowlSeasonLeagueExperience.memberWeekChips(
-            from: appState.groupService.availableWeeks,
+        let weeks = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(
+            appState.groupService.availableWeeks,
             rules: rules
         )
         if kind == .pickems {
