@@ -48,6 +48,12 @@ enum ShortSlateCap {
         return min(base, eligibleGameCount)
     }
 
+    static func isShortSlateCapActive(configured: Int, eligibleGameCount: Int?) -> Bool {
+        let base = max(configured, 1)
+        guard let eligible = eligibleGameCount, eligible > 0 else { return false }
+        return cappedSlateSize(configured: base, eligibleGameCount: eligible) < base
+    }
+
     /// When the capped slate cannot fit every member at full quota, lower the
     /// per-member requirement for completion and progress UI.
     static func scaledSelectionsPerMember(

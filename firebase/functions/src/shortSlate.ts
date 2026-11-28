@@ -57,6 +57,18 @@ export function cappedSlateSize(configured: number, eligibleGameCount: number | 
   return Math.min(base, Math.trunc(eligibleGameCount));
 }
 
+/** True when the ESPN board caps an otherwise larger configured slate (short-slate weeks). */
+export function isShortSlateCapActive(
+  configuredSlate: unknown,
+  eligibleGameCount: number | null | undefined
+): boolean {
+  const configured = Math.max(Number(configuredSlate) || 1, 1);
+  if (eligibleGameCount == null || !Number.isFinite(eligibleGameCount) || eligibleGameCount <= 0) {
+    return false;
+  }
+  return cappedSlateSize(configured, eligibleGameCount) < configured;
+}
+
 export function scaledSelectionsPerMember(
   selectionsPerMember: number,
   cappedSlate: number,

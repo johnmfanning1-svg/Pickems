@@ -45,5 +45,5 @@ enum CFBRegularSeasonSpecialWeek {
             && week.pickAllEligibleSlate != true
     }
 
-    static func pickAllEligibleSlateSource: String { "eligibleScoreboard" }
+    static let pickAllEligibleSlateSource = "eligibleScoreboard"
 }

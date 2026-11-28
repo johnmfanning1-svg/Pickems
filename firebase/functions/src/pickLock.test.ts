@@ -262,6 +262,38 @@ describe("pickLock helpers", () => {
       })
     ).toBe(true);
   });
+
+  it("does not open member week from slate fill alone when short-slate cap is inactive", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: { a: 1, b: 1 },
+        selectionsPerMember: 3,
+        gameCount: 15,
+        slateSize: 20,
+        eligibleGameCount: 20,
+      })
+    ).toBe(false);
+  });
+
+  it("opens member short-slate week when capped slate is full", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: { a: 1, b: 1 },
+        selectionsPerMember: 3,
+        gameCount: 10,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(true);
+  });
 });
 
 describe("pickemsOpenSkipReason (never open a started slate)", () => {
@@ -310,6 +342,15 @@ describe("pickemsOpenSkipReason (never open a started slate)", () => {
     ];
     expect(firstKickoffMillis(games)).toBe(now - hour);
     expect(pickemsOpenSkipReason(games, now)).toBe("first_kickoff_passed");
+  });
+
+  it("futureKickoffsOnly allows open when upcoming games remain on a mixed slate", () => {
+    const games = [
+      { kickoff: new Date(now + 48 * hour) },
+      { kickoff: new Date(now - 1 * hour) },
+      { kickoff: new Date(now + 3 * hour) },
+    ];
+    expect(pickemsOpenSkipReason(games, now, { futureKickoffsOnly: true })).toBeNull();
   });
 
   it("skips weeks with no games or no resolvable kickoff", () => {

@@ -4,6 +4,7 @@ import {
   scaledSelectionsPerMember,
   eligibleGameCountFromEspnEvents,
   isNamedTeam,
+  isShortSlateCapActive,
 } from "./shortSlate";
 import type { EspnEvent } from "./espn";
 
@@ -15,6 +16,12 @@ describe("shortSlate cap", () => {
     expect(cappedSlateSize(12, 16)).toBe(12);
     expect(cappedSlateSize(20, null)).toBe(20);
     expect(cappedSlateSize(20, 0)).toBe(20);
+  });
+
+  it("detects when the cap is below configured slate", () => {
+    expect(isShortSlateCapActive(20, 10)).toBe(true);
+    expect(isShortSlateCapActive(20, 20)).toBe(false);
+    expect(isShortSlateCapActive(20, null)).toBe(false);
   });
 
   it("scales per-member quota on short weeks", () => {

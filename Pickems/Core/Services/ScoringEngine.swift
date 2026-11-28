@@ -511,7 +511,11 @@ enum ScoringEngine {
             expected: slateSize,
             eligibleGameCount: eligibleGameCount
         )
-        if isSlateComplete(nominationCount: uniqueNominationCount, slateSize: capped) {
+        let shortCap = ShortSlateCap.isShortSlateCapActive(
+            configured: slateSize,
+            eligibleGameCount: eligibleGameCount
+        )
+        if shortCap, isSlateComplete(nominationCount: uniqueNominationCount, slateSize: capped) {
             return true
         }
         guard !memberIds.isEmpty, selectionsPerMember > 0 else { return false }

@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { cappedSlateSize, scaledSelectionsPerMember } from "./shortSlate";
+import { cappedSlateSize, isShortSlateCapActive, scaledSelectionsPerMember } from "./shortSlate";
 
 export function resolvedPickLockMode(value: unknown): "firstKickoff" | "rolling" {
   return value === "rolling" ? "rolling" : "firstKickoff";
@@ -100,7 +100,8 @@ export function selectionWeekReadyToOpen(input: {
   const allIn =
     members.length > 0 &&
     members.every((id) => (input.nominationCounts[id] ?? 0) >= scaledPer);
-  const slateFull = input.gameCount >= cappedSlate;
+  const shortCap = isShortSlateCapActive(input.slateSize, input.eligibleGameCount);
+  const slateFull = shortCap && input.gameCount >= cappedSlate;
   return allIn || slateFull || deadlinePassed;
 }
 
@@ -128,9 +129,16 @@ export type PickemsOpenSkipReason = "no_kickoffs" | "first_kickoff_passed";
  */
 export function pickemsOpenSkipReason(
   games: Array<{ kickoff?: unknown }>,
-  nowMs: number
+  nowMs: number,
+  options?: { futureKickoffsOnly?: boolean }
 ): PickemsOpenSkipReason | null {
-  const first = firstKickoffMillis(games);
+  const source = options?.futureKickoffsOnly
+    ? games.filter((game) => {
+        const ms = kickoffMillis(game.kickoff);
+        return ms != null && ms > nowMs;
+      })
+    : games;
+  const first = firstKickoffMillis(source);
   if (first == null) return "no_kickoffs";
   if (first <= nowMs) return "first_kickoff_passed";
   return null;

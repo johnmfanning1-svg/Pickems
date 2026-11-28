@@ -36,6 +36,10 @@ export async function materializePickAllEligibleGames(
   const eligible = eligibleEspnEvents(events, nowMs);
   if (eligible.length === 0) return 0;
   const weekRef = db.collection("groups").doc(groupId).collection("weeks").doc(weekId);
+  const weekSnap = await weekRef.get();
+  const week = weekSnap.data() ?? {};
+  if (week.pickAllEligibleSlate === false) return 0;
+
   const gamesRef = weekRef.collection("games");
   const existing = await gamesRef.get();
   const existingIds = new Set(existing.docs.map((doc) => doc.id));
@@ -54,31 +58,41 @@ export async function materializePickAllEligibleGames(
     if (!Number.isFinite(kickoffMs) || kickoffMs <= nowMs) continue;
     const line = parseSpread(event) ?? { spread: 0, spreadTeamId: home.team.id };
     await gamesRef.doc(id).set({
+      id,
       espnEventId: id,
       homeTeamId: home.team.id,
       homeTeamName: home.team.displayName ?? "",
       homeTeamAbbreviation: home.team.abbreviation ?? "",
+      homeTeamLogoURL: null,
       awayTeamId: away.team.id,
       awayTeamName: away.team.displayName ?? "",
       awayTeamAbbreviation: away.team.abbreviation ?? "",
+      awayTeamLogoURL: null,
       spread: line.spread,
       spreadTeamId: line.spreadTeamId,
       kickoff: Timestamp.fromMillis(kickoffMs),
       status: "scheduled",
+      homeScore: null,
+      awayScore: null,
+      winnerTeamId: null,
     });
     existingIds.add(id);
     written += 1;
   }
-  if (written > 0 || eligible.length > 0) {
+
+  const weekPatch: Record<string, unknown> = {};
+  if (written > 0) {
     const post = await gamesRef.get();
-    await weekRef.set(
-      {
-        pickAllEligibleSlate: true,
-        slateSource: PICK_ALL_ELIGIBLE_SLATE_SOURCE,
-        nominationCount: post.size,
-      },
-      { merge: true }
-    );
+    weekPatch.nominationCount = post.size;
+  }
+  const needsFlags =
+    week.pickAllEligibleSlate !== true || week.slateSource !== PICK_ALL_ELIGIBLE_SLATE_SOURCE;
+  if (needsFlags && week.pickAllEligibleSlate !== false) {
+    weekPatch.pickAllEligibleSlate = true;
+    weekPatch.slateSource = PICK_ALL_ELIGIBLE_SLATE_SOURCE;
+  }
+  if (Object.keys(weekPatch).length > 0) {
+    await weekRef.set(weekPatch, { merge: true });
   }
   return written;
 }

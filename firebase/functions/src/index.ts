@@ -53,6 +53,7 @@ import {
   cappedSlateSize,
   scaledSelectionsPerMember,
   eligibleGameCountFromEspnEvents,
+  isShortSlateCapActive,
 } from "./shortSlate";
 import {
   defaultsToPickAllEligibleSlate,
@@ -159,6 +160,7 @@ export { detectShockTweets, runDetectShockTweets } from "./shockTweets";
 export { setRollingLock } from "./rollingLock";
 export { setLeaguePickMode } from "./leaguePickMode";
 export { writeMemberBowlPick } from "./bowlMemberPick";
+export { skipSelectionsPickAllEligible } from "./skipPickAllEligibleSlate";
 
 // OC / DC appointment pushes, and cleanup when a seat holder leaves the roster.
 export { onCoordinatorRolesChanged } from "./coordinators";
@@ -426,12 +428,18 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
         members.length > 0 &&
         members.every((id) => (nominationCounts[id] ?? 0) >= scaledPer);
       const nominationCount = Number(week.nominationCount) || 0;
+      const shortCap = isShortSlateCapActive(slateSize, eligibleGameCount);
+      const commissionerTarget = shortCap ? cappedSlate : Math.max(slateSize, 1);
       const commissionerSlateFull =
-        !isMemberWeek && cappedSlate > 0 && nominationCount >= cappedSlate;
-      const memberSlateFull = isMemberWeek && cappedSlate > 0 && nominationCount >= cappedSlate;
+        !isMemberWeek && commissionerTarget > 0 && nominationCount >= commissionerTarget;
+      const memberSlateFull =
+        isMemberWeek && shortCap && cappedSlate > 0 && nominationCount >= cappedSlate;
+      const specialRegularWeek = offersPickAllEligibleSlate(weekId, week);
       const pickAllActive =
         week.pickAllEligibleSlate === true
-        || (defaultsToPickAllEligibleSlate(weekId, week) && week.status === "selection");
+        || (defaultsToPickAllEligibleSlate(weekId, week)
+          && week.status === "selection"
+          && week.pickAllEligibleSlate !== false);
       if (
         pickAllActive
         && espnEvents != null
@@ -453,11 +461,6 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
         ? nominationKickoffs
         : existingGames.docs.map((doc) => ({ kickoff: doc.data().kickoff }));
       const preSkip = pickemsOpenSkipReason(preKickoffs, nowMs);
-      const preGameCount = (
-        existingGames.empty
-          ? noms.docs.map((doc) => kickoffMillis(doc.data().kickoff))
-          : existingGames.docs.map((doc) => kickoffMillis(doc.data().kickoff))
-      ).filter((ms): ms is number => ms != null).length;
       if (preSkip) {
         logStaleOpenSkip(groupId, weekId, preSkip, {
           source: preSource,
@@ -466,16 +469,28 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
           nowMs,
         });
       }
-      // Short slates: if kickoff passed but at least one game was nominated,
-      // open Pickems with the partial slate instead of stalling forever.
-      if (preSkip === "first_kickoff_passed" && preGameCount <= 0) continue;
+      const allowKickoffPassedOpen =
+        specialRegularWeek && pickAllActive && week.pickAllEligibleSlate !== false;
+      if (preSkip === "first_kickoff_passed" && !allowKickoffPassedOpen) continue;
 
-      if (!preSkip || preSkip === "first_kickoff_passed") {
+      if (!preSkip) {
         await materializeNominations(groupId, weekId);
+      } else if (preSkip === "first_kickoff_passed" && allowKickoffPassedOpen && espnEvents != null) {
+        await materializePickAllEligibleGames(groupId, weekId, espnEvents, nowMs);
       }
       const gamesSnap = await weekDoc.ref.collection("games").get();
       const games = gamesSnap.docs.map((doc) => ({ id: doc.id, kickoff: doc.data().kickoff }));
-      const postSkip = preSkip ?? pickemsOpenSkipReason(games, nowMs);
+      const skipGames =
+        allowKickoffPassedOpen && preSkip === "first_kickoff_passed"
+          ? games.filter((game) => {
+              const ms = kickoffMillis(game.kickoff);
+              return ms != null && ms > nowMs;
+            })
+          : games;
+      const postSkip =
+        preSkip === "first_kickoff_passed" && allowKickoffPassedOpen
+          ? pickemsOpenSkipReason(skipGames, nowMs)
+          : preSkip ?? pickemsOpenSkipReason(games, nowMs);
       if (postSkip && !preSkip) {
         logStaleOpenSkip(groupId, weekId, postSkip, {
           source: "games",
@@ -484,12 +499,10 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
           nowMs,
         });
       }
-      const gameCount = games.filter((game) => {
-        const kickoff = game.kickoff as Timestamp | undefined;
-        return !!kickoff;
-      }).length;
+      const gameCount = skipGames.filter((game) => kickoffMillis(game.kickoff) != null).length;
       const kickoffBlocksOpen =
-        postSkip === "no_kickoffs" || (postSkip === "first_kickoff_passed" && gameCount <= 0);
+        postSkip === "no_kickoffs" ||
+        (postSkip === "first_kickoff_passed" && !(allowKickoffPassedOpen && gameCount > 0));
       const ready = selectionWeekReadyToOpen({
         nowMs,
         selectionDeadlineMs: deadlineMs,
@@ -504,8 +517,10 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
       });
 
       if (ready && !kickoffBlocksOpen) {
+        const lockGames =
+          allowKickoffPassedOpen && preSkip === "first_kickoff_passed" ? skipGames : games;
         const snapshot = lockSnapshotFromGames(
-          games,
+          lockGames,
           groupDoc.data().rules?.pickDeadline,
           isBowlFullSlateWeek(week, weekId) ? { bowlFullSlate: true } : undefined
         );

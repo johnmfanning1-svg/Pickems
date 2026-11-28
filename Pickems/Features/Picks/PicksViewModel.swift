@@ -608,16 +608,10 @@ final class PicksViewModel {
               week.status == .selection else {
             throw PickService.PickError.unauthorized
         }
-        if espnGames.isEmpty {
-            espnGames = try await ESPNService.shared.fetchScoreboard(for: week)
-        }
         try await appState.pickService.skipSelectionsPickAllEligible(
             groupId: group.id,
             weekId: week.id,
-            rules: group.rules,
-            week: week,
-            espnGames: espnGames,
-            memberCount: max(group.memberCount, 1)
+            week: week
         )
     }
 

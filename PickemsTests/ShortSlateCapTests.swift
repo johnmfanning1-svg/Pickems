@@ -89,4 +89,16 @@ struct ShortSlateCapTests {
         )
         #expect(complete)
     }
+
+    @Test func memberCompletionIgnoresSlateFillWithoutShortCap() {
+        let complete = ScoringEngine.isMemberNominationRoundComplete(
+            nominationsByUser: ["a": 1, "b": 1],
+            memberIds: ["a", "b"],
+            selectionsPerMember: 3,
+            uniqueNominationCount: 15,
+            slateSize: 20,
+            eligibleGameCount: 20
+        )
+        #expect(!complete)
+    }
 }
