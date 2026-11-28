@@ -42,6 +42,41 @@ struct CFBBowlSeasonTests {
         #expect(CFBBowlSeason.userFacingWeekName(for: week) == "Bowl Bonanza")
     }
 
+    @Test func chipLabelForBowl2IsNY6AndCFP() {
+        let week = WeekSummary(
+            id: "2026-BOWL2",
+            seasonYear: 2026,
+            weekNumber: 2,
+            status: .selection,
+            slateSize: 8,
+            selectionMode: .commissioner,
+            selectionsPerMember: 1,
+            nominationCount: 0,
+            seasonType: 3,
+            bowlSlot: "BOWL2"
+        )
+        #expect(CFBBowlSeason.chipPrimaryLabel(for: week) == "New Year's Six & CFP")
+        #expect(CFBBowlSeason.userFacingWeekName(for: week) == "New Year's Six & CFP")
+        #expect(CFBBowlSeason.userFacingName(for: .bowl2) == "New Year's Six & CFP")
+    }
+
+    @Test func modeBBowlWeekStaysBowlBonanza() {
+        let week = WeekSummary(
+            id: "2026-BOWL",
+            seasonYear: 2026,
+            weekNumber: 1,
+            status: .selection,
+            slateSize: 40,
+            selectionMode: .commissioner,
+            selectionsPerMember: 1,
+            nominationCount: 0,
+            seasonType: 3,
+            bowlSlot: "BOWL"
+        )
+        #expect(CFBBowlSeason.userFacingWeekName(for: week) == "Bowl Bonanza")
+        #expect(CFBBowlSeason.userFacingName(for: .bowlAll) == "Bowl Bonanza")
+    }
+
     @Test func januaryStaysSeason2026() {
         var eastern = Calendar(identifier: .gregorian)
         eastern.timeZone = TimeZone(identifier: "America/New_York")!

@@ -4,7 +4,10 @@ import Foundation
 enum CFBBowlSeason {
     static let postseasonSeasonType = 3
     static let espnPostseasonWeek = 1
+    /// Mode A `BOWL1` and Mode B `BOWL` share this title.
     static let userFacingBowlWeekName = "Bowl Bonanza"
+    /// Mode A second postseason week (`2026-BOWL2`).
+    static let userFacingBowl2WeekName = "New Year's Six & CFP"
     static let bowlCatalogSlateSource = "bowlCatalog"
 
     enum Slot: String, Codable, CaseIterable, Identifiable {
@@ -130,7 +133,22 @@ enum CFBBowlSeason {
         ) {
             return special
         }
-        return isBowlWeek(week) ? userFacingBowlWeekName : "Week \(week.weekNumber)"
+        if isBowlWeek(week) {
+            if let slot = slot(for: week) {
+                return userFacingName(for: slot)
+            }
+            return userFacingBowlWeekName
+        }
+        return "Week \(week.weekNumber)"
+    }
+
+    static func userFacingName(for slot: Slot) -> String {
+        switch slot {
+        case .bowl1, .bowlAll:
+            return userFacingBowlWeekName
+        case .bowl2:
+            return userFacingBowl2WeekName
+        }
     }
 
     static func chipPrimaryLabel(for week: WeekSummary) -> String {

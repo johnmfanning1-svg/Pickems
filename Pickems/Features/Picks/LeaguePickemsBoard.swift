@@ -101,6 +101,28 @@ struct LeaguePickemsBoard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    @ViewBuilder
+    private func chartTrailingControls(onExpand: (() -> Void)?) -> some View {
+        if allowsExpand, let onExpand {
+            VStack(spacing: 4) {
+                expandChartButton(onExpand)
+                if allowsShare {
+                    ShareScreenButton(
+                        accessibilityLabel: "Share league Pickems chart",
+                        style: .chartAccessory,
+                        buildContent: { chartShareContent }
+                    )
+                }
+            }
+        } else if allowsShare {
+            ShareScreenButton(
+                accessibilityLabel: "Share league Pickems chart",
+                style: .chartAccessory,
+                buildContent: { chartShareContent }
+            )
+        }
+    }
+
     private func expandChartButton(_ expand: @escaping () -> Void) -> some View {
         Button {
             expand()
@@ -112,6 +134,8 @@ struct LeaguePickemsBoard: View {
                 .background(PickemsColors.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel("Expand chart")
         .accessibilityHint("Opens a landscape fullscreen view of the league Pickems chart")
     }
@@ -123,16 +147,8 @@ struct LeaguePickemsBoard: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PickemsColors.textSecondary)
                 Spacer(minLength: 8)
-                if allowsShare {
-                    ShareScreenButton(
-                        accessibilityLabel: "Share league Pickems chart",
-                        buildContent: { chartShareContent }
-                    )
-                }
                 densityPicker
-                if allowsExpand, let onExpand {
-                    expandChartButton(onExpand)
-                }
+                chartTrailingControls(onExpand: onExpand)
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
