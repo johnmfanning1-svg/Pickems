@@ -15,8 +15,15 @@ enum SelectionSlateReconcile {
     }
 
     /// Effective slate cap for client remaining-slot math when the week snapshot may lag.
-    static func effectiveSlateSize(weekSlateSize: Int, expected: Int) -> Int {
-        max(max(weekSlateSize, 0), max(expected, 1))
+    /// Pass `eligibleGameCount` from the ESPN board to cap short conference weeks at read time.
+    static func effectiveSlateSize(
+        weekSlateSize: Int,
+        expected: Int,
+        eligibleGameCount: Int? = nil
+    ) -> Int {
+        let configured = max(max(weekSlateSize, 0), max(expected, 1))
+        guard let eligible = eligibleGameCount, eligible > 0 else { return configured }
+        return ShortSlateCap.cappedSlateSize(configured: configured, eligibleGameCount: eligible)
     }
 
     /// Remaining unique games the league can still accept.

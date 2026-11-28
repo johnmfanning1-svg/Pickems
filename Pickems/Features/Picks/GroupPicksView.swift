@@ -45,11 +45,24 @@ struct GroupPicksView: View {
 
     /// Games each member must nominate during selection (member mode).
     private var nominationsPerMember: Int {
-        max(
+        let raw = max(
             week?.selectionsPerMember
                 ?? appState.groupService.selectedGroup?.rules.selectionsPerMember
                 ?? 1,
             1
+        )
+        guard isNominatingPhase,
+              let rules = appState.groupService.selectedGroup?.rules,
+              let week else { return raw }
+        let capped = appState.picksViewModel.effectiveWeekSlateSize(
+            week: week,
+            rules: rules,
+            memberCount: max(members.count, 1)
+        )
+        return ShortSlateCap.scaledSelectionsPerMember(
+            selectionsPerMember: raw,
+            cappedSlate: capped,
+            memberCount: members.count
         )
     }
 
@@ -58,8 +71,14 @@ struct GroupPicksView: View {
             appState.groupService.selectedGroup?.memberCount ?? members.count,
             1
         )
-        if isNominatingPhase, let rules = appState.groupService.selectedGroup?.rules {
-            return rules.expectedSlateSize(memberCount: memberCount)
+        if isNominatingPhase,
+           let rules = appState.groupService.selectedGroup?.rules,
+           let week {
+            return appState.picksViewModel.effectiveWeekSlateSize(
+                week: week,
+                rules: rules,
+                memberCount: memberCount
+            )
         }
         return max(slateGames.count, 1)
     }
@@ -71,7 +90,11 @@ struct GroupPicksView: View {
     }
 
     private var nominations: [Nomination] {
-        appState.pickService.nominations
+        let all = appState.pickService.nominations
+        if isNominatingPhase {
+            return ShortSlateCap.visibleNominationsForSelections(all)
+        }
+        return all
     }
 
     /// Prefer `allPicks`, but always surface the signed-in member's `userPick` pre-deadline.

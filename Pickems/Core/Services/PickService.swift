@@ -698,7 +698,8 @@ final class PickService {
         rules: GroupRules,
         week: WeekSummary,
         memberIds: [String],
-        isCommissioner: Bool = false
+        isCommissioner: Bool = false,
+        eligibleGameCount: Int? = nil
     ) async throws -> SelectionBrowseSaveResult {
         switch week.status {
         case .locked, .scored, .picking:
@@ -722,7 +723,8 @@ final class PickService {
         let expectedSlate = rules.expectedSlateSize(memberCount: max(memberIds.count, 1))
         let effectiveSlateSize = SelectionSlateReconcile.effectiveSlateSize(
             weekSlateSize: max(week.slateSize, serverSlateSize),
-            expected: expectedSlate
+            expected: expectedSlate,
+            eligibleGameCount: eligibleGameCount
         )
         // Self-heal a stale week snapshot (e.g. late joiner before reconcile landed).
         if effectiveSlateSize > serverSlateSize {
@@ -1529,6 +1531,7 @@ final class PickService {
         week: WeekSummary,
         rules: GroupRules,
         memberIds: [String],
+        eligibleGameCount: Int? = nil,
         now: Date = Date()
     ) async {
         let pinnedNominations = nominations
@@ -1549,15 +1552,23 @@ final class PickService {
         for nomination in pinnedNominations {
             byUser[nomination.submittedBy, default: 0] += 1
         }
+        let expectedSlate = rules.expectedSlateSize(memberCount: max(memberIds.count, 1))
+        let configuredSlate = max(week.slateSize, expectedSlate)
+        let cappedSlate = SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: week.slateSize,
+            expected: expectedSlate,
+            eligibleGameCount: eligibleGameCount
+        )
         let slateIsComplete = ScoringEngine.isMemberNominationRoundComplete(
             nominationsByUser: byUser,
             memberIds: memberIds,
             selectionsPerMember: max(week.selectionsPerMember, rules.selectionsPerMember),
             uniqueNominationCount: max(uniqueCount, pinnedSlate.count),
-            slateSize: max(week.slateSize, rules.expectedSlateSize(memberCount: max(memberIds.count, 1)))
+            slateSize: configuredSlate,
+            eligibleGameCount: eligibleGameCount
         )
         let commissionerFull = week.selectionMode == .commissioner
-            && max(uniqueCount, pinnedSlate.count) >= max(week.slateSize, 1)
+            && max(uniqueCount, pinnedSlate.count) >= cappedSlate
         guard WeekTransition.shouldOpenPickems(
             week,
             slateIsComplete: week.selectionMode == .commissioner ? commissionerFull : slateIsComplete,
@@ -1568,7 +1579,9 @@ final class PickService {
         let localKickoffs = pinnedSlate.isEmpty
             ? pinnedNominations.map(\.kickoff)
             : pinnedSlate.map(\.kickoff)
-        if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: localKickoffs, now: now) {
+        let localGameCount = localKickoffs.count
+        if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: localKickoffs, now: now),
+           reason == .noKickoffs || (reason == .firstKickoffPassed && localGameCount <= 0) {
             logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
             return
         }
@@ -1584,7 +1597,8 @@ final class PickService {
                 fallback: lock.fallback
             )
             let gameKickoffs: [Date] = games.map { $0.kickoff }
-            if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: gameKickoffs, now: now) {
+            if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: gameKickoffs, now: now),
+               reason == .noKickoffs || (reason == .firstKickoffPassed && games.isEmpty) {
                 logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
                 return
             }

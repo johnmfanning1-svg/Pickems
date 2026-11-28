@@ -89,6 +89,7 @@ struct GameBrowseView: View {
 
     private var filteredGames: [ESPNGame] {
         let base = board
+            .filter { ShortSlateCap.isEligibleSelectionGame($0, now: now) }
             .filter { matchesSearch($0) }
             .filter { matchesFilter($0) }
             .filter { matchesSlateFilter($0) }

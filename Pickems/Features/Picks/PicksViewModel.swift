@@ -250,10 +250,32 @@ final class PicksViewModel {
         appState.present(.gameBrowse)
     }
 
+    /// ESPN eligible games for the loaded board; nil when the board has not loaded.
+    func selectionEligibleGameCount(now: Date = Date()) -> Int? {
+        guard !espnGames.isEmpty else { return nil }
+        return ShortSlateCap.eligibleGameCount(from: espnGames, now: now)
+    }
+
+    func effectiveWeekSlateSize(
+        week: WeekSummary,
+        rules: GroupRules,
+        memberCount: Int,
+        now: Date = Date()
+    ) -> Int {
+        let expected = rules.expectedSlateSize(memberCount: memberCount)
+        let weekSlate = week.slateSize > 0 ? week.slateSize : rules.slateSize
+        return SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: weekSlate,
+            expected: expected,
+            eligibleGameCount: selectionEligibleGameCount(now: now)
+        )
+    }
+
     func gameBrowseSelectionLimit(appState: AppState) -> Int {
         guard let week = appState.groupService.currentWeek,
               let group = appState.groupService.selectedGroup else { return 1 }
         let rules = group.rules
+        let eligible = selectionEligibleGameCount()
         let perMember = max(
             week.selectionsPerMember > 0 ? week.selectionsPerMember : rules.selectionsPerMember,
             1
@@ -270,7 +292,8 @@ final class PicksViewModel {
             let unique = Set(noms.map(\.espnEventId) + slate.map(\.espnEventId)).count
             let slateSize = SelectionSlateReconcile.effectiveSlateSize(
                 weekSlateSize: week.slateSize > 0 ? week.slateSize : rules.slateSize,
-                expected: expected
+                expected: expected,
+                eligibleGameCount: eligible
             )
             let remainingSlate = SelectionSlateReconcile.remainingSlateSlots(
                 slateSize: slateSize,
@@ -281,7 +304,8 @@ final class PicksViewModel {
             if usesCommissionerGameWrite(week: week, appState: appState) {
                 let slateSize = SelectionSlateReconcile.effectiveSlateSize(
                     weekSlateSize: week.slateSize > 0 ? week.slateSize : rules.slateSize,
-                    expected: expected
+                    expected: expected,
+                    eligibleGameCount: eligible
                 )
                 let current: Int
                 if week.status == .picking {
@@ -299,7 +323,8 @@ final class PicksViewModel {
             let unique = Set(noms.map(\.espnEventId) + slate.map(\.espnEventId)).count
             let slateSize = SelectionSlateReconcile.effectiveSlateSize(
                 weekSlateSize: week.slateSize,
-                expected: expected
+                expected: expected,
+                eligibleGameCount: eligible
             )
             let remainingSlate = SelectionSlateReconcile.remainingSlateSlots(
                 slateSize: slateSize,
@@ -329,7 +354,8 @@ final class PicksViewModel {
         let expected = rules.expectedSlateSize(memberCount: max(group.memberCount, 1))
         let slateSize = SelectionSlateReconcile.effectiveSlateSize(
             weekSlateSize: week.slateSize,
-            expected: expected
+            expected: expected,
+            eligibleGameCount: selectionEligibleGameCount()
         )
         return SelectionSlateReconcile.remainingSlateSlots(
             slateSize: slateSize,
@@ -404,7 +430,8 @@ final class PicksViewModel {
                 rules: rules,
                 week: week,
                 memberIds: group.memberIds,
-                isCommissioner: true
+                isCommissioner: true,
+                eligibleGameCount: selectionEligibleGameCount()
             )
         case .own:
             if usesCommissionerGameWrite(week: week, appState: appState) {
@@ -431,7 +458,8 @@ final class PicksViewModel {
                 rules: rules,
                 week: week,
                 memberIds: group.memberIds,
-                isCommissioner: appState.canOperateWeek
+                isCommissioner: appState.canOperateWeek,
+                eligibleGameCount: selectionEligibleGameCount()
             )
         }
     }

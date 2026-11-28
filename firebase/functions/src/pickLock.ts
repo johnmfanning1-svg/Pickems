@@ -1,4 +1,5 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { cappedSlateSize, scaledSelectionsPerMember } from "./shortSlate";
 
 export function resolvedPickLockMode(value: unknown): "firstKickoff" | "rolling" {
   return value === "rolling" ? "rolling" : "firstKickoff";
@@ -77,20 +78,25 @@ export function selectionWeekReadyToOpen(input: {
   selectionsPerMember: unknown;
   gameCount: number;
   slateSize: unknown;
+  /** When set, completion uses min(stored slate, eligible FBS games). */
+  eligibleGameCount?: number | null;
 }): boolean {
   if (input.gameCount <= 0) return false;
   const deadlinePassed =
     input.selectionDeadlineMs != null && input.selectionDeadlineMs <= input.nowMs;
+  const configured = Math.max(Number(input.slateSize) || 1, 1);
+  const cappedSlate = cappedSlateSize(configured, input.eligibleGameCount);
   if (input.selectionMode === "commissioner") {
-    const target = Math.max(Number(input.slateSize) || 1, 1);
-    return input.gameCount >= target || deadlinePassed;
+    return input.gameCount >= cappedSlate || deadlinePassed;
   }
   const perMember = Math.max(Number(input.selectionsPerMember) || 1, 1);
   const members = input.memberIds.filter((id) => id.length > 0);
+  const scaledPer = scaledSelectionsPerMember(perMember, cappedSlate, members.length);
   const allIn =
     members.length > 0 &&
-    members.every((id) => (input.nominationCounts[id] ?? 0) >= perMember);
-  return allIn || deadlinePassed;
+    members.every((id) => (input.nominationCounts[id] ?? 0) >= scaledPer);
+  const slateFull = input.gameCount >= cappedSlate;
+  return allIn || slateFull || deadlinePassed;
 }
 
 /** Earliest resolvable kickoff across a week's games or nominations, or null. */

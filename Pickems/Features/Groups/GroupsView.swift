@@ -339,10 +339,20 @@ struct GroupsView: View {
                 week.selectionsPerMember > 0 ? week.selectionsPerMember : group.rules.selectionsPerMember,
                 1
             )
+            let memberCount = max(group.memberCount, 1)
+            let targetSlate = appState.picksViewModel.effectiveWeekSlateSize(
+                week: week,
+                rules: group.rules,
+                memberCount: memberCount
+            )
+            let scaledPerMember = ShortSlateCap.scaledSelectionsPerMember(
+                selectionsPerMember: perMember,
+                cappedSlate: targetSlate,
+                memberCount: memberCount
+            )
             let membersDone = appState.groupService.members.filter { member in
-                appState.pickService.nominations.filter { $0.submittedBy == member.id }.count >= perMember
+                appState.pickService.nominations.filter { $0.submittedBy == member.id }.count >= scaledPerMember
             }.count
-            let targetSlate = group.rules.expectedSlateSize(memberCount: max(group.memberCount, 1))
             let statusCaption: String = {
                 if week.status == .selection {
                     if group.rules.selectionMode == .member {

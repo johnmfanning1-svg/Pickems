@@ -356,11 +356,12 @@ struct PicksView: View {
 
     private func commissionerSelectionUI(week: WeekSummary, rules: GroupRules) -> some View {
         let memberCount = max(appState.groupService.selectedGroup?.memberCount ?? 1, 1)
-        let target = rules.expectedSlateSize(memberCount: memberCount)
+        let target = viewModel.effectiveWeekSlateSize(week: week, rules: rules, memberCount: memberCount)
+        let visibleGames = ShortSlateCap.visibleSlateGamesForSelections(appState.pickService.displaySlateGames)
         return VStack(alignment: .leading, spacing: 12) {
             PickemsSectionHeader(
                 title: "Make Selections",
-                subtitle: "\(appState.pickService.displaySlateGames.count) of \(target) games selected",
+                subtitle: "\(visibleGames.count) of \(target) games selected",
                 help: PickemsHelp.commissionerSlate
             )
 
@@ -393,7 +394,8 @@ struct PicksView: View {
             memberIds: memberIds,
             weekSelectionsPerMember: week.selectionsPerMember,
             rulesSelectionsPerMember: rules.selectionsPerMember,
-            gamesTarget: rules.expectedSlateSize(memberCount: memberCount)
+            gamesTarget: rules.expectedSlateSize(memberCount: memberCount),
+            eligibleGameCount: viewModel.selectionEligibleGameCount()
         )
         let userNoms = progress.youMade
         let perMember = progress.youTotal

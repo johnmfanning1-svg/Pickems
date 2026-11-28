@@ -200,6 +200,51 @@ describe("pickLock helpers", () => {
       })
     ).toBe(false);
   });
+
+  it("opens commissioner week when capped eligible games are filled", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "commissioner",
+        memberIds: [],
+        nominationCounts: {},
+        selectionsPerMember: 1,
+        gameCount: 10,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(true);
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "commissioner",
+        memberIds: [],
+        nominationCounts: {},
+        selectionsPerMember: 1,
+        gameCount: 9,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(false);
+  });
+
+  it("opens member week when every scaled nomination is in on a 10-game slate", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b", "c", "d"],
+        nominationCounts: { a: 2, b: 2, c: 2, d: 2 },
+        selectionsPerMember: 3,
+        gameCount: 8,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(true);
+  });
 });
 
 describe("pickemsOpenSkipReason (never open a started slate)", () => {
