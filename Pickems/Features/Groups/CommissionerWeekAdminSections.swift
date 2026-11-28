@@ -269,7 +269,7 @@ struct CommissionerWeekAdminSections: View {
     }
 
     @ViewBuilder
-    private func skipSelectionsRow(_ week: WeekSummary) {
+    private func skipSelectionsRow(_ week: WeekSummary) -> some View {
         if let pickAllTitle = picksVM.pickAllEligibleButtonTitle(week: week, appState: appState),
            CommissionerWeekActionEligibility.showsSkipSelections(
                buttonTitle: pickAllTitle,
@@ -294,7 +294,7 @@ struct CommissionerWeekAdminSections: View {
     }
 
     @ViewBuilder
-    private func managePickemsChevronRow(_ week: WeekSummary) {
+    private func managePickemsChevronRow(_ week: WeekSummary) -> some View {
         if adminWeekReadyForWrites, WeekTransition.arePickemsOpen(week) {
             let submissions = appState.pickService.observingGroupId == groupId
                 ? appState.pickService.submissions
