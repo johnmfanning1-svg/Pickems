@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import Pickems
 
 @Suite struct CommissionerSettingsSearchTests {
     @Test func deadlineQueryIncludesWeeklyDefaultAndThisWeek() {
