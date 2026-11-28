@@ -37,7 +37,7 @@ struct GroupsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 LeagueSearchJoinToolbarItem { appState.present($0) }
-                HelpToolbarItem(topic: PickemsHelp.groupsOverview)
+                HelpToolbarItem(topic: groupsHelpTopic)
             }
             .pickemsRefreshable(isRefreshing: $isRefreshing) {
                 await appState.refreshLeagueData()
@@ -209,12 +209,21 @@ struct GroupsView: View {
         let seasonBoard = appState.rankedStandings(weekly: false)
         let weeklyEntry = weeklyBoard.first { $0.id == userId }
         let seasonEntry = seasonBoard.first { $0.id == userId }
+        let seasonLabel = appState.groupService.selectedGroup?.rules.isBowlSeasonOnly == true
+            ? BowlSeasonLeagueExperience.seasonColumnTitle
+            : "Season"
         return LeagueHeroRankCopy.summary(
             weekly: weeklyEntry.map { heroMember($0, weeklyScope: true) },
             weeklyBoard: weeklyBoard.map { heroMember($0, weeklyScope: true) },
             season: seasonEntry.map { heroMember($0, weeklyScope: false) },
-            seasonBoard: seasonBoard.map { heroMember($0, weeklyScope: false) }
+            seasonBoard: seasonBoard.map { heroMember($0, weeklyScope: false) },
+            seasonScopeLabel: seasonLabel
         )
+    }
+
+    private var groupsHelpTopic: HelpTopic {
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.groupsOverview(rules: rules)
     }
 
     private func heroMember(_ entry: StandingEntry, weeklyScope: Bool) -> LeagueHeroRankCopy.Member {
@@ -280,7 +289,11 @@ struct GroupsView: View {
     private func heroSubtitle(for group: PickemGroup) -> String {
         var parts = ["\(group.memberCount) members"]
         if let week = appState.groupService.currentWeek {
-            parts.append("Week \(week.weekNumber)")
+            let weekPart = BowlSeasonLeagueExperience.heroSubtitleWeekFragment(
+                week: week,
+                rules: group.rules
+            )
+            parts.append(weekPart)
             switch week.status {
             case .selection:
                 parts.append(week.selectionMode.displayName)
@@ -785,10 +798,17 @@ private struct LeaderboardScopePicker: View {
         return LeaderboardScope.showsBowlScope(rules: rules)
     }
 
+    private var seasonPickerTitle: String {
+        if appState.groupService.selectedGroup?.rules.isBowlSeasonOnly == true {
+            return BowlSeasonLeagueExperience.seasonStandingsPickerTitle
+        }
+        return "Season"
+    }
+
     var body: some View {
         Picker("Standings", selection: $scope) {
             Text("This Week").tag(LeaderboardScope.Scope.thisWeek)
-            Text("Season").tag(LeaderboardScope.Scope.season)
+            Text(seasonPickerTitle).tag(LeaderboardScope.Scope.season)
             if showsBowl {
                 Text(CFBBowlSeason.userFacingBowlWeekName).tag(LeaderboardScope.Scope.bowl)
             }
@@ -837,13 +857,14 @@ struct LeaderboardView: View {
     }
 
     private var standingsSubtitle: String {
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
         if showWeekly {
             return "This week's Pickem record"
         }
-        if showBowl {
-            return "Bowl season record (separate from regular season unless enabled)"
-        }
-        return "Season standings"
+        return BowlSeasonLeagueExperience.seasonStandingsSubtitle(
+            rules: rules,
+            showBowlSegment: showBowl
+        )
     }
 
     var body: some View {

@@ -214,7 +214,10 @@ struct CreateGroupWizardView: View {
                 }
             }
             .pickerStyle(.menu)
-            Text(rules.pickMode.createFooter)
+            Text(BowlSeasonLeagueExperience.pickModeCreateFooter(
+                pickMode: rules.pickMode,
+                bowlSeasonOnly: true
+            ))
                 .font(.caption)
                 .foregroundStyle(PickemsColors.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

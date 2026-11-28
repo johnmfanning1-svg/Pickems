@@ -56,7 +56,7 @@ struct HomeLeagueStatusHeader<Footer: View, Middle: View>: View {
                 Rectangle()
                     .fill(PickemsColors.hairline)
                     .frame(width: 1, height: 44)
-                statColumn(title: "Season", stat: status.season)
+                statColumn(title: status.seasonColumnTitle, stat: status.season)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -9,7 +9,6 @@ struct HomeView: View {
     @State private var coverMoment = CoverMomentPresenter()
     @State private var scoreboardFilter: HomeScoreboardFilter = .default
     @State private var isRefreshing = false
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -46,7 +45,7 @@ struct HomeView: View {
                 ToolbarItem(placement: .principal) {
                     groupTitleMenu
                 }
-                HelpToolbarItem(topic: PickemsHelp.homeOverview)
+                HelpToolbarItem(topic: homeHelpTopic)
             }
             .pickemsRefreshable(isRefreshing: $isRefreshing) {
                 await viewModel.refresh(appState: appState, showLoading: viewModel.liveGames.isEmpty, forceRefresh: true)
@@ -135,6 +134,10 @@ struct HomeView: View {
                     footer: { homeCallToAction }
                 )
                 .padding(.horizontal)
+            }
+
+            if showsBowlLateJoinBanner, let groupId = appState.groupService.selectedGroup?.id {
+                bowlLateJoinBanner(groupId: groupId)
             }
 
             if appState.authService.currentUser?.favoriteTeam == nil {
@@ -352,12 +355,53 @@ struct HomeView: View {
             weeklyEntry: userId.flatMap { id in weeklyBoard.first { $0.id == id } },
             weeklyBoard: weeklyBoard,
             seasonEntry: userId.flatMap { id in seasonBoard.first { $0.id == id } },
-            seasonBoard: seasonBoard
+            seasonBoard: seasonBoard,
+            seasonColumnTitle: group.rules.isBowlSeasonOnly
+                ? BowlSeasonLeagueExperience.seasonColumnTitle
+                : "Season"
         )
+    }
+
+    private var homeHelpTopic: HelpTopic {
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.homeOverview(
+            rules: rules,
+            pickMode: appState.selectedPickMode
+        )
+    }
+
+    private var showsBowlLateJoinBanner: Bool {
+        guard let group = appState.groupService.selectedGroup else { return false }
+        guard !BowlSeasonLeagueExperience.isLateJoinBannerDismissed(groupId: group.id) else { return false }
+        return BowlSeasonLeagueExperience.showsLateJoinBanner(
+            rules: group.rules,
+            week: appState.groupService.currentWeek
+        )
+    }
+
+    private func bowlLateJoinBanner(groupId: String) -> some View {
+        ZStack(alignment: .topTrailing) {
+            ContextualTipBanner(
+                icon: "info.circle.fill",
+                message: BowlSeasonLeagueExperience.joinDisclaimer
+            )
+            Button {
+                BowlSeasonLeagueExperience.dismissLateJoinBanner(groupId: groupId)
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(PickemsColors.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 10)
+            .padding(.trailing, 28)
+            .accessibilityLabel("Dismiss late join reminder")
+        }
     }
 
     /// ESPN's calendar week stays visible when Home has no league, or when it is not this league's week.
     private var showsCalendarWeekLabel: Bool {
+        if appState.groupService.selectedGroup?.rules.isBowlSeasonOnly == true { return false }
         guard (viewModel.cfbWeek ?? appState.groupService.cfbWeek) != nil else { return false }
         guard appState.groupService.selectedGroup != nil else { return true }
         let calendarWeek = (viewModel.cfbWeek ?? appState.groupService.cfbWeek)?.weekNumber

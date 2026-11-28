@@ -58,6 +58,7 @@ struct PicksView: View {
                             weeks: displayedWeeks,
                             selectedWeekId: workspaceWeek?.id,
                             activeWeekId: activeESPNWeekId,
+                            sectionCaption: weekChipSectionCaption,
                             dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) }
                         ) { week in
                             selectWeek(week)
@@ -92,7 +93,7 @@ struct PicksView: View {
             .navigationTitle(kind == .selections ? "Selections" : "Pickems")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                HelpToolbarItem(topic: kind == .selections ? PickemsHelp.nominations : PickemsHelp.picksOverview(for: appState.selectedPickMode))
+                HelpToolbarItem(topic: picksHelpTopic)
             }
             .pickemsRefreshable(isRefreshing: $isRefreshing) {
                 await reloadPicks()
@@ -147,14 +148,28 @@ struct PicksView: View {
     }
 
     private var noActiveWeekEmptyState: some View {
-        EmptyStateView(
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        let surface: BowlSeasonLeagueExperience.PicksSurface = kind == .selections ? .selections : .pickems
+        return EmptyStateView(
             icon: kind == .selections ? "american.football.fill" : "checkmark.circle.fill",
-            title: "No Active Week",
-            message: kind == .selections
-                ? "Join a league to start making Selections."
-                : "Join a league to start making Pickems.",
-            help: kind == .selections ? PickemsHelp.nominations : PickemsHelp.picksOverview(for: appState.selectedPickMode)
+            title: BowlSeasonLeagueExperience.picksEmptyTitle(rules: rules),
+            message: BowlSeasonLeagueExperience.picksEmptyMessage(rules: rules, surface: surface),
+            help: kind == .selections ? PickemsHelp.nominations : picksHelpTopic
         )
+    }
+
+    private var picksHelpTopic: HelpTopic {
+        if kind == .selections { return PickemsHelp.nominations }
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.picksOverview(
+            rules: rules,
+            pickMode: appState.selectedPickMode
+        )
+    }
+
+    private var weekChipSectionCaption: String {
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.weekChipSectionTitle(rules: rules)
     }
 
     // MARK: - Group / week chrome
@@ -206,7 +221,11 @@ struct PicksView: View {
     }
 
     private var displayedWeeks: [WeekSummary] {
-        let weeks = appState.groupService.availableWeeks
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        let weeks = BowlSeasonLeagueExperience.memberWeekChips(
+            from: appState.groupService.availableWeeks,
+            rules: rules
+        )
         if kind == .pickems {
             return weeks.filter { !appState.groupService.isFutureWeek($0) }
         }

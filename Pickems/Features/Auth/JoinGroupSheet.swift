@@ -60,7 +60,11 @@ struct JoinGroupSheet: View {
                     HelpInfoButton(topic: PickemsHelp.joinGroup, size: .caption)
                 }
             } footer: {
-                Text("Enter the 4–8 character code from your commissioner.")
+                if CreateLeagueWizardSupport.offersBowlSeasonOnly() {
+                    Text("Enter the 4–8 character code from your commissioner.\n\n\(BowlSeasonLeagueExperience.joinDisclaimer)")
+                } else {
+                    Text("Enter the 4–8 character code from your commissioner.")
+                }
             }
 
             Section {
