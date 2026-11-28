@@ -65,17 +65,19 @@ enum TieBreakerPolicy: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// How Pickems are graded. Stored on `groups/{id}.rules.pickMode`.
-/// Missing on existing leagues → `.ats` so ATS scoring stays unchanged.
-/// `weeks/{id}.pickMode`, when set, wins for that week (see `WeekSummary.resolvedPickMode`).
-/// Whether the league runs the full regular season or bowl games only.
+/// Whether the league runs the full regular season or postseason bowl slate only.
 enum SeasonScope: String, Codable, CaseIterable, Identifiable {
     case fullSeason
     case bowlSeasonOnly
 
     var id: String { rawValue }
+
+    static let createSectionTitle = "Season format"
 }
 
+/// How Pickems are graded. Stored on `groups/{id}.rules.pickMode`.
+/// Missing on existing leagues → `.ats` so ATS scoring stays unchanged.
+/// `weeks/{id}.pickMode`, when set, wins for that week (see `WeekSummary.resolvedPickMode`).
 enum PickMode: String, Codable, CaseIterable, Identifiable {
     case ats
     case straightUp
@@ -177,29 +179,13 @@ struct GroupRules: Codable, Equatable {
     static func bowlSeasonOnly(base: GroupRules = .default) -> GroupRules {
         var rules = base
         rules.seasonScope = .bowlSeasonOnly
-        rules.bowlSeason = CFBBowlSeason.Settings(
-            mode: .modeB,
-            isEnabled: true,
-            pickCount: nil,
-            countsTowardSeasonStandings: false,
-            includesSecondWeek: false,
-            suggestedRollingLock: true
-        )
+        rules.bowlSeason = .modeBEveryBowlGame
         return rules
     }
 
     /// Commissioner `bowlSeason` with bowl-only leagues forced to Mode B.
     var effectiveBowlSeason: CFBBowlSeason.Settings {
-        if isBowlSeasonOnly {
-            return CFBBowlSeason.Settings(
-                mode: .modeB,
-                isEnabled: true,
-                pickCount: nil,
-                countsTowardSeasonStandings: false,
-                includesSecondWeek: false,
-                suggestedRollingLock: true
-            )
-        }
+        if isBowlSeasonOnly { return .modeBEveryBowlGame }
         return bowlSeason ?? .default
     }
 

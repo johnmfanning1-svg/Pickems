@@ -254,14 +254,20 @@ final class GroupService {
         guard let cfb = cfbWeek else { return false }
         let rules = selectedGroup?.rules ?? .default
         let activeId = Self.activeWeekId(rules: rules, espn: cfb)
+        return Self.isFutureWeek(week, comparedToActiveWeekId: activeId)
+    }
+
+    /// Compare chip order using the active week's season year (bowl ids carry their own year).
+    nonisolated static func isFutureWeek(_ week: WeekSummary, comparedToActiveWeekId activeId: String) -> Bool {
         let activeNumber = CFBWeekSync.parseWeekId(activeId)?.weekNumber ?? 0
+        let activeSeasonYear = CFBWeekSync.parseWeekId(activeId)?.seasonYear ?? week.seasonYear
         let weekRank = PickemsWeekSort.rank(
             seasonYear: week.seasonYear,
             weekId: week.id,
             weekNumber: week.weekNumber
         )
         let activeRank = PickemsWeekSort.rank(
-            seasonYear: week.seasonYear,
+            seasonYear: activeSeasonYear,
             weekId: activeId,
             weekNumber: activeNumber
         )

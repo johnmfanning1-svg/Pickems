@@ -13,12 +13,17 @@ struct CreateGroupWizardSupportTests {
         eastern.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
     }
 
-    @Test func offersBowlSeasonOnlyThroughJan252027() {
+    @Test func offersBowlSeasonOnlyBeforeNovember() {
+        #expect(!CreateLeagueWizardSupport.offersBowlSeasonOnly(at: Self.easternDate(year: 2026, month: 10, day: 31)))
+    }
+
+    @Test func offersBowlSeasonOnlyInsideD4Window() {
+        #expect(CreateLeagueWizardSupport.offersBowlSeasonOnly(at: Self.easternDate(year: 2026, month: 11, day: 1)))
         #expect(CreateLeagueWizardSupport.offersBowlSeasonOnly(at: Self.easternDate(year: 2026, month: 12, day: 15)))
         #expect(CreateLeagueWizardSupport.offersBowlSeasonOnly(at: Self.easternDate(year: 2027, month: 1, day: 25, hour: 23)))
     }
 
-    @Test func hidesBowlSeasonOnlyAfterJan252027() {
+    @Test func offersBowlSeasonOnlyAfterJan252027() {
         #expect(!CreateLeagueWizardSupport.offersBowlSeasonOnly(at: Self.easternDate(year: 2027, month: 1, day: 26, hour: 0)))
         #expect(!CreateLeagueWizardSupport.offersBowlSeasonOnly(at: Self.easternDate(year: 2027, month: 2, day: 1)))
     }
@@ -56,8 +61,9 @@ struct CreateGroupWizardSupportTests {
     @Test func seasonScopeCreateCopyUsesBowlBonanzaNames() {
         #expect(SeasonScope.bowlSeasonOnly.createBowlSlateLabel == "Bowl Bonanza")
         #expect(SeasonScope.bowlSeasonOnly.createBowlModeLabel == "Every bowl game")
-        #expect(SeasonScope.fullSeason.createSectionTitle == "Season format")
+        #expect(SeasonScope.createSectionTitle == "Season format")
         #expect(!SeasonScope.bowlSeasonOnly.createOptionDetail.contains("Mode B"))
+        #expect(!SeasonScope.bowlSeasonOnly.createOptionDetail.localizedCaseInsensitiveContains("rolling lock suggested"))
     }
 
     @Test func seasonScopeAnalyticsUsesRawValue() {

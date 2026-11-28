@@ -68,6 +68,17 @@ enum CFBWeekCalendar {
     }
 
     static func resolve(espn: CFBWeekInfo, rules: GroupRules = .default, now: Date = Date()) -> CFBAppWeek {
+        if rules.isBowlSeasonOnly {
+            let seasonYear = CFBBowlSeason.canonicalSeasonYear(containing: now)
+            let docId = CFBBowlSeason.bowlSeasonOnlyWeekId(containing: now)
+            return CFBAppWeek(
+                seasonYear: seasonYear,
+                weekNumber: 1,
+                espnWeekNumber: espn.weekNumber,
+                seasonType: espn.seasonType,
+                pickemsWeekId: docId
+            )
+        }
         if espn.seasonType == CFBBowlSeason.postseasonSeasonType {
             let seasonYear = CFBBowlSeason.canonicalSeasonYear(containing: now)
             let docId = documentWeekId(for: espn, rules: rules, now: now)
@@ -119,6 +130,9 @@ enum CFBWeekCalendar {
         rules: GroupRules = .default,
         now: Date = Date()
     ) -> String {
+        if rules.isBowlSeasonOnly {
+            return CFBBowlSeason.bowlSeasonOnlyWeekId(containing: now)
+        }
         if espn.seasonYear == 2026, espn.seasonType == postseasonSeasonType {
             if rules.resolvesPostseasonToFullBowlWeek {
                 return CFBBowlSeason.weekId(seasonYear: 2026, slot: .bowlAll)

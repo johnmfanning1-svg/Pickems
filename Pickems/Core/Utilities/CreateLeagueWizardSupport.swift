@@ -2,10 +2,14 @@ import Foundation
 
 /// Create-league wizard helpers (season format, D4 window, rules assembly).
 enum CreateLeagueWizardSupport {
-    /// Hide bowl-only after the CFP championship window (through Jan 25, 2027 ET).
+    /// D4: offer bowl-only from ~Nov 1 of the Pickems season year through Jan 25 of the following year.
     static func offersBowlSeasonOnly(at date: Date = Date()) -> Bool {
-        guard let windowEndExclusive = easternStartOfDay(year: 2027, month: 1, day: 26) else { return false }
-        return date < windowEndExclusive
+        let seasonYear = CFBSeasonCalendar.seasonYear(containing: date)
+        guard
+            let windowStart = easternStartOfDay(year: seasonYear, month: 11, day: 1),
+            let windowEndExclusive = easternStartOfDay(year: seasonYear + 1, month: 1, day: 26)
+        else { return false }
+        return date >= windowStart && date < windowEndExclusive
     }
 
     static func stepCount(for seasonScope: SeasonScope) -> Int {
@@ -56,8 +60,6 @@ enum CreateLeagueWizardSupport {
 }
 
 extension SeasonScope {
-    var createSectionTitle: String { "Season format" }
-
     var createOptionTitle: String {
         switch self {
         case .fullSeason: return "Full season"
@@ -70,7 +72,7 @@ extension SeasonScope {
         case .fullSeason:
             return "Weekly college football through the regular season. Add Bowl Bonanza later in commissioner settings if you want."
         case .bowlSeasonOnly:
-            return "Jump straight into Bowl Bonanza — every bowl game from the postseason catalog, with rolling lock suggested for your slate."
+            return "Jump straight into Bowl Bonanza — every bowl game from the postseason catalog. Pickems still lock at the earliest kickoff unless you change lock mode later."
         }
     }
 

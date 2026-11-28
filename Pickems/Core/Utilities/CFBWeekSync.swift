@@ -12,7 +12,16 @@ enum CFBWeekSync {
         now: Date = Date(),
         defaults: UserDefaults = .standard
     ) -> String {
+        if rules.isBowlSeasonOnly {
+            return CFBBowlSeason.bowlSeasonOnlyWeekId(containing: now)
+        }
         if info.seasonType == CFBWeekCalendar.postseasonSeasonType, info.seasonYear == 2026 {
+            if rules.effectiveBowlSeason.isModeB, info.weekNumber == 1 {
+                if let known = lastKnownWeekId(defaults: defaults), known != "2026-W1" {
+                    return known
+                }
+                return "2026-W15"
+            }
             if rules.resolvesPostseasonToFullBowlWeek {
                 return CFBBowlSeason.weekId(seasonYear: 2026, slot: .bowlAll)
             }

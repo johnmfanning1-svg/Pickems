@@ -83,6 +83,16 @@ enum CFBBowlSeason {
             suggestedRollingLock: true
         )
 
+        /// Mode B with every bowl game in one week — bowl-only leagues and `bowlSeasonOnly(base:)`.
+        static let modeBEveryBowlGame = Settings(
+            mode: .modeB,
+            isEnabled: true,
+            pickCount: nil,
+            countsTowardSeasonStandings: false,
+            includesSecondWeek: false,
+            suggestedRollingLock: true
+        )
+
         var isConfigured: Bool { isEnabled }
 
         var isModeB: Bool { isEnabled && mode == .modeB }
@@ -170,6 +180,11 @@ enum CFBBowlSeason {
 
     static func catalogOpens(year: Int = 2026) -> Date {
         easternDate(year: year, month: 12, day: 6, hour: 15) ?? .distantPast
+    }
+
+    /// Single `2026-BOWL` doc id for bowl-season-only leagues (any ESPN season type).
+    static func bowlSeasonOnlyWeekId(containing date: Date = Date()) -> String {
+        weekId(seasonYear: canonicalSeasonYear(containing: date), slot: .bowlAll)
     }
 
     static func belongsToBowlSlot(kickoff: Date, slot: Slot, fromEspnPostseasonWeek: Int) -> Bool {

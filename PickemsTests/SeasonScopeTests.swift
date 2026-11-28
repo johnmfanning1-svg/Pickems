@@ -62,9 +62,28 @@ struct SeasonScopeTests {
         )
         let info = CFBWeekInfo(seasonYear: 2026, weekNumber: 1, seasonType: 3, label: "")
         #expect(CFBWeekCalendar.documentWeekId(for: info, rules: rules) == "2026-BOWL")
+        #expect(CFBWeekSync.weekId(for: info, rules: rules) == "2026-W15")
+        #expect(CFBWeekCalendar.resolve(espn: info, rules: rules).id == "2026-BOWL")
+        #expect(GroupService.activeWeekId(rules: rules, espn: info) == "2026-W15")
+    }
+
+    @Test func bowlOnlyMidNovemberRegularSeasonMapsToBowlWeek() {
+        let rules = GroupRules.bowlSeasonOnly()
+        let info = CFBWeekInfo(seasonYear: 2026, weekNumber: 14, seasonType: 2, label: "")
+        var eastern = Calendar(identifier: .gregorian)
+        eastern.timeZone = TimeZone(identifier: "America/New_York")!
+        let midNovember = eastern.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 12))!
+        #expect(CFBWeekCalendar.documentWeekId(for: info, rules: rules, now: midNovember) == "2026-BOWL")
+        #expect(CFBWeekSync.weekId(for: info, rules: rules, now: midNovember) == "2026-BOWL")
+        #expect(CFBWeekCalendar.resolve(espn: info, rules: rules, now: midNovember).id == "2026-BOWL")
+        #expect(GroupService.activeWeekId(rules: rules, espn: info, now: midNovember) == "2026-BOWL")
+    }
+
+    @Test func bowlOnlyShortCircuitsRegardlessOfEspnSeasonType() {
+        let rules = GroupRules.bowlSeasonOnly()
+        let info = CFBWeekInfo(seasonYear: 2026, weekNumber: 14, seasonType: 2, label: "")
         #expect(CFBWeekSync.weekId(for: info, rules: rules) == "2026-BOWL")
         #expect(CFBWeekCalendar.resolve(espn: info, rules: rules).id == "2026-BOWL")
-        #expect(GroupService.activeWeekId(rules: rules, espn: info) == "2026-BOWL")
     }
 
     @Test func modeBEspnPostseasonWeek999MapsToBowl() {

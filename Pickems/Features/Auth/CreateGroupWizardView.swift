@@ -109,13 +109,6 @@ struct CreateGroupWizardView: View {
         let reviewNew = CreateLeagueWizardSupport.reviewStepIndex(for: newScope)
         if step == reviewOld {
             step = reviewNew
-            return
-        }
-        if newScope == .bowlSeasonOnly, step == 1, oldScope == .fullSeason {
-            step = 1
-        }
-        if newScope == .fullSeason, step == 1, oldScope == .bowlSeasonOnly {
-            step = 1
         }
     }
 
@@ -156,7 +149,7 @@ struct CreateGroupWizardView: View {
 
     private var seasonFormatChoice: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(SeasonScope.fullSeason.createSectionTitle)
+            Text(SeasonScope.createSectionTitle)
                 .font(.headline)
                 .foregroundStyle(PickemsColors.textPrimary)
 
@@ -203,7 +196,7 @@ struct CreateGroupWizardView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(SeasonScope.fullSeason.createSectionTitle)
+        .accessibilityLabel(SeasonScope.createSectionTitle)
     }
 
     private var availableSeasonScopes: [SeasonScope] {
