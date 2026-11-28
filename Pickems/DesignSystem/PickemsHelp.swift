@@ -323,6 +323,26 @@ enum PickemsHelp {
         ]
     )
 
+    static let commissionerCloseSeason = HelpTopic(
+        id: "groups.commissioner.closeSeason",
+        title: "Close Season",
+        message: "Archives final standings for the season year and resets everyone’s season W–L. This cannot be undone.",
+        tips: [
+            "Auto-close also runs mid-January via Cloud Functions.",
+            "Delete League stays in the Members sheet."
+        ]
+    )
+
+    static let commissionerWeeklyDefaults = HelpTopic(
+        id: "groups.commissioner.weeklyDefaults",
+        title: "Weekly defaults",
+        message: "Defaults for new weeks: who selects games, Selection counts, veto, default Selection deadline, and Pickems lock mode.",
+        tips: [
+            "Rolling lock applies immediately when you switch — you choose this week or next.",
+            "Late Pickems and penalties apply only when lock mode is not rolling."
+        ]
+    )
+
     static let tieBreaker = HelpTopic(
         id: "groups.tieBreaker",
         title: "Ties",

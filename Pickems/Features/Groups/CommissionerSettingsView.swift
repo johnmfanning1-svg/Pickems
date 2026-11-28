@@ -24,6 +24,14 @@ struct CommissionerSettingsView: View {
     @State private var route: CommissionerSheet?
     /// Manage Pickems push. Ids only — a member snapshot must not pop it.
     @State private var picksRoute: CommissionerPicksRoute?
+    @State private var categoryRoute: CommissionerSettingsHubCopy.Category?
+    @State private var managePickemsHubRoute: CommissionerManagePickemsHubRoute?
+    @State private var rulesBaseline = CommissionerRulesSave.Snapshot(
+        groupName: "",
+        isPublic: false,
+        commissionerOnlyInvites: false,
+        rules: .default
+    )
     @State private var capturedPicksMember: GroupMember?
     @State private var capturedPicksWeek: WeekSummary?
     @State private var capturedPicksSlate: [SlateGame] = []
@@ -44,6 +52,8 @@ struct CommissionerSettingsView: View {
         _commissionerOnlyInvites = State(initialValue: seed.commissionerOnlyInvites == true)
         _groupName = State(initialValue: seed.name)
         _scoringSwitch = State(initialValue: CommissionerScoringSwitch())
+        let baseline = CommissionerRulesSave.snapshot(from: seed)
+        _rulesBaseline = State(initialValue: baseline)
     }
 
     /// Live league when it is still this presentation. Otherwise the last
@@ -78,6 +88,12 @@ struct CommissionerSettingsView: View {
             settingsFormWithSeasonAlerts
                 .navigationDestination(item: $picksRoute) { (route: CommissionerPicksRoute) in
                     managePicksDestination(route)
+                }
+                .navigationDestination(item: $categoryRoute) { (category: CommissionerSettingsHubCopy.Category) in
+                    categoryDestination(category)
+                }
+                .navigationDestination(item: $managePickemsHubRoute) { (hub: CommissionerManagePickemsHubRoute) in
+                    managePickemsHubDestination(hub)
                 }
                 .task { await openPendingDeadlineEditor() }
                 .task { await loadCommissionerWeekContext() }
@@ -120,31 +136,17 @@ struct CommissionerSettingsView: View {
                     capturedPicksWeek = week
                     capturedPicksSlate = slate
                     picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
+                },
+                openManagePickemsHub: { (week: WeekSummary) in
+                    managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
                 }
             )
             if appState.canOperateWeek, !appState.isCommissioner {
                 coordinatorPickLockSection
             }
             if appState.isCommissioner {
-                CoordinatorSettingsSection(
-                    group: liveGroup,
-                    errorMessage: coordinatorError,
-                    onPick: { role in route = .coordinators(role) }
-                )
-                leagueIdentitySection
-                membersRowSection
-                CommissionerScoringSection(groupId: group.id, rules: $rules, model: scoringSwitch)
-                CommissionerBowlSeasonSection(
-                    group: liveGroup,
-                    rules: $rules,
-                    canEditMode: appState.isCommissioner,
-                    leagueWeeks: appState.groupService.commissionerAvailableWeeks
-                )
-                slateConfigurationSection
-                pickemsLockSection
-                tiesSection
-                visibilitySection
-                dynastySection
+                hubCategorySection
+                hubDangerZoneSection
             }
         }
         .scrollContentBackground(.hidden)
@@ -152,23 +154,192 @@ struct CommissionerSettingsView: View {
         .navigationTitle(appState.isCommissioner ? "Commissioner Settings" : "Week Operations")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { settingsToolbar }
+        .onChange(of: liveGroup.rules) { _, newRules in
+            syncFromLiveIfClean(liveRules: newRules)
+        }
+        .onChange(of: liveGroup.name) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+        .onChange(of: liveGroup.isPublic) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+        .onChange(of: liveGroup.commissionerOnlyInvites) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+    }
+
+    private var hubCategorySection: some View {
+        let members = appState.groupService.membersGroupId == groupId
+            ? appState.groupService.members
+            : []
+        return Section {
+            hubCategoryRow(
+                .league,
+                summary: CommissionerSettingsHubCopy.leagueSummary(group: liveGroup)
+            )
+            hubCategoryRow(
+                .scoringAndPicks,
+                summary: CommissionerSettingsHubCopy.scoringSummary(rules: rules)
+            )
+            hubCategoryRow(
+                .weeklyDefaults,
+                summary: CommissionerSettingsHubCopy.weeklyDefaultsSummary(rules: rules)
+            )
+            hubCategoryRow(
+                .membersAndRoles,
+                summary: CommissionerSettingsHubCopy.membersAndRolesSummary(group: liveGroup, members: members)
+            )
+            hubCategoryRow(
+                .bowlSeason,
+                summary: CommissionerSettingsHubCopy.bowlSeasonSummary(rules: rules)
+            )
+        }
+    }
+
+    private func hubCategoryRow(_ category: CommissionerSettingsHubCopy.Category, summary: String) -> some View {
+        Button {
+            categoryRoute = category
+        } label: {
+            HStack(spacing: 12) {
+                Text(category.title)
+                    .foregroundStyle(PickemsColors.textPrimary)
+                Spacer(minLength: 8)
+                Text(summary)
+                    .font(.subheadline)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PickemsColors.textSecondary.opacity(0.7))
+            }
+        }
+        .listRowBackground(PickemsColors.cardBackground)
+    }
+
+    private var hubDangerZoneSection: some View {
+        Section {
+            closeSeasonRow
+            if let closeSeasonError {
+                Text(closeSeasonError)
+                    .font(.caption)
+                    .foregroundStyle(theme.accent)
+                    .listRowBackground(PickemsColors.cardBackground)
+            }
+        } header: {
+            HStack {
+                Text("Danger Zone")
+                Spacer()
+                HelpInfoButton(topic: PickemsHelp.commissionerCloseSeason, size: .caption)
+            }
+        } footer: {
+            Text("Archives final standings and resets season W–L.")
+        }
+    }
+
+    private var currentDraftSnapshot: CommissionerRulesSave.Snapshot {
+        CommissionerRulesSave.Snapshot(
+            groupName: groupName,
+            isPublic: isPublic,
+            commissionerOnlyInvites: commissionerOnlyInvites,
+            rules: rules
+        )
+    }
+
+    private var hasUnsavedRulesEdits: Bool {
+        CommissionerRulesSave.dirty(baseline: rulesBaseline, draft: currentDraftSnapshot).hasAny
+    }
+
+    @ViewBuilder
+    private func categoryDestination(_ category: CommissionerSettingsHubCopy.Category) -> some View {
+        Form {
+            switch category {
+            case .league:
+                leagueIdentitySection
+                visibilitySection
+            case .scoringAndPicks:
+                CommissionerScoringSection(groupId: group.id, rules: $rules, model: scoringSwitch)
+                tiesSection
+            case .weeklyDefaults:
+                slateConfigurationSection
+                pickemsLockSection
+            case .membersAndRoles:
+                membersRowSection
+                CoordinatorSettingsSection(
+                    group: liveGroup,
+                    errorMessage: coordinatorError,
+                    onPick: { role in route = .coordinators(role) }
+                )
+            case .bowlSeason:
+                CommissionerBowlSeasonSection(
+                    group: liveGroup,
+                    rules: $rules,
+                    canEditMode: appState.isCommissioner,
+                    leagueWeeks: appState.groupService.commissionerAvailableWeeks
+                )
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .pickemsScreenBackground()
+        .navigationTitle(category.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func managePickemsHubDestination(_ hub: CommissionerManagePickemsHubRoute) -> some View {
+        if let week = picksWeek(hub.weekId) {
+            CommissionerManagePickemsHubView(
+                groupId: groupId,
+                week: week,
+                present: { presentCommissionerSheet($0) },
+                managePicks: { member, week, slate in
+                    capturedPicksMember = member
+                    capturedPicksWeek = week
+                    capturedPicksSlate = slate
+                    picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
+                }
+            )
+            .pickemsEnvironment(appState)
+        } else {
+            ContentUnavailableView(
+                "Pickems Unavailable",
+                systemImage: "calendar.badge.exclamationmark",
+                description: Text("That week is no longer available.")
+            )
+        }
+    }
+
+    private func syncFromLiveIfClean(liveRules: GroupRules) {
+        guard !hasUnsavedRulesEdits else {
+            CommissionerRulesSave.syncImmediateFieldsFromLive(draft: &rules, live: liveRules)
+            return
+        }
+        rulesBaseline = CommissionerRulesSave.snapshot(from: liveGroup)
+        groupName = liveGroup.name
+        isPublic = liveGroup.isPublic
+        commissionerOnlyInvites = liveGroup.commissionerOnlyInvites == true
+        rules = liveGroup.rules
+    }
+
+    private func revertUnsavedEdits() {
+        groupName = rulesBaseline.groupName
+        isPublic = rulesBaseline.isPublic
+        commissionerOnlyInvites = rulesBaseline.commissionerOnlyInvites
+        rules = rulesBaseline.rules
     }
 
     @ToolbarContentBuilder
     private var settingsToolbar: some ToolbarContent {
-        if appState.isCommissioner {
+        switch CommissionerSettingsHubCopy.toolbarMode(
+            isCommissioner: appState.isCommissioner,
+            hasUnsavedEdits: hasUnsavedRulesEdits
+        ) {
+        case .coordinatorDone, .commissionerDone:
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+                    .fontWeight(.semibold)
+            }
+        case .commissionerDirty:
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") { revertUnsavedEdits() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { save() }
                     .fontWeight(.semibold)
                     .disabled(isSaving)
-            }
-        } else {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
-                    .fontWeight(.semibold)
             }
         }
     }
@@ -255,7 +426,7 @@ struct CommissionerSettingsView: View {
                     .listRowBackground(PickemsColors.cardBackground)
             }
         } header: {
-            sectionHeader("Slate Configuration", help: PickemsHelp.commissionerSettings)
+            sectionHeader("Weekly defaults", help: PickemsHelp.commissionerWeeklyDefaults)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(slateConfigurationFooter)
@@ -481,23 +652,6 @@ struct CommissionerSettingsView: View {
             Text("Visibility")
         } footer: {
             Text(visibilityFooter)
-        }
-    }
-
-    private var dynastySection: some View {
-        Section {
-            closeSeasonRow
-
-            if let closeSeasonError {
-                Text(closeSeasonError)
-                    .font(.caption)
-                    .foregroundStyle(theme.accent)
-                    .listRowBackground(PickemsColors.cardBackground)
-            }
-        } header: {
-            Text("Dynasty")
-        } footer: {
-            Text("Archives final standings and resets season W–L. Auto-close also runs mid-January via Cloud Functions.")
         }
     }
 
@@ -1076,6 +1230,7 @@ struct CommissionerSettingsView: View {
             do {
                 try await appState.groupService.switchToFirstKickoffLock(groupId: group.id)
                 rules.pickDeadline = .firstKickoff
+                rulesBaseline.rules.pickDeadline = .firstKickoff
                 rollingStatus = "First kickoff is on. It starts when next week opens."
                 PickemsHaptics.success()
             } catch {
@@ -1101,6 +1256,8 @@ struct CommissionerSettingsView: View {
                 // Keep the unsaved form in step so Save can't write first kickoff back.
                 rules.pickDeadline = .rolling
                 rules.allowLatePicks = false
+                rulesBaseline.rules.pickDeadline = .rolling
+                rulesBaseline.rules.allowLatePicks = false
                 let successMessage: String = RollingLockSwitch.successMessage(
                     appliedToWeek: weekChanged,
                     weekNumber: week?.weekNumber,
@@ -1141,31 +1298,44 @@ struct CommissionerSettingsView: View {
     }
 
     private func save() {
+        guard let plan = CommissionerRulesSave.writePlan(
+            live: liveGroup,
+            baseline: rulesBaseline,
+            draft: currentDraftSnapshot
+        ) else {
+            return
+        }
         isSaving = true
-        if rules.pickDeadline == .custom {
-            rules.pickDeadline = .firstKickoff
-        }
-        if rules.pickDeadline == .rolling {
-            rules.allowLatePicks = false
-        }
-        rules.vetoVotesNeeded = SelectionVetoPolicy.clampedVotesNeeded(
-            rules.vetoVotesNeeded,
-            memberCount: liveGroup.memberCount
-        )
         Task {
             do {
-                let trimmedName = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmedName != liveGroup.name {
-                    try await appState.groupService.renameGroup(groupId: group.id, name: trimmedName)
+                if let rename = plan.renameTo {
+                    try await appState.groupService.renameGroup(groupId: group.id, name: rename)
                 }
-                try await appState.groupService.updateRules(groupId: group.id, rules: rules)
-                try await appState.groupService.setPublic(groupId: group.id, isPublic: isPublic)
-                try await appState.groupService.setCommissionerOnlyInvites(
-                    groupId: group.id,
-                    enabled: commissionerOnlyInvites
-                )
+                if var payload = plan.rulesPayload {
+                    if payload.pickDeadline == .custom {
+                        payload.pickDeadline = .firstKickoff
+                    }
+                    if payload.pickDeadline == .rolling {
+                        payload.allowLatePicks = false
+                    }
+                    payload.vetoVotesNeeded = SelectionVetoPolicy.clampedVotesNeeded(
+                        payload.vetoVotesNeeded,
+                        memberCount: liveGroup.memberCount
+                    )
+                    try await appState.groupService.updateRules(groupId: group.id, rules: payload)
+                    rules = payload
+                }
+                if let publicFlag = plan.setPublic {
+                    try await appState.groupService.setPublic(groupId: group.id, isPublic: publicFlag)
+                }
+                if let invitesOnly = plan.setCommissionerOnlyInvites {
+                    try await appState.groupService.setCommissionerOnlyInvites(
+                        groupId: group.id,
+                        enabled: invitesOnly
+                    )
+                }
+                rulesBaseline = currentDraftSnapshot
                 PickemsHaptics.success()
-                dismiss()
             } catch {
                 UserFacingError.apply(error, to: &appState.groupService.errorMessage, context: .write)
                 identityError = UserFacingError.message(for: error, context: .write)

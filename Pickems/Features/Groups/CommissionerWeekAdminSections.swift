@@ -13,6 +13,8 @@ struct CommissionerWeekAdminSections: View {
     /// Pickems admin push. The route lives on Settings, not on this row, so a
     /// member-list snapshot cannot pop the screen.
     var managePicks: (GroupMember, WeekSummary, [SlateGame]) -> Void = { _, _, _ in }
+    /// Hub chevron — full member list on a sub-page, not inline on the hub.
+    var openManagePickemsHub: (WeekSummary) -> Void = { _ in }
 
     private var picksVM: PicksViewModel { appState.picksViewModel }
     private var groupId: String { group.id }
@@ -70,7 +72,6 @@ struct CommissionerWeekAdminSections: View {
         let chipState = resolvedWeekChipBarState()
         Group {
             weekStatusSections(chipState: chipState)
-            pickemsAdminSection
             tiesSection
         }
         .onChange(of: observedWeek?.id) { _, observedId in
@@ -102,9 +103,8 @@ struct CommissionerWeekAdminSections: View {
         )
     }
 
-    private static let thisWeekFooter = """
-    Deadlines, slate, Pickems, and ties for the week you pick. Switching here also switches Selections and Pickems.
-    """
+    private static let thisWeekFooter =
+        "Switching weeks also switches Selections and Pickems."
 
     /// Match Pickems tab chip insets (20pt) while letting the horizontal scroller breathe edge-to-edge in the List.
     private static let weekChipHorizontalPadding: CGFloat = 20
@@ -205,7 +205,11 @@ struct CommissionerWeekAdminSections: View {
                 selectionDeadlineRow(week)
             }
         } header: {
-            Text("This Week")
+            HStack {
+                Text("This Week")
+                Spacer()
+                HelpInfoButton(topic: PickemsHelp.commissionerSettings, size: .caption)
+            }
         }
     }
 
@@ -252,10 +256,61 @@ struct CommissionerWeekAdminSections: View {
                     reopenSelectionsRow(week)
                 }
 
+                skipSelectionsRow(week)
+                if WeekTransition.arePickemsOpen(week) {
+                    pickemsDeadlineRow(week)
+                }
                 weekManageRows(week)
+                managePickemsChevronRow(week)
             }
         } footer: {
             Text(Self.thisWeekFooter)
+        }
+    }
+
+    @ViewBuilder
+    private func skipSelectionsRow(_ week: WeekSummary) {
+        if let pickAllTitle = picksVM.pickAllEligibleButtonTitle(week: week, appState: appState),
+           CommissionerWeekActionEligibility.showsSkipSelections(
+               buttonTitle: pickAllTitle,
+               canOperateWeek: appState.canOperateWeek
+           ) {
+            Button {
+                Task {
+                    do {
+                        try await picksVM.skipSelectionsPickAllEligible(appState: appState)
+                        await appState.refreshLeagueData()
+                    } catch {
+                        appState.pickService.errorMessage = error.localizedDescription
+                    }
+                }
+            } label: {
+                commissionerPhaseActionCapsuleLabel(pickAllTitle)
+            }
+            .buttonStyle(.plain)
+            .modifier(phaseActionRowStyle)
+            .accessibilityLabel(pickAllTitle)
+        }
+    }
+
+    @ViewBuilder
+    private func managePickemsChevronRow(_ week: WeekSummary) {
+        if adminWeekReadyForWrites, WeekTransition.arePickemsOpen(week) {
+            let submissions = appState.pickService.observingGroupId == groupId
+                ? appState.pickService.submissions
+                : []
+            CommissionerAdminRow(
+                title: "Manage Pickems",
+                systemImage: "person.crop.circle",
+                summary: CommissionerAdminSummary.pickems(
+                    members: pinnedMembers,
+                    submissions: submissions,
+                    slateSize: pinnedSlate.count
+                ),
+                hint: "Opens each member's Pickems to change them."
+            ) {
+                openManagePickemsHub(week)
+            }
         }
     }
 
@@ -275,18 +330,18 @@ struct CommissionerWeekAdminSections: View {
         trailing: 20
     )
 
-    private func commissionerDestructiveCapsuleLabel(_ title: String) -> some View {
+    private func commissionerPhaseActionCapsuleLabel(_ title: String) -> some View {
         Text(title)
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .foregroundStyle(PickemsColors.onLost)
-            .background(PickemsColors.lost)
+            .foregroundStyle(theme.onAccent)
+            .background(theme.accent)
             .clipShape(Capsule())
     }
 
-    private var destructiveWeekActionRowStyle: DestructiveWeekActionRowStyle {
+    private var phaseActionRowStyle: DestructiveWeekActionRowStyle {
         DestructiveWeekActionRowStyle(insets: Self.destructiveActionRowInsets)
     }
 
@@ -305,11 +360,11 @@ struct CommissionerWeekAdminSections: View {
                 )
             }
         ) {
-            commissionerDestructiveCapsuleLabel(OpenWeekEarlyPrompt.earlyButtonTitle)
+            commissionerPhaseActionCapsuleLabel(OpenWeekEarlyPrompt.earlyButtonTitle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(OpenWeekEarlyPrompt.earlyAccessibilityLabel)
-        .modifier(destructiveWeekActionRowStyle)
+        .modifier(phaseActionRowStyle)
     }
 
     private func openWithGamesRow(week: WeekSummary, uniqueGames: Int) -> some View {
@@ -328,11 +383,11 @@ struct CommissionerWeekAdminSections: View {
                 )
             }
         ) {
-            commissionerDestructiveCapsuleLabel(title)
+            commissionerPhaseActionCapsuleLabel(title)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(OpenWeekEarlyPrompt.openWithGamesAccessibilityLabel(uniqueGames: uniqueGames))
-        .modifier(destructiveWeekActionRowStyle)
+        .modifier(phaseActionRowStyle)
     }
 
     @ViewBuilder
@@ -355,6 +410,7 @@ struct CommissionerWeekAdminSections: View {
             }
         }
         .disabled(reopenDisabled)
+        .foregroundStyle(theme.accent)
         .listRowBackground(PickemsColors.cardBackground)
     }
 
@@ -520,6 +576,7 @@ struct CommissionerWeekAdminSections: View {
         Button(rollingPickDeadlineButtonTitle(week)) {
             present(.pickDeadline(week))
         }
+        .foregroundStyle(theme.accent)
         .listRowBackground(PickemsColors.cardBackground)
     }
 
@@ -528,51 +585,6 @@ struct CommissionerWeekAdminSections: View {
             present(.pickDeadline(week))
         }
         .listRowBackground(PickemsColors.cardBackground)
-    }
-
-    @ViewBuilder
-    private var pickemsAdminSection: some View {
-        if let week, adminWeekReadyForWrites, WeekTransition.arePickemsOpen(week) {
-            Section {
-                pickemsDeadlineRow(week)
-
-                let submissions = appState.pickService.observingGroupId == groupId
-                    ? appState.pickService.submissions
-                    : []
-                let pickemsById = Dictionary(
-                    uniqueKeysWithValues: SubmissionRoster.rows(
-                        members: pinnedMembers,
-                        submissions: submissions,
-                        slateSize: pinnedSlate.count
-                    ).map { ($0.id, $0) }
-                )
-                ForEach(pinnedMembers) { member in
-                    let row = pickemsById[member.id]
-                    Button {
-                        managePicks(member, week, pinnedSlate)
-                    } label: {
-                        CommissionerMemberProgressRow(
-                            name: member.displayName,
-                            made: row?.made ?? 0,
-                            total: row?.total ?? pinnedSlate.count,
-                            status: row?.status ?? .notStarted,
-                            unitName: "Pickems"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(
-                        "\(member.displayName), \(row?.made ?? 0) of \(row?.total ?? pinnedSlate.count) Pickems, \(row?.status.label ?? SubmissionRosterStatus.notStarted.label). Manage Pickems."
-                    )
-                    .listRowBackground(PickemsColors.cardBackground)
-                }
-            } header: {
-                Text("Pickems Admin")
-            } footer: {
-                Text(week.isRollingLock
-                    ? "Tap a member to force or clear their Pickems. Lock remaining freezes games that have not kicked off yet."
-                    : "Tap a member to force or clear their Pickems. Counts are Pickems made versus the slate. This never removes Selections.")
-            }
-        }
     }
 
     @ViewBuilder

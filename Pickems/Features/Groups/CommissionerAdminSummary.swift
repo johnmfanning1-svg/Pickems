@@ -25,6 +25,21 @@ enum CommissionerAdminSummary {
         "\(max(count, 0))"
     }
 
+    /// Members who submitted Pickems, e.g. "3/10 in".
+    static func pickems(
+        members: [GroupMember],
+        submissions: [PickSubmission],
+        slateSize: Int
+    ) -> String {
+        let rows = SubmissionRoster.rows(
+            members: members,
+            submissions: submissions,
+            slateSize: slateSize
+        )
+        let done = SubmissionRoster.submittedCount(in: rows)
+        return "\(done)/\(members.count) in"
+    }
+
     /// Row summary for a deadline that is already set. Nil means prompt mode
     /// ("Set Selection Deadline" / "Set Pickems Deadline") instead of a value row.
     static func deadlineValue(_ date: Date?, locked: Bool = false) -> String? {
