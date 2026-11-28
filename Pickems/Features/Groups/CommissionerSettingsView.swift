@@ -45,7 +45,6 @@ struct CommissionerSettingsView: View {
     @State private var searchHighlightRow: CommissionerSettingsSearchIndex.RowID?
     @State private var retainSearchHighlightOnQueryClear = false
     @State private var adminUserChosenWeekId: String?
-    @State private var scrollToSearchHighlight: CommissionerSettingsSearchIndex.RowID?
 
     @FocusState private var codeFieldFocused: Bool
 
@@ -133,6 +132,7 @@ struct CommissionerSettingsView: View {
         .sheet(item: $route) { (r: CommissionerSheet) in
             routeContent(r)
         }
+        .interactiveDismissDisabled(hasUnsavedRulesEdits)
     }
 
     // MARK: - Form
@@ -142,41 +142,53 @@ struct CommissionerSettingsView: View {
     }
 
     private var settingsForm: some View {
-        Form {
-            settingsPickErrorSection
-            pinnedWeekAdminSections
-            settingsHubOrSearchBody
-        }
-        .scrollPosition(id: $scrollToSearchHighlight, anchor: .center)
-        .scrollContentBackground(.hidden)
-        .pickemsScreenBackground()
-        .navigationTitle(appState.isCommissioner ? "Commissioner Settings" : "Week Operations")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(
-            text: $settingsSearchText,
-            placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Search settings and week actions"
-        )
-        .toolbar { settingsToolbar }
-        .onChange(of: liveGroup.rules) { _, newRules in
-            syncFromLiveIfClean(liveRules: newRules)
-        }
-        .onChange(of: liveGroup.name) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
-        .onChange(of: liveGroup.isPublic) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
-        .onChange(of: liveGroup.commissionerOnlyInvites) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
-        .onChange(of: searchHighlightRow) { _, row in
-            guard row != nil else {
-                scrollToSearchHighlight = nil
-                return
+        ScrollViewReader { scrollProxy in
+            Form {
+                settingsPickErrorSection
+                pinnedWeekAdminSections
+                settingsHubOrSearchBody
             }
-            Task { @MainActor in
+            .scrollContentBackground(.hidden)
+            .pickemsScreenBackground()
+            .navigationTitle(appState.isCommissioner ? "Commissioner Settings" : "Week Operations")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: $settingsSearchText,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search settings and week actions"
+            )
+            .toolbar { settingsToolbar }
+            .onChange(of: liveGroup.rules) { _, newRules in
+                syncFromLiveIfClean(liveRules: newRules)
+            }
+            .onChange(of: liveGroup.name) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+            .onChange(of: liveGroup.isPublic) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+            .onChange(of: liveGroup.commissionerOnlyInvites) { _, _ in
+                syncFromLiveIfClean(liveRules: liveGroup.rules)
+            }
+            .onChange(of: observedSettingsWeekId) { _, observedId in
+                if CommissionerAdminWeekSelection.shouldClearUserChosenWeek(
+                    observedWeekId: observedId,
+                    userChosenWeekId: adminUserChosenWeekId
+                ) {
+                    adminUserChosenWeekId = nil
+                }
+            }
+            .onChange(of: groupId) { _, _ in
+                adminUserChosenWeekId = nil
+            }
+            .task(id: searchHighlightRow) {
+                guard let row = searchHighlightRow else { return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
-                scrollToSearchHighlight = row
+                guard !Task.isCancelled else { return }
+                scrollProxy.scrollTo(row, anchor: .center)
             }
         }
-        .onChange(of: groupId) { _, _ in
-            adminUserChosenWeekId = nil
-        }
+    }
+
+    private var observedSettingsWeekId: String? {
+        guard appState.groupService.currentWeekGroupId == groupId else { return nil }
+        return appState.groupService.currentWeek?.id
     }
 
     @ViewBuilder
@@ -189,28 +201,26 @@ struct CommissionerSettingsView: View {
         }
     }
 
+    @ViewBuilder
     private var pinnedWeekAdminSections: some View {
-        CommissionerWeekAdminSections(
-            group: group,
-            present: presentCommissionerSheet,
-            onReopenSelectionsConfirmed: presentReopenSelectionDeadline,
-            managePicks: { member, week, slate in
-                capturedPicksMember = member
-                capturedPicksWeek = week
-                capturedPicksSlate = slate
-                picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
-            },
-            openManagePickemsHub: { week in
-                managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
-            },
-            highlightedSearchRow: searchHighlightRow,
-            userChosenWeekId: $adminUserChosenWeekId
-        )
-        .opacity(isSearchingSettings ? 0 : 1)
-        .frame(maxHeight: isSearchingSettings ? 0 : nil)
-        .clipped()
-        .allowsHitTesting(!isSearchingSettings)
-        .accessibilityHidden(isSearchingSettings)
+        if !isSearchingSettings {
+            CommissionerWeekAdminSections(
+                group: group,
+                present: presentCommissionerSheet,
+                onReopenSelectionsConfirmed: presentReopenSelectionDeadline,
+                managePicks: { member, week, slate in
+                    capturedPicksMember = member
+                    capturedPicksWeek = week
+                    capturedPicksSlate = slate
+                    picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
+                },
+                openManagePickemsHub: { week in
+                    managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
+                },
+                highlightedSearchRow: searchHighlightRow,
+                userChosenWeekId: $adminUserChosenWeekId
+            )
+        }
     }
 
     @ViewBuilder
@@ -472,6 +482,7 @@ struct CommissionerSettingsView: View {
         .pickemsScreenBackground()
         .navigationTitle(category.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { settingsToolbar }
     }
 
     @ViewBuilder

@@ -23,6 +23,7 @@ struct CoordinatorSettingsSection: View {
             seatRow(.oc)
                 .commissionerSearchHighlight(.membersCoordinators, active: highlightedSearchRow)
             seatRow(.dc)
+                .commissionerSearchHighlight(.membersCoordinators, active: highlightedSearchRow)
             if let shownError {
                 Text(shownError)
                     .font(.caption)

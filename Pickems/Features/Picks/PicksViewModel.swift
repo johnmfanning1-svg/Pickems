@@ -30,6 +30,8 @@ final class PicksViewModel {
     private var writeInFlight = false
     /// Commissioner Reopen Selections write on the network.
     var isReopeningSelections = false
+    /// Commissioner Skip Selections callable in flight.
+    var isSkippingSelections = false
 
     func resetForSession() {
         draftPicks = [:]
@@ -39,6 +41,7 @@ final class PicksViewModel {
         showConfirmSubmit = false
         showConfirmNominations = false
         isReopeningSelections = false
+        isSkippingSelections = false
         selectionBrowseIntent = .own
         espnGames = []
         livePickCards = [:]
@@ -604,13 +607,26 @@ final class PicksViewModel {
 
     func skipSelectionsPickAllEligible(appState: AppState) async throws {
         guard let group = appState.groupService.selectedGroup,
-              let week = appState.groupService.currentWeek,
-              appState.canOperateWeek,
+              let week = appState.groupService.currentWeek else {
+            throw PickService.PickError.unauthorized
+        }
+        try await skipSelectionsPickAllEligible(groupId: group.id, week: week, appState: appState)
+    }
+
+    func skipSelectionsPickAllEligible(
+        groupId: String,
+        week: WeekSummary,
+        appState: AppState
+    ) async throws {
+        guard appState.canOperateWeek,
               week.status == .selection else {
             throw PickService.PickError.unauthorized
         }
+        guard !isSkippingSelections else { return }
+        isSkippingSelections = true
+        defer { isSkippingSelections = false }
         try await appState.pickService.skipSelectionsPickAllEligible(
-            groupId: group.id,
+            groupId: groupId,
             weekId: week.id,
             week: week
         )
