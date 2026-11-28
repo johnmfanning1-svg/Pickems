@@ -2,6 +2,52 @@ import Foundation
 
 /// Commissioner Settings season-format copy and rules normalization.
 enum CommissionerSeasonFormatSupport {
+    enum SeasonScopeSwitchGate: Equatable {
+        case allowed
+        case requiresConfirmation
+        case blockedBecauseBowlContestStarted
+    }
+
+    static let seasonScopeSwitchConfirmTitle = "Switch to bowl season only?"
+    static let seasonScopeSwitchConfirmMessage =
+        "This can't be undone. Members will only see bowl-season weeks and Bowl Bonanza pickems — not the regular-season week list."
+
+    static let bowlContestStartedFooter =
+        "Bowl pickems have already started. Season format can't be switched to bowl season only."
+
+    /// True when any bowl contest week (BOWL1, BOWL2, or bowl-only `YEAR-BOWL`) is picking, locked, or scored.
+    static func bowlContestHasStarted(in weeks: [WeekSummary]) -> Bool {
+        weeks.contains { week in
+            guard isBowlContestWeek(week) else { return false }
+            switch week.status {
+            case .picking, .locked, .scored:
+                return true
+            case .selection:
+                return false
+            }
+        }
+    }
+
+    static func seasonScopeSwitchGate(
+        live: SeasonScope,
+        draft: SeasonScope,
+        weeks: [WeekSummary]
+    ) -> SeasonScopeSwitchGate {
+        guard live != draft else { return .allowed }
+        guard live == .fullSeason, draft == .bowlSeasonOnly else { return .allowed }
+        if bowlContestHasStarted(in: weeks) {
+            return .blockedBecauseBowlContestStarted
+        }
+        return .requiresConfirmation
+    }
+
+    private static func isBowlContestWeek(_ week: WeekSummary) -> Bool {
+        guard let slot = CFBBowlSeason.slot(for: week) else { return false }
+        switch slot {
+        case .bowl1, .bowl2, .bowlAll:
+            return true
+        }
+    }
     static func hubBowlSeasonSummary(rules: GroupRules) -> String {
         if rules.isBowlSeasonOnly {
             return "\(SeasonScope.bowlSeasonOnly.commissionerSummaryLabel) · \(CFBBowlSeason.Mode.modeB.commissionerLabel)"

@@ -110,14 +110,34 @@ struct BowlSeasonLeagueExperienceTests {
 
   @Test func lateJoinBannerShownWhenWeekLockedForLateJoiner() {
     let rules = GroupRules.bowlSeasonOnly()
-    let joinedAfterCatalog = catalogOpenDay.addingTimeInterval(86_400)
+    let lockedAt = catalogOpenDay.addingTimeInterval(86_400)
+    let joinedAfterLock = lockedAt.addingTimeInterval(60)
+    var week = bowlWeek(status: .locked)
+    week.lockedAt = lockedAt
     #expect(
       BowlSeasonLeagueExperience.showsLateJoinBanner(
         rules: rules,
-        week: bowlWeek(status: .locked),
+        week: week,
         isCommissioner: false,
-        memberJoinedAt: joinedAfterCatalog,
-        now: joinedAfterCatalog
+        memberJoinedAt: joinedAfterLock,
+        now: joinedAfterLock
+      )
+    )
+  }
+
+  @Test func lateJoinBannerHiddenWhenLockedButJoinedBeforeLockWithoutKickoffs() {
+    let rules = GroupRules.bowlSeasonOnly()
+    let lockedAt = catalogOpenDay.addingTimeInterval(86_400)
+    let joinedOnTime = lockedAt.addingTimeInterval(-86_400)
+    var week = bowlWeek(status: .locked)
+    week.lockedAt = lockedAt
+    #expect(
+      !BowlSeasonLeagueExperience.showsLateJoinBanner(
+        rules: rules,
+        week: week,
+        isCommissioner: false,
+        memberJoinedAt: joinedOnTime,
+        now: lockedAt.addingTimeInterval(120)
       )
     )
   }

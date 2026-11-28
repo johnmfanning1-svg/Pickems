@@ -15,6 +15,7 @@ struct CommissionerSettingsView: View {
     @State private var groupName: String
     @State private var isSaving = false
     @State private var showCloseSeasonConfirm = false
+    @State private var showSeasonScopeSwitchConfirm = false
     @State private var closeSeasonError: String?
 
     @State private var isEditingCode = false
@@ -930,6 +931,15 @@ struct CommissionerSettingsView: View {
             } message: {
                 Text("This archives \(seasonYearToClose.pickemsYearString) standings and resets everyone’s season record. This cannot be undone.")
             }
+            .alert(
+                CommissionerSeasonFormatSupport.seasonScopeSwitchConfirmTitle,
+                isPresented: $showSeasonScopeSwitchConfirm
+            ) {
+                Button("Switch to bowl season only", role: .destructive) { performSave() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(CommissionerSeasonFormatSupport.seasonScopeSwitchConfirmMessage)
+            }
     }
 
     private var settingsFormWithPromptAlerts: some View {
@@ -1285,6 +1295,9 @@ struct CommissionerSettingsView: View {
             rules: $rules,
             baselineScope: rulesBaseline.rules.seasonScope,
             canEditSeasonScope: appState.isCommissioner && offersCommissionerSeasonFormatEdit,
+            bowlContestStarted: CommissionerSeasonFormatSupport.bowlContestHasStarted(
+                in: appState.groupService.availableWeeks
+            ),
             highlightedSearchRow: searchHighlightRow
         )
     }
@@ -1520,10 +1533,33 @@ struct CommissionerSettingsView: View {
     }
 
     private func save() {
+        let weeks = appState.groupService.availableWeeks
+        let scopeGate = CommissionerSeasonFormatSupport.seasonScopeSwitchGate(
+            live: rulesBaseline.rules.seasonScope,
+            draft: rules.seasonScope,
+            weeks: weeks
+        )
+        switch scopeGate {
+        case .blockedBecauseBowlContestStarted:
+            identityError = CommissionerSeasonFormatSupport.bowlContestStartedFooter
+            PickemsHaptics.warning()
+            return
+        case .requiresConfirmation:
+            showSeasonScopeSwitchConfirm = true
+            return
+        case .allowed:
+            break
+        }
+        performSave()
+    }
+
+    private func performSave() {
+        let weeks = appState.groupService.availableWeeks
         guard let plan = CommissionerRulesSave.writePlan(
             live: liveGroup,
             baseline: rulesBaseline,
-            draft: currentDraftSnapshot
+            draft: currentDraftSnapshot,
+            weeks: weeks
         ) else {
             return
         }

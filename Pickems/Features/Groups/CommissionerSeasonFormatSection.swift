@@ -5,11 +5,12 @@ struct CommissionerSeasonFormatSection: View {
     @Binding var rules: GroupRules
     let baselineScope: SeasonScope
     let canEditSeasonScope: Bool
+    let bowlContestStarted: Bool
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
     var body: some View {
         Section {
-            if canEditSeasonScope, baselineScope == .fullSeason {
+            if canEditSeasonScope, baselineScope == .fullSeason, !bowlContestStarted {
                 Picker(SeasonScope.createSectionTitle, selection: seasonScopeBinding) {
                     ForEach(SeasonScope.allCases) { scope in
                         Text(scope.commissionerSummaryLabel).tag(scope)
@@ -40,6 +41,7 @@ struct CommissionerSeasonFormatSection: View {
         Binding(
             get: { rules.seasonScope },
             set: { newScope in
+                guard !bowlContestStarted else { return }
                 rules = CommissionerSeasonFormatSupport.rulesApplyingSeasonScopeChange(
                     from: baselineScope,
                     to: newScope,
@@ -51,7 +53,10 @@ struct CommissionerSeasonFormatSection: View {
 
     private var footerCopy: String {
         if canEditSeasonScope, baselineScope == .fullSeason {
-            return "Switch to Bowl season only during the postseason window. Existing members keep their accounts; the league jumps to Bowl Bonanza with every bowl game."
+            if bowlContestStarted {
+                return CommissionerSeasonFormatSupport.bowlContestStartedFooter
+            }
+            return "Switch to Bowl season only during the postseason window. Saving asks you to confirm — the change can't be undone and members only see bowl-season weeks."
         }
         return rules.seasonScope.commissionerReadOnlyDetail
     }

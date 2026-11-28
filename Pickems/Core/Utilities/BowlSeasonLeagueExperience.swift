@@ -54,7 +54,7 @@ enum BowlSeasonLeagueExperience {
         return "Season standings"
     }
 
-  /// Late-join disclaimer: commissioners and on-time members only; late joiners during an active contest.
+    /// Late-join disclaimer for members who joined after the contest began — not commissioners or on-time joiners.
     static func showsLateJoinBanner(
         rules: GroupRules,
         week: WeekSummary?,
@@ -66,7 +66,7 @@ enum BowlSeasonLeagueExperience {
         guard now >= CFBBowlSeason.catalogOpens() else { return false }
         guard !isCommissioner else { return false }
         guard let joinedAt = memberJoinedAt else { return false }
-        return isLateJoinMember(joinedAt: joinedAt, week: week, now: now)
+        return isLateJoinMember(joinedAt: joinedAt, week: week)
     }
 
     static func firstBowlKickoff(in week: WeekSummary?) -> Date? {
@@ -74,18 +74,15 @@ enum BowlSeasonLeagueExperience {
         return kickoffs.values.min()
     }
 
-    static func isLateJoinMember(
-        joinedAt: Date,
-        week: WeekSummary?,
-        now: Date = Date()
-    ) -> Bool {
+    static func isLateJoinMember(joinedAt: Date, week: WeekSummary?) -> Bool {
         if let firstKick = firstBowlKickoff(in: week), joinedAt > firstKick {
             return true
         }
         guard let week else { return false }
         switch week.status {
         case .locked, .scored:
-            return joinedAt > CFBBowlSeason.catalogOpens()
+            guard let lockedAt = week.lockedAt else { return false }
+            return joinedAt > lockedAt
         case .picking:
             if let selectionCutoff = week.selectionDeadline, joinedAt > selectionCutoff {
                 return true

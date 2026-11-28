@@ -109,10 +109,20 @@ enum CommissionerRulesSave {
     static func writePlan(
         live: PickemGroup,
         baseline: Snapshot,
-        draft: Snapshot
+        draft: Snapshot,
+        weeks: [WeekSummary] = []
     ) -> WritePlan? {
-        let dirtyFlags = dirty(baseline: baseline, draft: draft)
+        var dirtyFlags = dirty(baseline: baseline, draft: draft)
         guard dirtyFlags.hasAny else { return nil }
+
+        if dirtyFlags.seasonScope,
+           CommissionerSeasonFormatSupport.seasonScopeSwitchGate(
+               live: live.rules.seasonScope,
+               draft: draft.rules.seasonScope,
+               weeks: weeks
+           ) == .blockedBecauseBowlContestStarted {
+            dirtyFlags.seasonScope = false
+        }
 
         var plan = WritePlan()
         let trimmed = trimmed(draft.groupName)
