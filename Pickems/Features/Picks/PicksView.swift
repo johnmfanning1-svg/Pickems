@@ -121,8 +121,8 @@ struct PicksView: View {
                     weeks: displayedWeeks,
                     selectedWeekId: workspaceWeek?.id,
                     activeWeekId: activeESPNWeekId,
-                    sectionCaption: weekChipSectionCaption,
-                    dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) }
+                    dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) },
+                    sectionCaption: weekChipSectionCaption
                 ) { week in
                     selectWeek(week)
                 }
