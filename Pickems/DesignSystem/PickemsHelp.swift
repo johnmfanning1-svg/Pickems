@@ -400,7 +400,13 @@ enum PickemsHelp {
         id: "onboarding.create",
         title: "Create a League",
         message: "You'll be the commissioner. Choose Private to keep it invite-only, or Public to list it in Browse so anyone can join.",
-        tips: ["Choose Against the Spread or Straight Up when you create the league. You can change it later in Commissioner Settings → Scoring.", "You can configure slate size and other rules after creating the league.", "List in Browse can also be changed later in Commissioner Settings."]
+        tips: [
+            "Choose Full season or Bowl season only under Season format when the postseason window is open.",
+            "Bowl season only jumps straight to Bowl Bonanza with every bowl game — great for quick postseason leagues.",
+            "Choose Against the Spread or Straight Up when you create the league. You can change it later in Commissioner Settings → Scoring.",
+            "You can configure slate size and other rules after creating the league.",
+            "List in Browse can also be changed later in Commissioner Settings.",
+        ]
     )
 
     static let joinGroup = HelpTopic(
