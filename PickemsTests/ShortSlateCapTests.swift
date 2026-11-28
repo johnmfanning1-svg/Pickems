@@ -50,7 +50,9 @@ struct ShortSlateCapTests {
             homeScore: nil,
             awayScore: nil,
             homeCuratedRank: nil,
-            awayCuratedRank: nil
+            awayCuratedRank: nil,
+            homeConferenceId: nil,
+            awayConferenceId: nil
         )
         let tbd = ESPNGame(
             id: "2",
