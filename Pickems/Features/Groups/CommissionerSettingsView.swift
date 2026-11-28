@@ -447,6 +447,7 @@ struct CommissionerSettingsView: View {
         Form {
             switch category {
             case .league:
+                seasonFormatSection
                 leagueIdentitySection
                 visibilitySection
             case .scoringAndPicks:
@@ -1275,6 +1276,19 @@ struct CommissionerSettingsView: View {
         .pickemsEnvironment(appState)
     }
 
+    private var offersCommissionerSeasonFormatEdit: Bool {
+        CreateLeagueWizardSupport.offersBowlSeasonOnly()
+    }
+
+    private var seasonFormatSection: some View {
+        CommissionerSeasonFormatSection(
+            rules: $rules,
+            baselineScope: rulesBaseline.rules.seasonScope,
+            canEditSeasonScope: appState.isCommissioner && offersCommissionerSeasonFormatEdit,
+            highlightedSearchRow: searchHighlightRow
+        )
+    }
+
     private var leagueIdentitySection: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
@@ -1530,6 +1544,7 @@ struct CommissionerSettingsView: View {
                         payload.vetoVotesNeeded,
                         memberCount: liveGroup.memberCount
                     )
+                    payload = CommissionerSeasonFormatSupport.normalizedRulesForSave(payload)
                     try await appState.groupService.updateRules(groupId: group.id, rules: payload)
                     rules = payload
                 }

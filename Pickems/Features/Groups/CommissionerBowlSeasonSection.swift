@@ -22,13 +22,15 @@ struct CommissionerBowlSeasonSection: View {
         self.canEditMode = canEditMode
         self.leagueWeeks = leagueWeeks
         self.highlightedSearchRow = highlightedSearchRow
-        let settings = rules.wrappedValue.bowlSeason ?? .default
+        let settings = rules.wrappedValue.effectiveBowlSeason
         _pickCount = State(initialValue: settings.resolvedPickCount(rules: rules.wrappedValue))
     }
 
+    private var isBowlSeasonOnly: Bool { rules.isBowlSeasonOnly }
+
     private var settings: Binding<CFBBowlSeason.Settings> {
         Binding(
-            get: { rules.bowlSeason ?? .default },
+            get: { rules.effectiveBowlSeason },
             set: { rules.bowlSeason = $0 }
         )
     }
@@ -46,7 +48,9 @@ struct CommissionerBowlSeasonSection: View {
 
     var body: some View {
         Section {
-            if canEditMode {
+            if isBowlSeasonOnly {
+                bowlSeasonOnlyRows
+            } else if canEditMode {
                 Toggle("Run a Bowl Season week", isOn: enabledBinding)
                     .commissionerSearchHighlight(.bowlSeason, active: highlightedSearchRow)
 
@@ -68,6 +72,23 @@ struct CommissionerBowlSeasonSection: View {
             Text("Bowl Season")
         } footer: {
             Text(footer)
+        }
+    }
+
+    @ViewBuilder
+    private var bowlSeasonOnlyRows: some View {
+        if canEditMode {
+            LabeledContent("Slate", value: CFBBowlSeason.userFacingBowlWeekName)
+            LabeledContent("Bowl format", value: CFBBowlSeason.Mode.modeB.commissionerLabel)
+            rollingSuggestion
+            seasonStandingsToggle
+        } else {
+            LabeledContent("Slate", value: CFBBowlSeason.userFacingBowlWeekName)
+            LabeledContent("Bowl format", value: CFBBowlSeason.Mode.modeB.commissionerLabel)
+            LabeledContent(
+                "Season standings",
+                value: settings.wrappedValue.countsTowardSeasonStandings ? "Include bowls" : "Bowls separate"
+            )
         }
     }
 
@@ -186,6 +207,12 @@ struct CommissionerBowlSeasonSection: View {
     }
 
     private var footer: String {
+        if isBowlSeasonOnly {
+            return """
+            This league is Bowl season only — every FBS bowl and the full CFP bracket in one Bowl Bonanza contest. \
+            Pickems lock at each game's kickoff. Season format is set under League.
+            """
+        }
         if !canEditMode {
             return "Coordinators can run bowl weeks but cannot change the bowl format."
         }

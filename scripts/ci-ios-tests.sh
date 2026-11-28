@@ -47,7 +47,11 @@ set -e
 # Bowl season only PR1 (SeasonScope, active week, Mode B resolution) adds 8 tests.
 # Bowl season only PR2 (create wizard season format, D4 window, rules assembly) adds 8 tests.
 # Bowl season only PR2 LGTM (bowl-only week short-circuit, D4 season window, cross-season future week) adds 4 tests.
+<<<<<<< HEAD
 # Bowl season only PR3 (league experience UX, Mode B week id alignment, January resolve, experience tests) adds 8 tests.
+=======
+# Bowl season only PR4 (commissioner season format hub/search/save) adds 8 tests.
+>>>>>>> d8d27fa (Bowl season only PR4: commissioner season format settings)
 MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-942}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
