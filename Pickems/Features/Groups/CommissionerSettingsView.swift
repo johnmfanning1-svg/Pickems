@@ -189,7 +189,7 @@ struct CommissionerSettingsView: View {
         }
     }
 
-  private var pinnedWeekAdminSections: some View {
+    private var pinnedWeekAdminSections: some View {
         CommissionerWeekAdminSections(
             group: group,
             present: presentCommissionerSheet,
