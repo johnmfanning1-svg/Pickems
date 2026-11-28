@@ -143,38 +143,9 @@ struct CommissionerSettingsView: View {
 
     private var settingsForm: some View {
         Form {
-            if let pickError = appState.pickService.errorMessage {
-                Section {
-                    ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: pickError)
-                        .listRowBackground(PickemsColors.cardBackground)
-                }
-            }
-            CommissionerWeekAdminSections(
-                group: group,
-                present: { (request: CommissionerSheetRequest) in presentCommissionerSheet(request) },
-                onReopenSelectionsConfirmed: { (week: WeekSummary) in presentReopenSelectionDeadline(week) },
-                managePicks: { (member: GroupMember, week: WeekSummary, slate: [SlateGame]) in
-                    capturedPicksMember = member
-                    capturedPicksWeek = week
-                    capturedPicksSlate = slate
-                    picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
-                },
-                openManagePickemsHub: { (week: WeekSummary) in
-                    managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
-                },
-                highlightedSearchRow: searchHighlightRow,
-                userChosenWeekId: $adminUserChosenWeekId
-            )
-            .hidden(isSearchingSettings)
-            .accessibilityHidden(isSearchingSettings)
-            if isSearchingSettings {
-                settingsSearchResultsSection
-            } else if appState.canOperateWeek, !appState.isCommissioner {
-                coordinatorPickLockSection
-            } else if appState.isCommissioner {
-                hubCategorySection
-                hubDangerZoneSection
-            }
+            settingsPickErrorSection
+            pinnedWeekAdminSections
+            settingsHubOrSearchBody
         }
         .scrollPosition(id: $scrollToSearchHighlight, anchor: .center)
         .scrollContentBackground(.hidden)
@@ -205,6 +176,49 @@ struct CommissionerSettingsView: View {
         }
         .onChange(of: groupId) { _, _ in
             adminUserChosenWeekId = nil
+        }
+    }
+
+    @ViewBuilder
+    private var settingsPickErrorSection: some View {
+        if let pickError = appState.pickService.errorMessage {
+            Section {
+                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: pickError)
+                    .listRowBackground(PickemsColors.cardBackground)
+            }
+        }
+    }
+
+  private var pinnedWeekAdminSections: some View {
+        CommissionerWeekAdminSections(
+            group: group,
+            present: presentCommissionerSheet,
+            onReopenSelectionsConfirmed: presentReopenSelectionDeadline,
+            managePicks: { member, week, slate in
+                capturedPicksMember = member
+                capturedPicksWeek = week
+                capturedPicksSlate = slate
+                picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
+            },
+            openManagePickemsHub: { week in
+                managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
+            },
+            highlightedSearchRow: searchHighlightRow,
+            userChosenWeekId: $adminUserChosenWeekId
+        )
+        .hidden(isSearchingSettings)
+        .accessibilityHidden(isSearchingSettings)
+    }
+
+    @ViewBuilder
+    private var settingsHubOrSearchBody: some View {
+        if isSearchingSettings {
+            settingsSearchResultsSection
+        } else if appState.canOperateWeek, !appState.isCommissioner {
+            coordinatorPickLockSection
+        } else if appState.isCommissioner {
+            hubCategorySection
+            hubDangerZoneSection
         }
     }
 
@@ -256,10 +270,13 @@ struct CommissionerSettingsView: View {
     }
 
     private var searchAvailableThisWeekRows: Set<CommissionerSettingsSearchIndex.RowID> {
+        searchWeekAvailabilityRows()
+    }
+
+    private func searchWeekAvailabilityRows() -> Set<CommissionerSettingsSearchIndex.RowID> {
         let week = settingsAdminWeek
-        let observed = appState.groupService.currentWeekGroupId == groupId
-            ? appState.groupService.currentWeek
-            : nil
+        let service = appState.groupService
+        let observed = service.currentWeekGroupId == groupId ? service.currentWeek : nil
         let ready = CommissionerAdminWeekSelection.adminWeekReadyForWrites(
             adminWeekId: week?.id,
             groupObservedWeekId: observed?.id,
@@ -267,40 +284,36 @@ struct CommissionerSettingsView: View {
             pickObservedWeekId: appState.pickService.observedWeekId,
             settingsGroupId: groupId
         )
-        let skipVisible: Bool = {
-            guard let week, let title = appState.picksViewModel.pickAllEligibleButtonTitle(
-                week: week,
-                appState: appState
-            ) else { return false }
-            return CommissionerWeekActionEligibility.showsSkipSelections(
+        var skipVisible = false
+        if let week {
+            let title = appState.picksViewModel.pickAllEligibleButtonTitle(week: week, appState: appState)
+            skipVisible = CommissionerWeekActionEligibility.showsSkipSelections(
                 buttonTitle: title,
                 canOperateWeek: appState.canOperateWeek
             )
-        }()
-        let canManageSelections = week.map {
-            WeekTransition.commissionerCanManageSelections($0) && $0.selectionMode == .member
-        } ?? false
-        let displaySlate = appState.pickService.observingGroupId == groupId
-            ? appState.pickService.displaySlateGames
-            : []
-        let canShowSlate = week.map {
-            !displaySlate.isEmpty
-                && (WeekTransition.isSlateEditable($0) || $0.status == .selection)
-        } ?? false
-        let slate = appState.pickService.observingGroupId == groupId
-            ? appState.pickService.slateGames
-            : []
-        let resolveTies = week.map { w in
-            ready
+        }
+        var canManageSelections = false
+        var canShowSlate = false
+        var resolveTies = false
+        if let week {
+            canManageSelections =
+                WeekTransition.commissionerCanManageSelections(week) && week.selectionMode == .member
+            let displaySlate = appState.pickService.observingGroupId == groupId
+                ? appState.pickService.displaySlateGames
+                : []
+            canShowSlate = !displaySlate.isEmpty
+                && (WeekTransition.isSlateEditable(week) || week.status == .selection)
+            let slate = appState.pickService.observingGroupId == groupId
+                ? appState.pickService.slateGames
+                : []
+            resolveTies = ready
                 && ScoringEngine.canShowCommissionerTieBreak(
-                    week: w,
+                    week: week,
                     games: slate,
                     tieBreaker: group.rules.tieBreaker
                 )
-                && !ScoringEngine.unresolvedWeeklyTieGroups(
-                    from: appState.rankedStandings(weekly: true)
-                ).isEmpty
-        } ?? false
+                && !ScoringEngine.unresolvedWeeklyTieGroups(from: appState.rankedStandings(weekly: true)).isEmpty
+        }
         let context = CommissionerSettingsSearchWeekAvailability.makeContext(
             week: week,
             group: group,
