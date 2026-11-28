@@ -72,6 +72,6 @@ import Testing
     @Test func coordinatorStillGetsWeekDeadlines() {
         let hits = CommissionerSettingsSearchIndex.coordinatorResults(query: "deadline")
         #expect(!hits.isEmpty)
-        #expect(hits.allSatisfy(\.visibleToCoordinator))
+        #expect(hits.allSatisfy { $0.visibleToCoordinator })
     }
 }
