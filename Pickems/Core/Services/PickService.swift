@@ -1643,7 +1643,7 @@ final class PickService {
                 weekId: week.id,
                 fallback: lock.fallback
             )
-            let futureGames = games.filter { !SelectionKickoffGate.hasKickedOff($0, now: now) }
+            let futureGames = games.filter { $0.kickoff > now }
             let gameKickoffs: [Date] = (allowKickoffPassedOpen ? futureGames : games).map(\.kickoff)
             if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: gameKickoffs, now: now) {
                 switch reason {
