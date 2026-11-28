@@ -39,6 +39,42 @@ struct CommissionerAdminSummaryTests {
         #expect(CommissionerAdminSummary.members(count: 12) == "12")
     }
 
+    @Test func pickemsProgressSummary() {
+        let members = [
+            GroupMember(
+                id: "a",
+                displayName: "A",
+                avatarColorHex: "#000",
+                role: .member,
+                joinedAt: .distantPast,
+                seasonWins: 0,
+                seasonLosses: 0
+            ),
+            GroupMember(
+                id: "b",
+                displayName: "B",
+                avatarColorHex: "#111",
+                role: .member,
+                joinedAt: .distantPast,
+                seasonWins: 0,
+                seasonLosses: 0
+            ),
+        ]
+        let subs = [
+            PickSubmission(
+                id: "a",
+                userId: "a",
+                displayName: "A",
+                isLocked: true,
+                submittedAt: .distantPast,
+                pickCount: 3
+            ),
+        ]
+        #expect(
+            CommissionerAdminSummary.pickems(members: members, submissions: subs, slateSize: 3) == "1/2 in"
+        )
+    }
+
     @Test func deadlineValueIsNilUntilADeadlineExists() {
         #expect(CommissionerAdminSummary.deadlineValue(nil) == nil)
         #expect(CommissionerAdminSummary.deadlineValue(nil, locked: true) == nil)
