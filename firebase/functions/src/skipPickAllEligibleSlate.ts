@@ -98,9 +98,10 @@ export const skipSelectionsPickAllEligible = onCall(async (request) => {
     throw new HttpsError("failed-precondition", "No upcoming games left to open Pickems.");
   }
 
+  const groupRules = groupSnap.data()?.rules as { pickDeadline?: unknown } | undefined;
   const snapshot = lockSnapshotFromGames(
     futureGames,
-    (group.rules as { pickDeadline?: unknown } | undefined)?.pickDeadline,
+    groupRules?.pickDeadline,
     isBowlFullSlateWeek(week, weekId) ? { bowlFullSlate: true } : undefined
   );
   const nominationCount = gamesSnap.size;
