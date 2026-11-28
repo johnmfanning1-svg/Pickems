@@ -252,7 +252,7 @@ enum CFBBowlSeason {
     ) -> WeekSummary {
         let parsed = parseWeekId(id)
         let seasonYear = parsed?.seasonYear ?? canonicalSeasonYear(containing: now)
-        let settings = rules.bowlSeason ?? .default
+        let settings = rules.effectiveBowlSeason
         let modeB = settings.mode == .modeB
         var week = WeekSummary(
             id: id,

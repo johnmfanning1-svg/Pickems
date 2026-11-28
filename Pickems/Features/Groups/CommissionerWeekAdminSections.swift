@@ -104,7 +104,9 @@ struct CommissionerWeekAdminSections: View {
 
     private var activeESPNWeekId: String? {
         CommissionerPinnedLeague.activeChipWeekId(
-            espnWeekId: appState.groupService.cfbWeek.map { CFBWeekSync.weekId(for: $0) },
+            espnWeekId: appState.groupService.activeWeekId(
+                rules: appState.groupService.groups.first { $0.id == groupId }?.rules
+            ),
             pinnedWeekId: week?.id
         )
     }

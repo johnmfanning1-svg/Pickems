@@ -68,6 +68,14 @@ enum TieBreakerPolicy: String, Codable, CaseIterable, Identifiable {
 /// How Pickems are graded. Stored on `groups/{id}.rules.pickMode`.
 /// Missing on existing leagues → `.ats` so ATS scoring stays unchanged.
 /// `weeks/{id}.pickMode`, when set, wins for that week (see `WeekSummary.resolvedPickMode`).
+/// Whether the league runs the full regular season or bowl games only.
+enum SeasonScope: String, Codable, CaseIterable, Identifiable {
+    case fullSeason
+    case bowlSeasonOnly
+
+    var id: String { rawValue }
+}
+
 enum PickMode: String, Codable, CaseIterable, Identifiable {
     case ats
     case straightUp
@@ -160,6 +168,45 @@ struct GroupRules: Codable, Equatable {
     var defaultSelectionLock: DefaultSelectionLock? = nil
     /// Bowl Season (Mode A) commissioner configuration. Missing = disabled defaults.
     var bowlSeason: CFBBowlSeason.Settings? = nil
+    /// Full regular season (default) vs postseason bowl slate only. Missing → `.fullSeason`.
+    var seasonScope: SeasonScope = .fullSeason
+
+    var isBowlSeasonOnly: Bool { seasonScope == .bowlSeasonOnly }
+
+    /// Bowl-season rules for league creation — v1 is Mode B (`2026-BOWL`) only.
+    static func bowlSeasonOnly(base: GroupRules = .default) -> GroupRules {
+        var rules = base
+        rules.seasonScope = .bowlSeasonOnly
+        rules.bowlSeason = CFBBowlSeason.Settings(
+            mode: .modeB,
+            isEnabled: true,
+            pickCount: nil,
+            countsTowardSeasonStandings: false,
+            includesSecondWeek: false,
+            suggestedRollingLock: true
+        )
+        return rules
+    }
+
+    /// Commissioner `bowlSeason` with bowl-only leagues forced to Mode B.
+    var effectiveBowlSeason: CFBBowlSeason.Settings {
+        if isBowlSeasonOnly {
+            return CFBBowlSeason.Settings(
+                mode: .modeB,
+                isEnabled: true,
+                pickCount: nil,
+                countsTowardSeasonStandings: false,
+                includesSecondWeek: false,
+                suggestedRollingLock: true
+            )
+        }
+        return bowlSeason ?? .default
+    }
+
+    /// True when postseason bowl weeks should resolve to `2026-BOWL` (Mode B or bowl-only).
+    var resolvesPostseasonToFullBowlWeek: Bool {
+        isBowlSeasonOnly || effectiveBowlSeason.isModeB
+    }
 
     /// Expected unique games for a week under the active mode.
     /// Member mode is always `members × Selections per person`, never the unused
@@ -183,6 +230,7 @@ struct GroupRules: Codable, Equatable {
         case vetoEnabled, vetoVotesNeeded
         case defaultSelectionLock
         case bowlSeason
+        case seasonScope
     }
 
     init(
@@ -200,7 +248,8 @@ struct GroupRules: Codable, Equatable {
         vetoEnabled: Bool = false,
         vetoVotesNeeded: Int = SelectionVetoPolicy.defaultVotesNeeded,
         defaultSelectionLock: DefaultSelectionLock? = nil,
-        bowlSeason: CFBBowlSeason.Settings? = nil
+        bowlSeason: CFBBowlSeason.Settings? = nil,
+        seasonScope: SeasonScope = .fullSeason
     ) {
         self.selectionMode = selectionMode
         self.selectionsPerMember = selectionsPerMember
@@ -217,6 +266,7 @@ struct GroupRules: Codable, Equatable {
         self.vetoVotesNeeded = vetoVotesNeeded
         self.defaultSelectionLock = defaultSelectionLock
         self.bowlSeason = bowlSeason
+        self.seasonScope = seasonScope
     }
 
     func encode(to encoder: Encoder) throws {
@@ -236,6 +286,9 @@ struct GroupRules: Codable, Equatable {
         try container.encode(vetoVotesNeeded, forKey: .vetoVotesNeeded)
         try container.encodeIfPresent(defaultSelectionLock, forKey: .defaultSelectionLock)
         try container.encodeIfPresent(bowlSeason, forKey: .bowlSeason)
+        if seasonScope != .fullSeason {
+            try container.encode(seasonScope, forKey: .seasonScope)
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -256,6 +309,7 @@ struct GroupRules: Codable, Equatable {
             ?? SelectionVetoPolicy.defaultVotesNeeded
         defaultSelectionLock = try container.decodeIfPresent(DefaultSelectionLock.self, forKey: .defaultSelectionLock)
         bowlSeason = try container.decodeIfPresent(CFBBowlSeason.Settings.self, forKey: .bowlSeason)
+        seasonScope = try container.decodeIfPresent(SeasonScope.self, forKey: .seasonScope) ?? .fullSeason
     }
 
     static let `default` = GroupRules(

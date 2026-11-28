@@ -224,8 +224,7 @@ struct PicksView: View {
     }
 
     private var activeESPNWeekId: String? {
-        appState.groupService.cfbWeek.map { CFBWeekSync.weekId(for: $0) }
-            ?? appState.groupService.currentWeek?.id
+        appState.groupService.activeWeekId() ?? appState.groupService.currentWeek?.id
     }
 
     private func isThisWorkspace(_ tab: AppTab) -> Bool {
