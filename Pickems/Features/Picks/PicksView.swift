@@ -45,116 +45,156 @@ struct PicksView: View {
         appState.groupService.groups.count > 1
     }
 
+    // Split from one expression so Release/CI does not hit Swift's type-check time limit.
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if showsGroupPicker {
-                        picksGroupPicker
-                    }
-
-                    if !displayedWeeks.isEmpty {
-                        WeekChipBar(
-                            weeks: displayedWeeks,
-                            selectedWeekId: workspaceWeek?.id,
-                            activeWeekId: activeESPNWeekId,
-                            dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) }
-                        ) { week in
-                            selectWeek(week)
-                        }
-                    }
-
-                    if let week = workspaceWeek {
-                        weekDeadlineHeader(for: week)
-                        statusContent(for: week)
-                    } else {
-                        noActiveWeekEmptyState
-                    }
-
-                    if kind == .pickems, appState.groupService.selectedGroup != nil {
-                        pickemsSeasonLinks
-                    }
-
-                    if let error = appState.pickService.errorMessage {
-                        ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
-                    }
-                    if let error = appState.groupService.errorMessage {
-                        ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
-                    }
-                }
-                .padding(.vertical)
-            }
-            .modifier(FocusedGameScrollModifier(
-                gameId: appState.focusedGameId,
-                gamesSignature: "\(picksExpanded)-\(appState.pickService.slateGames.map(\.id).joined(separator: ","))"
-            ))
-            .pickemsScreenBackground()
-            .navigationTitle(kind == .selections ? "Selections" : "Pickems")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                HelpToolbarItem(topic: kind == .selections ? PickemsHelp.nominations : PickemsHelp.picksOverview(for: appState.selectedPickMode))
-            }
-            .pickemsRefreshable(isRefreshing: $isRefreshing) {
-                await reloadPicks()
-            }
-            .alert("Submit your Pickems?", isPresented: submitConfirmPresented) {
-                Button("Submit Pickems") {
-                    if let week = appState.groupService.currentWeek {
-                        viewModel.submitPicks(week: week, appState: appState)
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(workspaceWeek?.isRollingLock == true
-                    ? "You can still edit until each game kicks off."
-                    : "You can still edit your Pickems until the lock time shown on this week.")
-            }
-            .alert("Submit your Selections?", isPresented: nominationsConfirmPresented) {
-                Button("Submit Selections") {
-                    viewModel.submitNominations(appState: appState)
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(SelectionPhaseCopy.confirmSubmit)
-            }
-            .alert("Finish your Pickems", isPresented: $showIncompletePickemsAlert) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(incompletePickemsAlertText)
-            }
-            .task(id: appState.groupService.selectedGroup?.id) {
-                await reloadPicks()
-            }
-            .onChange(of: appState.groupService.currentWeek?.id) { _, newWeekId in
-                picksExpanded = appState.focusedGameId != nil
-                reobservePicks(weekId: newWeekId)
-                viewModel.refreshNominationSubmissionState(appState: appState)
-            }
-            .onChange(of: appState.focusedGameId) { _, gameId in
-                if gameId != nil { picksExpanded = true }
-            }
-            .syncPicksDraftFromServer()
-            .onChange(of: appState.selectedTab) { oldTab, tab in
-                if kind == .selections, oldTab == .selections, tab != .selections {
-                    snapToActiveWeek()
-                    return
-                }
-                guard isThisWorkspace(tab) else { return }
-                viewModel.resyncWhenVisible(appState: appState)
-                snapToActiveWeek()
-            }
+            picksScrollScreen
         }
     }
 
+    private var picksScrollScreen: some View {
+        ScrollView {
+            picksWorkspaceStack
+        }
+        .modifier(FocusedGameScrollModifier(
+            gameId: appState.focusedGameId,
+            gamesSignature: "\(picksExpanded)-\(appState.pickService.slateGames.map(\.id).joined(separator: ","))"
+        ))
+        .pickemsScreenBackground()
+        .navigationTitle(kind == .selections ? "Selections" : "Pickems")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            HelpToolbarItem(topic: toolbarHelpTopic)
+        }
+        .pickemsRefreshable(isRefreshing: $isRefreshing) {
+            await reloadPicks()
+        }
+        .alert("Submit your Pickems?", isPresented: submitConfirmPresented) {
+            Button("Submit Pickems") {
+                if let week = appState.groupService.currentWeek {
+                    viewModel.submitPicks(week: week, appState: appState)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(submitPickemsAlertMessage)
+        }
+        .alert("Submit your Selections?", isPresented: nominationsConfirmPresented) {
+            Button("Submit Selections") {
+                viewModel.submitNominations(appState: appState)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(SelectionPhaseCopy.confirmSubmit)
+        }
+        .alert("Finish your Pickems", isPresented: $showIncompletePickemsAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(incompletePickemsAlertText)
+        }
+        .task(id: appState.groupService.selectedGroup?.id) {
+            await reloadPicks()
+        }
+        .onChange(of: appState.groupService.currentWeek?.id) { _, newWeekId in
+            picksExpanded = appState.focusedGameId != nil
+            reobservePicks(weekId: newWeekId)
+            viewModel.refreshNominationSubmissionState(appState: appState)
+        }
+        .onChange(of: appState.focusedGameId) { _, gameId in
+            if gameId != nil { picksExpanded = true }
+        }
+        .syncPicksDraftFromServer()
+        .onChange(of: appState.selectedTab) { oldTab, tab in
+            handleSelectedTabChange(from: oldTab, to: tab)
+        }
+    }
+
+    @ViewBuilder
+    private var picksWorkspaceStack: some View {
+        VStack(spacing: 16) {
+            if showsGroupPicker {
+                picksGroupPicker
+            }
+
+            if !displayedWeeks.isEmpty {
+                WeekChipBar(
+                    weeks: displayedWeeks,
+                    selectedWeekId: workspaceWeek?.id,
+                    activeWeekId: activeESPNWeekId,
+                    dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) },
+                    sectionCaption: weekChipSectionCaption
+                ) { week in
+                    selectWeek(week)
+                }
+            }
+
+            if let week = workspaceWeek {
+                weekDeadlineHeader(for: week)
+                statusContent(for: week)
+            } else {
+                noActiveWeekEmptyState
+            }
+
+            if kind == .pickems, appState.groupService.selectedGroup != nil {
+                pickemsSeasonLinks
+            }
+
+            if let error = appState.pickService.errorMessage {
+                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+            }
+            if let error = appState.groupService.errorMessage {
+                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+            }
+        }
+        .padding(.vertical)
+    }
+
+    private var submitPickemsAlertMessage: String {
+        workspaceWeek?.isRollingLock == true
+            ? "You can still edit until each game kicks off."
+            : "You can still edit your Pickems until the lock time shown on this week."
+    }
+
+    private var toolbarHelpTopic: HelpTopic {
+        kind == .selections ? PickemsHelp.nominations : picksHelpTopic
+    }
+
+    private func handleSelectedTabChange(from oldTab: AppTab, to tab: AppTab) {
+        if kind == .selections, oldTab == .selections, tab != .selections {
+            snapToActiveWeek()
+            return
+        }
+        guard isThisWorkspace(tab) else { return }
+        viewModel.resyncWhenVisible(appState: appState)
+        snapToActiveWeek()
+    }
+
     private var noActiveWeekEmptyState: some View {
-        EmptyStateView(
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        let surface: BowlSeasonLeagueExperience.PicksSurface = kind == .selections ? .selections : .pickems
+        let help: HelpTopic = kind == .selections
+            ? PickemsHelp.nominations
+            : BowlSeasonLeagueExperience.picksOverview(rules: rules, pickMode: appState.selectedPickMode)
+        return EmptyStateView(
             icon: kind == .selections ? "american.football.fill" : "checkmark.circle.fill",
-            title: "No Active Week",
-            message: kind == .selections
-                ? "Join a league to start making Selections."
-                : "Join a league to start making Pickems.",
-            help: kind == .selections ? PickemsHelp.nominations : PickemsHelp.picksOverview(for: appState.selectedPickMode)
+            title: BowlSeasonLeagueExperience.picksEmptyTitle(rules: rules),
+            message: BowlSeasonLeagueExperience.picksEmptyMessage(rules: rules, surface: surface),
+            help: help
         )
+    }
+
+    private var picksHelpTopic: HelpTopic {
+        if kind == .selections { return PickemsHelp.nominations }
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.picksOverview(
+            rules: rules,
+            pickMode: appState.selectedPickMode
+        )
+    }
+
+    private var weekChipSectionCaption: String {
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.weekChipSectionTitle(rules: rules)
     }
 
     // MARK: - Group / week chrome
@@ -206,7 +246,11 @@ struct PicksView: View {
     }
 
     private var displayedWeeks: [WeekSummary] {
-        let weeks = appState.groupService.availableWeeks
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        let weeks = BowlSeasonLeagueExperience.memberWeekChips(
+            from: appState.groupService.availableWeeks,
+            rules: rules
+        )
         if kind == .pickems {
             return weeks.filter { !appState.groupService.isFutureWeek($0) }
         }

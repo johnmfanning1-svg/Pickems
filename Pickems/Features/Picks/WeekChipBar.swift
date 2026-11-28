@@ -9,6 +9,7 @@ struct WeekChipBar: View {
     let dateRangeLabel: (WeekSummary) -> String?
     var accessibilityHint: String = "View this week"
     var showsCaption: Bool = true
+    var sectionCaption: String = "Week"
     var horizontalPadding: CGFloat = 16
     /// When false, a commissioner/Picks load finishing must not yank the scroll position after a tap.
     var scrollWhenWeekListChanges: Bool = true
@@ -17,7 +18,7 @@ struct WeekChipBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if showsCaption {
-                Text("Week")
+                Text(sectionCaption)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PickemsColors.textSecondary)
                     .padding(.horizontal, horizontalPadding)

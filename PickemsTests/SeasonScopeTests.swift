@@ -62,9 +62,21 @@ struct SeasonScopeTests {
         )
         let info = CFBWeekInfo(seasonYear: 2026, weekNumber: 1, seasonType: 3, label: "")
         #expect(CFBWeekCalendar.documentWeekId(for: info, rules: rules) == "2026-BOWL")
-        #expect(CFBWeekSync.weekId(for: info, rules: rules) == "2026-W15")
+        #expect(CFBWeekSync.weekId(for: info, rules: rules) == "2026-BOWL")
         #expect(CFBWeekCalendar.resolve(espn: info, rules: rules).id == "2026-BOWL")
-        #expect(GroupService.activeWeekId(rules: rules, espn: info) == "2026-W15")
+        #expect(GroupService.activeWeekId(rules: rules, espn: info) == "2026-BOWL")
+    }
+
+    @Test func bowlOnlyResolvesToBowlWeekInJanuary() {
+        let rules = GroupRules.bowlSeasonOnly()
+        let info = CFBWeekInfo(seasonYear: 2026, weekNumber: 1, seasonType: 3, label: "")
+        var eastern = Calendar(identifier: .gregorian)
+        eastern.timeZone = TimeZone(identifier: "America/New_York")!
+        let january = eastern.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 12))!
+        #expect(CFBWeekCalendar.documentWeekId(for: info, rules: rules, now: january) == "2026-BOWL")
+        #expect(CFBWeekSync.weekId(for: info, rules: rules, now: january) == "2026-BOWL")
+        #expect(CFBWeekCalendar.resolve(espn: info, rules: rules, now: january).id == "2026-BOWL")
+        #expect(GroupService.activeWeekId(rules: rules, espn: info, now: january) == "2026-BOWL")
     }
 
     @Test func bowlOnlyMidNovemberRegularSeasonMapsToBowlWeek() {

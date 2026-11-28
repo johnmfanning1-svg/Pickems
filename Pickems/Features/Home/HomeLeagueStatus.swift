@@ -50,6 +50,7 @@ enum HomeLeagueStatus {
         var detail: String?
         var week: Stat
         var season: Stat
+        var seasonColumnTitle: String
         var accessibilityLabel: String
     }
 
@@ -65,7 +66,8 @@ enum HomeLeagueStatus {
         weeklyEntry: StandingEntry?,
         weeklyBoard: [StandingEntry],
         seasonEntry: StandingEntry?,
-        seasonBoard: [StandingEntry]
+        seasonBoard: [StandingEntry],
+        seasonColumnTitle: String = "Season"
     ) -> Model {
         let stage = resolvedStage(
             status: weekStatus,
@@ -97,6 +99,7 @@ enum HomeLeagueStatus {
             detail: detail,
             week: week,
             season: season,
+            seasonColumnTitle: seasonColumnTitle,
             accessibilityLabel: accessibilityLabel(
                 leagueName: leagueName,
                 weekLabel: weekLabel,
@@ -104,6 +107,7 @@ enum HomeLeagueStatus {
                 detail: detail,
                 week: week,
                 season: season,
+                seasonColumnTitle: seasonColumnTitle,
                 weeklyEntry: weekStatus == nil ? nil : weeklyEntry,
                 seasonEntry: seasonEntry
             )
@@ -212,6 +216,7 @@ enum HomeLeagueStatus {
         detail: String?,
         week: Stat,
         season: Stat,
+        seasonColumnTitle: String,
         weeklyEntry: StandingEntry?,
         seasonEntry: StandingEntry?
     ) -> String {
@@ -219,7 +224,7 @@ enum HomeLeagueStatus {
         if let stage { parts.append(stage.title) }
         if let detail { parts.append(detail) }
         parts.append(spoken("This week", stat: week, entry: weeklyEntry, weekly: true))
-        parts.append(spoken("Season", stat: season, entry: seasonEntry, weekly: false))
+        parts.append(spoken(seasonColumnTitle, stat: season, entry: seasonEntry, weekly: false))
         return parts.joined(separator: ". ")
     }
 

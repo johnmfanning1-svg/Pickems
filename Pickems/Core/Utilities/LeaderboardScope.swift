@@ -17,7 +17,7 @@ enum LeaderboardScope {
     }
 
     static func showsBowlScope(rules: GroupRules) -> Bool {
-        CFBBowlSeason.Settings.resolved(from: rules).isConfigured
+        BowlSeasonLeagueExperience.showsBowlLeaderboardSegment(rules: rules)
     }
 
     /// A picker move the member made for one league. Cleared when they switch leagues.

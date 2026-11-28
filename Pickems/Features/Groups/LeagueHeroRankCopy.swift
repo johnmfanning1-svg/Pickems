@@ -55,14 +55,16 @@ enum LeagueHeroRankCopy {
         weekly: Member?,
         weeklyBoard: [Member],
         season: Member?,
-        seasonBoard: [Member]
+        seasonBoard: [Member],
+        seasonScopeLabel: String = "Season"
     ) -> Display? {
         guard weekly != nil || season != nil else { return nil }
         return display(
             weekly: weekly,
             weeklyBoard: weeklyBoard,
             season: season,
-            seasonBoard: seasonBoard
+            seasonBoard: seasonBoard,
+            seasonScopeLabel: seasonScopeLabel
         )
     }
 
@@ -70,7 +72,8 @@ enum LeagueHeroRankCopy {
         weekly: Member?,
         weeklyBoard: [Member],
         season: Member?,
-        seasonBoard: [Member]
+        seasonBoard: [Member],
+        seasonScopeLabel: String = "Season"
     ) -> Display {
         let weeklyRecord = recordStat(
             member: weekly,
@@ -80,9 +83,9 @@ enum LeagueHeroRankCopy {
         )
         let seasonRecord = recordStat(
             member: season,
-            label: "Season",
-            present: { "season \($0.wins) to \($0.losses)" },
-            missing: "Season unavailable"
+            label: seasonScopeLabel,
+            present: { "\(seasonScopeLabel.lowercased()) \($0.wins) to \($0.losses)" },
+            missing: "\(seasonScopeLabel) unavailable"
         )
         let weeklyRank = rankStat(
             member: weekly,
@@ -93,8 +96,8 @@ enum LeagueHeroRankCopy {
         let seasonRank = rankStat(
             member: season,
             board: seasonBoard,
-            label: "Season Rank",
-            scope: "season"
+            label: "\(seasonScopeLabel) Rank",
+            scope: seasonScopeLabel.lowercased()
         )
         let accessibility = [
             weeklyRecord.accessibility,
