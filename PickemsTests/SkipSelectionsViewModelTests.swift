@@ -40,7 +40,6 @@ struct SkipSelectionsViewModelTests {
             nominationCount: 0
         )
         appState.groupService.currentWeek = current
-        appState.groupService.currentWeekGroupId = "league-a"
         let browsingWeek = WeekSummary(
             id: "2026-W12",
             seasonYear: 2026,
@@ -52,12 +51,20 @@ struct SkipSelectionsViewModelTests {
             nominationCount: 0
         )
 
-        await #expect(throws: PickService.PickError.unauthorized) {
+        do {
             try await vm.skipSelectionsPickAllEligible(
                 groupId: "league-a",
                 week: browsingWeek,
                 appState: appState
             )
+            Issue.record("Expected PickService.PickError.unauthorized")
+        } catch let error as PickService.PickError {
+            guard case .unauthorized = error else {
+                Issue.record("Expected unauthorized, got \(error)")
+                return
+            }
+        } catch {
+            Issue.record("Unexpected error type: \(error)")
         }
         #expect(!vm.isSkippingSelections)
     }
