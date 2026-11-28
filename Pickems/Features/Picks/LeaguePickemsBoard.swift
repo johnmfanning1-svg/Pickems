@@ -127,7 +127,7 @@ struct LeaguePickemsBoard: View {
         )
         .accessibilityLabel("Expand chart")
         .accessibilityHint("Opens a landscape fullscreen view of the league Pickems chart")
-        .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.expandAccessibilityId)
+        .leaguePickemsChartHeaderLayoutAnchor(LeaguePickemsChartHeaderLayout.expandAccessibilityId)
     }
 
     private var colorKey: some View {
@@ -142,7 +142,7 @@ struct LeaguePickemsBoard: View {
                     expandChartButton(onExpand)
                 }
             }
-            .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.densityRowAccessibilityId)
+            .leaguePickemsChartHeaderLayoutAnchor(LeaguePickemsChartHeaderLayout.densityRowAccessibilityId)
             HStack(alignment: .center, spacing: 8) {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
@@ -167,7 +167,7 @@ struct LeaguePickemsBoard: View {
                     chartShareButton
                 }
             }
-            .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.colorKeyRowAccessibilityId)
+            .leaguePickemsChartHeaderLayoutAnchor(LeaguePickemsChartHeaderLayout.colorKeyRowAccessibilityId)
         }
     }
 
@@ -178,7 +178,7 @@ struct LeaguePickemsBoard: View {
             style: .chartAccessory,
             buildContent: { chartShareContent }
         )
-        .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.shareAccessibilityId)
+        .leaguePickemsChartHeaderLayoutAnchor(LeaguePickemsChartHeaderLayout.shareAccessibilityId)
     }
 
     private var densityPicker: some View {

@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 
 /// Placement rules for league Pickems chart header accessories (expand / share).
 enum LeaguePickemsChartHeaderLayout {
@@ -57,5 +58,52 @@ enum LeaguePickemsChartHeaderLayout {
         case .share:
             return showsShare ? .colorKeyChips : nil
         }
+    }
+}
+
+// MARK: - UIKit anchors (unit tests traverse `UIView.accessibilityIdentifier`)
+
+final class LeaguePickemsChartHeaderAnchorView: UIView {}
+
+struct LeaguePickemsChartHeaderLayoutAnchor: UIViewRepresentable {
+    let identifier: String
+
+    func makeUIView(context: Context) -> LeaguePickemsChartHeaderAnchorView {
+        let view = LeaguePickemsChartHeaderAnchorView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
+        view.accessibilityIdentifier = identifier
+        return view
+    }
+
+    func updateUIView(_ uiView: LeaguePickemsChartHeaderAnchorView, context: Context) {
+        uiView.accessibilityIdentifier = identifier
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        uiView: LeaguePickemsChartHeaderAnchorView,
+        context: Context
+    ) -> CGSize? {
+        guard let width = proposal.width, let height = proposal.height else { return nil }
+        return CGSize(width: width, height: height)
+    }
+}
+
+private struct LeaguePickemsChartHeaderLayoutAnchorModifier: ViewModifier {
+    let identifier: String
+
+    func body(content: Content) -> some View {
+        content.background {
+            LeaguePickemsChartHeaderLayoutAnchor(identifier: identifier)
+        }
+    }
+}
+
+extension View {
+    func leaguePickemsChartHeaderLayoutAnchor(_ identifier: String) -> some View {
+        modifier(LeaguePickemsChartHeaderLayoutAnchorModifier(identifier: identifier))
     }
 }
