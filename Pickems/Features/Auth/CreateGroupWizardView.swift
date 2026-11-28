@@ -8,6 +8,7 @@ struct CreateGroupWizardView: View {
     @State private var step = 0
     @State private var groupName = ""
     @State private var visibility: LeagueVisibility = .createDefault
+    @State private var seasonScope: SeasonScope = .fullSeason
     @State private var rules = GroupRules.default
     @State private var isWorking = false
     @State private var errorMessage: String?
@@ -15,6 +16,18 @@ struct CreateGroupWizardView: View {
     @State private var browseListingNotice: String?
 
     var onComplete: () -> Void = {}
+
+    private var showsBowlSeasonOnlyOption: Bool {
+        CreateLeagueWizardSupport.offersBowlSeasonOnly()
+    }
+
+    private var wizardStepCount: Int {
+        CreateLeagueWizardSupport.stepCount(for: seasonScope)
+    }
+
+    private var reviewStepIndex: Int {
+        CreateLeagueWizardSupport.reviewStepIndex(for: seasonScope)
+    }
 
     var body: some View {
         NavigationStack {
@@ -44,17 +57,22 @@ struct CreateGroupWizardView: View {
 
     private var wizardContent: some View {
         VStack(spacing: 0) {
-            ProgressView(value: Double(step + 1), total: 3)
+            ProgressView(value: Double(step + 1), total: Double(wizardStepCount))
                 .tint(theme.accent)
                 .padding()
 
             TabView(selection: $step) {
                 nameStep.tag(0)
-                rulesStep.tag(1)
-                reviewStep.tag(2)
+                if seasonScope == .fullSeason {
+                    rulesStep.tag(1)
+                    reviewStep.tag(2)
+                } else {
+                    reviewStep.tag(1)
+                }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut, value: step)
+            .animation(.easeInOut, value: seasonScope)
 
             HStack {
                 if step > 0 {
@@ -62,7 +80,7 @@ struct CreateGroupWizardView: View {
                         .foregroundStyle(PickemsColors.textSecondary)
                 }
                 Spacer()
-                if step < 2 {
+                if step < reviewStepIndex {
                     PrimaryButton(title: "Next") { step += 1 }
                         .frame(width: 120)
                         .disabled(step == 0 && groupName.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -74,6 +92,30 @@ struct CreateGroupWizardView: View {
                 }
             }
             .padding()
+        }
+        .onChange(of: seasonScope) { oldScope, newScope in
+            remapStepAfterSeasonScopeChange(from: oldScope, to: newScope)
+        }
+        .onAppear {
+            if !showsBowlSeasonOnlyOption, seasonScope == .bowlSeasonOnly {
+                seasonScope = .fullSeason
+            }
+        }
+    }
+
+    private func remapStepAfterSeasonScopeChange(from oldScope: SeasonScope, to newScope: SeasonScope) {
+        guard oldScope != newScope else { return }
+        let reviewOld = CreateLeagueWizardSupport.reviewStepIndex(for: oldScope)
+        let reviewNew = CreateLeagueWizardSupport.reviewStepIndex(for: newScope)
+        if step == reviewOld {
+            step = reviewNew
+            return
+        }
+        if newScope == .bowlSeasonOnly, step == 1, oldScope == .fullSeason {
+            step = 1
+        }
+        if newScope == .fullSeason, step == 1, oldScope == .bowlSeasonOnly {
+            step = 1
         }
     }
 
@@ -97,11 +139,93 @@ struct CreateGroupWizardView: View {
 
                 visibilityChoice
 
+                if showsBowlSeasonOnlyOption {
+                    seasonFormatChoice
+                }
+
+                if seasonScope == .bowlSeasonOnly {
+                    bowlOnlyLeagueTypeChoice
+                }
+
                 HelpInfoButton(topic: PickemsHelp.createGroup)
             }
             .padding()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var seasonFormatChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(SeasonScope.fullSeason.createSectionTitle)
+                .font(.headline)
+                .foregroundStyle(PickemsColors.textPrimary)
+
+            ForEach(availableSeasonScopes) { option in
+                let selected = seasonScope == option
+                Button {
+                    guard seasonScope != option else { return }
+                    seasonScope = option
+                    PickemsHaptics.selection()
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                            .font(.body)
+                            .foregroundStyle(selected ? theme.accent : PickemsColors.textSecondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.createOptionTitle)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(PickemsColors.textPrimary)
+                            Text(option.createOptionDetail)
+                                .font(.caption)
+                                .foregroundStyle(PickemsColors.textSecondary)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(PickemsColors.cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(
+                                selected ? theme.accent : PickemsColors.hairlineSubtle,
+                                lineWidth: selected ? 1.5 : 1
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.createOptionTitle)
+                .accessibilityValue(selected ? "Selected" : "Not selected")
+                .accessibilityHint(option.createOptionDetail)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(SeasonScope.fullSeason.createSectionTitle)
+    }
+
+    private var availableSeasonScopes: [SeasonScope] {
+        showsBowlSeasonOnlyOption ? SeasonScope.allCases : [.fullSeason]
+    }
+
+    private var bowlOnlyLeagueTypeChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("League Type")
+                .font(.headline)
+                .foregroundStyle(PickemsColors.textPrimary)
+            Picker("Type", selection: $rules.pickMode) {
+                ForEach(PickMode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
+                }
+            }
+            .pickerStyle(.menu)
+            Text(rules.pickMode.createFooter)
+                .font(.caption)
+                .foregroundStyle(PickemsColors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var visibilityChoice: some View {
@@ -228,15 +352,22 @@ struct CreateGroupWizardView: View {
                     Text(resolvedGroupName)
                         .font(.headline)
                     Text(visibility.reviewLabel)
-                    Text(rules.selectionMode.displayName)
-                    if rules.selectionMode == .member {
-                        Text("\(rules.selectionsPerMember) Selection\(rules.selectionsPerMember == 1 ? "" : "s") per member")
+                    Text(seasonScope.createReviewSeasonLabel)
+                    if seasonScope == .bowlSeasonOnly {
+                        Text(seasonScope.createBowlSlateLabel)
+                        Text(seasonScope.createBowlModeLabel)
+                        Text(rules.pickMode.displayName)
                     } else {
-                        Text("\(rules.slateSize) games per week")
+                        Text(rules.selectionMode.displayName)
+                        if rules.selectionMode == .member {
+                            Text("\(rules.selectionsPerMember) Selection\(rules.selectionsPerMember == 1 ? "" : "s") per member")
+                        } else {
+                            Text("\(rules.slateSize) games per week")
+                        }
+                        Text("Pickems lock at first kickoff")
+                        Text(rules.pickMode.displayName)
+                        Text("Tie-breaker: \(rules.tieBreaker.displayName)")
                     }
-                    Text("Pickems lock at first kickoff")
-                    Text(rules.pickMode.displayName)
-                    Text("Tie-breaker: \(rules.tieBreaker.displayName)")
                 }
                 .foregroundStyle(PickemsColors.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -323,17 +454,17 @@ struct CreateGroupWizardView: View {
                 return
             }
             do {
-                rules.pickDeadline = .firstKickoff
+                let writeRules = CreateLeagueWizardSupport.resolvedRules(seasonScope: seasonScope, draft: rules)
                 let result = try await appState.groupService.createGroup(
                     name: resolvedGroupName,
                     commissionerId: user.id,
                     displayName: user.displayName,
                     avatarColorHex: user.avatarColorHex,
                     avatarImageURL: user.avatarImageURL,
-                    rules: rules,
+                    rules: writeRules,
                     isPublic: visibility.isPublic
                 )
-                try await appState.groupService.updateRules(groupId: result.group.id, rules: rules)
+                try await appState.groupService.updateRules(groupId: result.group.id, rules: writeRules)
                 appState.groupService.loadGroups(for: user.id)
                 PickemsHaptics.success()
                 // Show invite before dismissing so all entry points (incl. onboarding sheet) get the step.

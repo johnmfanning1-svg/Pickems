@@ -958,6 +958,7 @@ final class GroupService {
         AppEvents.track(.onboardingCreateStarted, metadata: [
             "uid": AppEvents.shortUID(commissionerId),
             "is_public": isPublic ? "true" : "false",
+            "season_scope": CreateLeagueWizardSupport.seasonScopeAnalyticsValue(rules.seasonScope),
         ])
         do {
             let inviteCode = generateInviteCode()
@@ -1006,6 +1007,7 @@ final class GroupService {
                 "group_id": group.id,
                 "is_public": isPublic ? "true" : "false",
                 "browse_listed": browseListingNotice == nil && isPublic ? "true" : "false",
+                "season_scope": CreateLeagueWizardSupport.seasonScopeAnalyticsValue(rules.seasonScope),
             ])
             return LeagueCreateResult(group: group, browseListingNotice: browseListingNotice)
         } catch {
