@@ -78,6 +78,6 @@ struct SeasonScopeTests {
         let rules = GroupRules.bowlSeasonOnly()
         let slots = CFBBowlSeason.calendarSlots(seasonYear: 2026, settings: rules.effectiveBowlSeason)
         #expect(slots.map(\.id) == ["2026-BOWL"])
-        #expect(slots.allSatisfy(\.isBowlChipSlot))
+        #expect(slots.allSatisfy { $0.isBowlChipSlot })
     }
 }
