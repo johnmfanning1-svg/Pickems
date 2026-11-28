@@ -101,26 +101,12 @@ struct LeaguePickemsBoard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func chartTrailingControls(onExpand: (() -> Void)?) -> some View {
-        if allowsExpand, let onExpand {
-            VStack(spacing: 4) {
-                expandChartButton(onExpand)
-                if allowsShare {
-                    ShareScreenButton(
-                        accessibilityLabel: "Share league Pickems chart",
-                        style: .chartAccessory,
-                        buildContent: { chartShareContent }
-                    )
-                }
-            }
-        } else if allowsShare {
-            ShareScreenButton(
-                accessibilityLabel: "Share league Pickems chart",
-                style: .chartAccessory,
-                buildContent: { chartShareContent }
-            )
-        }
+    private var chartHeaderPlacement: LeaguePickemsChartHeaderLayout.Placement {
+        LeaguePickemsChartHeaderLayout.placement(
+            allowsExpand: allowsExpand,
+            hasExpandHandler: onExpand != nil,
+            allowsShare: allowsShare
+        )
     }
 
     private func expandChartButton(_ expand: @escaping () -> Void) -> some View {
@@ -135,40 +121,64 @@ struct LeaguePickemsBoard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
-        .frame(minWidth: 44, minHeight: 44)
+        .frame(
+            minWidth: LeaguePickemsChartHeaderLayout.accessoryHitSize,
+            minHeight: LeaguePickemsChartHeaderLayout.accessoryHitSize
+        )
         .accessibilityLabel("Expand chart")
         .accessibilityHint("Opens a landscape fullscreen view of the league Pickems chart")
+        .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.expandAccessibilityId)
     }
 
     private var colorKey: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Text("Color key")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PickemsColors.textSecondary)
                 Spacer(minLength: 8)
                 densityPicker
-                chartTrailingControls(onExpand: onExpand)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    keyChips
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    keyChip(PickBoardStatus.trailing.label(for: pickMode), fill: PickemsColors.warning, ink: PickemsColors.onWarning)
-                    keyChip(PickBoardStatus.covering.label(for: pickMode), fill: PickemsColors.covering, ink: PickemsColors.onCovering)
-                    keyChip("Won", fill: PickemsColors.success, ink: PickemsColors.onSuccess)
-                }
-                HStack(spacing: 6) {
-                    keyChip("Lost", fill: PickemsColors.lost, ink: PickemsColors.onLost)
-                    keyChip("Push", fill: PickemsColors.push, ink: PickemsColors.onPush)
-                }
+                if chartHeaderPlacement.shows(.expand), let onExpand {
+                    expandChartButton(onExpand)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.densityRowAccessibilityId)
+            HStack(alignment: .center, spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        keyChips
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            keyChip(PickBoardStatus.trailing.label(for: pickMode), fill: PickemsColors.warning, ink: PickemsColors.onWarning)
+                            keyChip(PickBoardStatus.covering.label(for: pickMode), fill: PickemsColors.covering, ink: PickemsColors.onCovering)
+                            keyChip("Won", fill: PickemsColors.success, ink: PickemsColors.onSuccess)
+                        }
+                        HStack(spacing: 6) {
+                            keyChip("Lost", fill: PickemsColors.lost, ink: PickemsColors.onLost)
+                            keyChip("Push", fill: PickemsColors.push, ink: PickemsColors.onPush)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .contain)
+
+                if chartHeaderPlacement.shows(.share) {
+                    chartShareButton
+                }
+            }
+            .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.colorKeyRowAccessibilityId)
         }
+    }
+
+    @ViewBuilder
+    private var chartShareButton: some View {
+        ShareScreenButton(
+            accessibilityLabel: "Share league Pickems chart",
+            style: .chartAccessory,
+            buildContent: { chartShareContent }
+        )
+        .accessibilityIdentifier(LeaguePickemsChartHeaderLayout.shareAccessibilityId)
     }
 
     private var densityPicker: some View {

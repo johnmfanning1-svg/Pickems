@@ -43,7 +43,8 @@ set -e
 # Commissioner Settings hub (hybrid save, toolbar, Skip Selections eligibility, pickems summary) adds 6 tests.
 # Commissioner Settings search index adds 9 tests; availability + match tightening adds 3 more.
 # Commissioner Settings follow-ups (skip week id + in-flight guard) add 2 tests.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-910}"
+# League Pickems chart header row alignment adds 4 tests.
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-914}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
