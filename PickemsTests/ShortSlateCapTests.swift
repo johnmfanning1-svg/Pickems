@@ -73,7 +73,9 @@ struct ShortSlateCapTests {
             homeScore: nil,
             awayScore: nil,
             homeCuratedRank: nil,
-            awayCuratedRank: nil
+            awayCuratedRank: nil,
+            homeConferenceId: nil,
+            awayConferenceId: nil
         )
         #expect(ShortSlateCap.isEligibleSelectionGame(named))
         #expect(!ShortSlateCap.isEligibleSelectionGame(tbd))
