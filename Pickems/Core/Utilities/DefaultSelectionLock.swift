@@ -214,6 +214,12 @@ extension CFBWeekCalendar {
         if let slot = bowlCalendarSlots(seasonYear: seasonYear).first(where: { $0.id == weekDocId }) {
             return CFBWeekDateWindow.parse(label: slot.dateRangeLabel, seasonYear: seasonYear)
         }
+        if weekDocId == CFBBowlSeason.weekId(seasonYear: seasonYear, slot: .bowlAll) {
+            return CFBWeekDateWindow.parse(
+                label: CFBBowlSeason.Slot.bowlAll.chipDateRange,
+                seasonYear: seasonYear
+            )
+        }
         return weekWindow(seasonYear: seasonYear, weekNumber: weekNumber)
     }
 }

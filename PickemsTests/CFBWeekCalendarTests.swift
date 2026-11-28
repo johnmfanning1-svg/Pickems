@@ -118,4 +118,9 @@ struct CFBWeekCalendarTests {
         let window = CFBWeekCalendar.weekWindow(weekDocId: "2026-BOWL1", seasonYear: 2026, weekNumber: 1)
         #expect(window != nil)
     }
+
+    @Test func modeBBowlWeekWindowSupportsDefaultSelectionDeadlines() {
+        let window = CFBWeekCalendar.weekWindow(weekDocId: "2026-BOWL", seasonYear: 2026, weekNumber: 1)
+        #expect(window != nil)
+    }
 }

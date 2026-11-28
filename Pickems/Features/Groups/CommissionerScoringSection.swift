@@ -219,7 +219,7 @@ struct CommissionerScoringSection: View {
     /// The pinned league's week. A shared week id on another league does not count.
     private var leagueWeek: WeekSummary? {
         let service = appState.groupService
-        let activeId = service.cfbWeek.map { CFBWeekSync.weekId(for: $0) }
+        let activeId = service.activeWeekId(rules: service.groups.first { $0.id == groupId }?.rules)
         let weekId = activeId ?? service.currentWeek?.id ?? ""
         guard !weekId.isEmpty else { return nil }
         return CommissionerPinnedLeague.week(

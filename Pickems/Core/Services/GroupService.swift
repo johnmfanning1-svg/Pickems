@@ -233,21 +233,49 @@ final class GroupService {
         deepLinkWeekHold = nil
     }
 
+    /// Resolved `weeks/{id}` for the live ESPN week and league rules.
+    nonisolated static func activeWeekId(
+        rules: GroupRules,
+        espn: CFBWeekInfo,
+        now: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> String {
+        CFBWeekSync.weekId(for: espn, rules: rules, now: now, defaults: defaults)
+    }
+
+    func activeWeekId(rules: GroupRules? = nil) -> String? {
+        guard let cfbWeek else { return nil }
+        let resolvedRules = rules ?? selectedGroup?.rules ?? .default
+        return Self.activeWeekId(rules: resolvedRules, espn: cfbWeek)
+    }
+
     /// True when `week` is after the calendar's current Pickems week (e.g. W1 during Week 0).
     func isFutureWeek(_ week: WeekSummary) -> Bool {
         guard let cfb = cfbWeek else { return false }
-        let active = CFBWeekCalendar.resolve(espn: cfb)
-        if week.seasonYear != active.seasonYear {
-            return week.seasonYear > active.seasonYear
+        let rules = selectedGroup?.rules ?? .default
+        let activeId = Self.activeWeekId(rules: rules, espn: cfb)
+        let activeNumber = CFBWeekSync.parseWeekId(activeId)?.weekNumber ?? 0
+        let weekRank = PickemsWeekSort.rank(
+            seasonYear: week.seasonYear,
+            weekId: week.id,
+            weekNumber: week.weekNumber
+        )
+        let activeRank = PickemsWeekSort.rank(
+            seasonYear: week.seasonYear,
+            weekId: activeId,
+            weekNumber: activeNumber
+        )
+        if weekRank.seasonYear != activeRank.seasonYear {
+            return weekRank.seasonYear > activeRank.seasonYear
         }
-        return week.weekNumber > active.weekNumber
+        return weekRank.ordinal > activeRank.ordinal
     }
 
     /// Drop a pinned browse immediately so Selections/Pickems don't paint the old week for a frame.
     func unpinToActiveWeekLocally() {
         if deepLinkWeekHold != nil { return }
         weekSelectionPinned = false
-        guard let activeId = cfbWeek.map({ CFBWeekSync.weekId(for: $0) }) else { return }
+        guard let activeId = activeWeekId() else { return }
         if availableWeeksGroupId == selectedGroup?.id,
            let known = availableWeeks.first(where: { $0.id == activeId }),
            currentWeek?.id != known.id {
@@ -282,8 +310,8 @@ final class GroupService {
     /// Switch the observed week for the selected group (Picks week tabs). Defaults stay on the active ESPN week.
     func selectWeek(weekId: String) async {
         guard let groupId = selectedGroup?.id else { return }
-        let activeWeekId = cfbWeek.map { CFBWeekSync.weekId(for: $0) }
-        weekSelectionPinned = activeWeekId.map { $0 != weekId } ?? (observedWeekId != weekId)
+        let liveWeekId = activeWeekId()
+        weekSelectionPinned = liveWeekId.map { $0 != weekId } ?? (observedWeekId != weekId)
         // Seed immediately so Picks/pick listeners don't briefly attach to the previous week.
         // Only from this league's chip list — `2026-W7` exists in every league.
         if let known = seededWeekSummary(groupId: groupId, weekId: weekId) {
@@ -350,10 +378,18 @@ final class GroupService {
             ?? CFBSeasonCalendar.seasonYear()
         let league = leagueForWeekLoading(groupId: groupId)
         let rules = league?.rules ?? .default
-        let calendarWeeks = CFBWeekCalendar.seasonWeeksForChipBar(
-            await ESPNService.shared.seasonWeeks(year: year)
+        let calendarWeeks: [CFBSeasonWeek]
+        if rules.isBowlSeasonOnly {
+            calendarWeeks = []
+        } else {
+            calendarWeeks = CFBWeekCalendar.seasonWeeksForChipBar(
+                await ESPNService.shared.seasonWeeks(year: year)
+            )
+        }
+        let bowlSlots = CFBBowlSeason.calendarSlots(
+            seasonYear: year,
+            settings: rules.effectiveBowlSeason
         )
-        let bowlSlots = CFBBowlSeason.calendarSlots(seasonYear: year, settings: rules.bowlSeason ?? .default)
         seasonDateRangeByWeekId = Dictionary(
             uniqueKeysWithValues: (calendarWeeks + bowlSlots).map { ($0.id, $0.dateRangeLabel) }
         )
@@ -449,7 +485,7 @@ final class GroupService {
         }
 
         cfbWeek = weekInfo
-        let weekId = await resolvedWeekIdToObserve(groupId: groupId, espn: weekInfo)
+        let weekId = await resolvedWeekIdToObserve(groupId: groupId, espn: weekInfo, rules: rules)
 
         // Already listening to this week — never remount (remounts clear/jitter Home).
         if observedGroupId == groupId, observedWeekId == weekId {
@@ -472,8 +508,12 @@ final class GroupService {
 
     /// Week 0 is minted for new/empty groups. In-progress 2026-W1 groups stay on W1 until
     /// the admin migration creates 2026-W0 so every member flips together.
-    private func resolvedWeekIdToObserve(groupId: String, espn: CFBWeekInfo) async -> String {
-        let app = CFBWeekCalendar.resolve(espn: espn)
+    private func resolvedWeekIdToObserve(
+        groupId: String,
+        espn: CFBWeekInfo,
+        rules: GroupRules
+    ) async -> String {
+        let app = CFBWeekCalendar.resolve(espn: espn, rules: rules)
         guard app.weekNumber == 0 else { return app.id }
 
         let weeks = db.collection("groups").document(groupId).collection("weeks")
@@ -2292,9 +2332,10 @@ final class GroupService {
             ])
         }
 
+        let rules = groups.first(where: { $0.id == groupId })?.rules ?? selectedGroup?.rules ?? .default
         let weekId: String
         if let cfbWeek {
-            weekId = await resolvedWeekIdToObserve(groupId: groupId, espn: cfbWeek)
+            weekId = await resolvedWeekIdToObserve(groupId: groupId, espn: cfbWeek, rules: rules)
         } else {
             weekId = CFBWeekSync.fallbackWeekId()
         }

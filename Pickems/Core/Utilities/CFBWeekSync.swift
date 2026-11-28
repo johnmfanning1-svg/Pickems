@@ -6,14 +6,24 @@ enum CFBWeekSync {
     /// Read first by `fallbackWeekId` so a failed ESPN call reuses the last good week instead of minting a divergent estimate.
     static let lastKnownWeekIdKey = "pickems.cfb.lastKnownWeekId"
 
-    static func weekId(for info: CFBWeekInfo, now: Date = Date()) -> String {
-        if info.seasonType == CFBWeekCalendar.postseasonSeasonType, info.seasonYear == 2026, info.weekNumber == 1 {
-            if let known = lastKnownWeekId(), known != "2026-W1" {
-                return known
+    static func weekId(
+        for info: CFBWeekInfo,
+        rules: GroupRules = .default,
+        now: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> String {
+        if info.seasonType == CFBWeekCalendar.postseasonSeasonType, info.seasonYear == 2026 {
+            if rules.resolvesPostseasonToFullBowlWeek {
+                return CFBBowlSeason.weekId(seasonYear: 2026, slot: .bowlAll)
             }
-            return "2026-W15"
+            if info.weekNumber == 1 {
+                if let known = lastKnownWeekId(defaults: defaults), known != "2026-W1" {
+                    return known
+                }
+                return "2026-W15"
+            }
         }
-        return CFBWeekCalendar.documentWeekId(for: info, now: now)
+        return CFBWeekCalendar.documentWeekId(for: info, rules: rules, now: now)
     }
 
     static func parseWeekId(_ id: String) -> (seasonYear: Int, weekNumber: Int)? {
@@ -28,8 +38,13 @@ enum CFBWeekSync {
     }
 
     /// Persist a successful ESPN week so offline / failed refreshes reuse the same week doc id.
-    static func persistLastKnownWeek(_ info: CFBWeekInfo, defaults: UserDefaults = .standard, now: Date = Date()) {
-        let id = weekId(for: info, now: now)
+    static func persistLastKnownWeek(
+        _ info: CFBWeekInfo,
+        rules: GroupRules = .default,
+        defaults: UserDefaults = .standard,
+        now: Date = Date()
+    ) {
+        let id = weekId(for: info, rules: rules, now: now, defaults: defaults)
         if id == "2026-W1", info.seasonType == CFBWeekCalendar.postseasonSeasonType {
             return
         }
@@ -76,7 +91,7 @@ enum CFBWeekSync {
     ) -> WeekSummary {
         let parsed = parseWeekId(id)
         let seasonYear = parsed?.seasonYear ?? info.seasonYear
-        let resolved = CFBWeekCalendar.resolve(espn: info, now: now)
+        let resolved = CFBWeekCalendar.resolve(espn: info, rules: rules, now: now)
         let weekNumber = parsed?.weekNumber ?? resolved.weekNumber
         let isFixed = weekNumber == 0
         let isBowl = CFBBowlSeason.isBowlWeekId(id)
@@ -99,7 +114,7 @@ enum CFBWeekSync {
             bowlSlot: CFBBowlSeason.parseWeekId(id)?.slot.rawValue
         )
         if isBowl {
-            let bowlRules = rules.bowlSeason ?? .default
+            let bowlRules = rules.effectiveBowlSeason
             if bowlRules.mode == .modeB {
                 week.slateSize = 1
                 week.selectionMode = .commissioner

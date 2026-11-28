@@ -67,10 +67,10 @@ enum CFBWeekCalendar {
         appWeekNumber == 0 ? 1 : appWeekNumber
     }
 
-    static func resolve(espn: CFBWeekInfo, now: Date = Date()) -> CFBAppWeek {
+    static func resolve(espn: CFBWeekInfo, rules: GroupRules = .default, now: Date = Date()) -> CFBAppWeek {
         if espn.seasonType == CFBBowlSeason.postseasonSeasonType {
             let seasonYear = CFBBowlSeason.canonicalSeasonYear(containing: now)
-            let docId = documentWeekId(for: espn, now: now)
+            let docId = documentWeekId(for: espn, rules: rules, now: now)
             let appWeekNumber = resolveAppWeekNumber(
                 seasonYear: seasonYear,
                 espnWeekNumber: espn.weekNumber,
@@ -114,13 +114,20 @@ enum CFBWeekCalendar {
     }
 
     /// Firestore `weeks/{id}` for ESPN meta. Postseason must not mint `2026-W1`.
-    static func documentWeekId(for espn: CFBWeekInfo, now: Date = Date()) -> String {
+    static func documentWeekId(
+        for espn: CFBWeekInfo,
+        rules: GroupRules = .default,
+        now: Date = Date()
+    ) -> String {
         if espn.seasonYear == 2026, espn.seasonType == postseasonSeasonType {
+            if rules.resolvesPostseasonToFullBowlWeek {
+                return CFBBowlSeason.weekId(seasonYear: 2026, slot: .bowlAll)
+            }
             if espn.weekNumber == 1 { return "2026-BOWL1" }
             if espn.weekNumber == 999 { return "2026-BOWL2" }
             return "\(espn.seasonYear)-BOWL\(espn.weekNumber)"
         }
-        return resolve(espn: espn, now: now).id
+        return resolve(espn: espn, rules: rules, now: now).id
     }
 
     static func appPostseasonSeasonWeeks(seasonYear: Int, espnWeeks: [ESPNCalendarWeek]) -> [CFBSeasonWeek] {
