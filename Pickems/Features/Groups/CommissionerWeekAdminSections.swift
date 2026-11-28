@@ -25,7 +25,7 @@ struct CommissionerWeekAdminSections: View {
         managePicks: @escaping (GroupMember, WeekSummary, [SlateGame]) -> Void = { _, _, _ in },
         openManagePickemsHub: @escaping (WeekSummary) -> Void = { _ in },
         highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil,
-        userChosenWeekId: Binding<String?> = .constant(nil)
+        userChosenWeekId: Binding<String?>
     ) {
         self.group = group
         self.present = present
@@ -90,17 +90,6 @@ struct CommissionerWeekAdminSections: View {
         Group {
             weekStatusSections(chipState: chipState)
             tiesSection
-        }
-        .onChange(of: observedWeek?.id) { _, observedId in
-            if CommissionerAdminWeekSelection.shouldClearUserChosenWeek(
-                observedWeekId: observedId,
-                userChosenWeekId: userChosenWeekId
-            ) {
-                userChosenWeekId = nil
-            }
-        }
-        .onChange(of: group.id) { _, _ in
-            userChosenWeekId = nil
         }
     }
 
@@ -292,22 +281,35 @@ struct CommissionerWeekAdminSections: View {
                buttonTitle: pickAllTitle,
                canOperateWeek: appState.canOperateWeek
            ) {
+            let skipDisabled = picksVM.isSkippingSelections
             Button {
                 Task {
                     do {
-                        try await picksVM.skipSelectionsPickAllEligible(appState: appState)
+                        try await picksVM.skipSelectionsPickAllEligible(
+                            groupId: groupId,
+                            week: week,
+                            appState: appState
+                        )
                         await appState.refreshLeagueData()
                     } catch {
                         appState.pickService.errorMessage = error.localizedDescription
                     }
                 }
             } label: {
-                commissionerPhaseActionCapsuleLabel(pickAllTitle)
+                if skipDisabled {
+                    HStack {
+                        ProgressView()
+                        Text(pickAllTitle)
+                    }
+                } else {
+                    commissionerPhaseActionCapsuleLabel(pickAllTitle)
+                }
             }
+            .disabled(skipDisabled)
+            .commissionerSearchHighlight(.thisWeekSkipSelections, active: highlightedSearchRow)
             .buttonStyle(.plain)
             .modifier(phaseActionRowStyle)
             .accessibilityLabel(pickAllTitle)
-            .commissionerSearchHighlight(.thisWeekSkipSelections, active: highlightedSearchRow)
         }
     }
 
