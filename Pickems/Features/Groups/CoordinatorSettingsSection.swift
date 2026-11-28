@@ -7,6 +7,7 @@ struct CoordinatorSettingsSection: View {
 
     let group: PickemGroup
     var errorMessage: String?
+    var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
     let onPick: (LeagueCoordinatorRole) -> Void
 
     @State private var isWorking = false
@@ -20,6 +21,7 @@ struct CoordinatorSettingsSection: View {
     var body: some View {
         Section {
             seatRow(.oc)
+                .commissionerSearchHighlight(.membersCoordinators, active: highlightedSearchRow)
             seatRow(.dc)
             if let shownError {
                 Text(shownError)

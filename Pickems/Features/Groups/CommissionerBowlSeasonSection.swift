@@ -6,6 +6,7 @@ struct CommissionerBowlSeasonSection: View {
     @Binding var rules: GroupRules
     let canEditMode: Bool
     let leagueWeeks: [WeekSummary]
+    var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
     @State private var pickCount: Int
 
@@ -13,12 +14,14 @@ struct CommissionerBowlSeasonSection: View {
         group: PickemGroup,
         rules: Binding<GroupRules>,
         canEditMode: Bool,
-        leagueWeeks: [WeekSummary] = []
+        leagueWeeks: [WeekSummary] = [],
+        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil
     ) {
         self.group = group
         _rules = rules
         self.canEditMode = canEditMode
         self.leagueWeeks = leagueWeeks
+        self.highlightedSearchRow = highlightedSearchRow
         let settings = rules.wrappedValue.bowlSeason ?? .default
         _pickCount = State(initialValue: settings.resolvedPickCount(rules: rules.wrappedValue))
     }
@@ -45,7 +48,7 @@ struct CommissionerBowlSeasonSection: View {
         Section {
             if canEditMode {
                 Toggle("Run a Bowl Season week", isOn: enabledBinding)
-                    .listRowBackground(PickemsColors.cardBackground)
+                    .commissionerSearchHighlight(.bowlSeason, active: highlightedSearchRow)
 
                 if settings.wrappedValue.isEnabled {
                     modePicker

@@ -41,6 +41,9 @@ struct CommissionerSettingsView: View {
     @State private var rollingStatus: String?
     @State private var rollingError: String?
     @State private var coordinatorError: String?
+    @State private var settingsSearchText = ""
+    @State private var searchHighlightRow: CommissionerSettingsSearchIndex.RowID?
+    @State private var retainSearchHighlightOnQueryClear = false
 
     @FocusState private var codeFieldFocused: Bool
 
@@ -109,6 +112,19 @@ struct CommissionerSettingsView: View {
                         groupId: next
                     )
                 }
+                .onChange(of: categoryRoute) { previous, next in
+                    if previous != nil, next == nil {
+                        searchHighlightRow = nil
+                    }
+                }
+                .onChange(of: settingsSearchText) { _, newValue in
+                    guard newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    if retainSearchHighlightOnQueryClear {
+                        retainSearchHighlightOnQueryClear = false
+                    } else {
+                        searchHighlightRow = nil
+                    }
+                }
         }
         // On the stack, not the alert chain. Several `.alert`s on the same
         // view as `.sheet` dismiss the sheet when a listener refreshes them.
@@ -119,6 +135,10 @@ struct CommissionerSettingsView: View {
 
     // MARK: - Form
 
+    private var isSearchingSettings: Bool {
+        !settingsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var settingsForm: some View {
         Form {
             if let pickError = appState.pickService.errorMessage {
@@ -127,32 +147,42 @@ struct CommissionerSettingsView: View {
                         .listRowBackground(PickemsColors.cardBackground)
                 }
             }
-            CommissionerWeekAdminSections(
-                group: group,
-                present: { (request: CommissionerSheetRequest) in presentCommissionerSheet(request) },
-                onReopenSelectionsConfirmed: { (week: WeekSummary) in presentReopenSelectionDeadline(week) },
-                managePicks: { (member: GroupMember, week: WeekSummary, slate: [SlateGame]) in
-                    capturedPicksMember = member
-                    capturedPicksWeek = week
-                    capturedPicksSlate = slate
-                    picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
-                },
-                openManagePickemsHub: { (week: WeekSummary) in
-                    managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
+            if isSearchingSettings {
+                settingsSearchResultsSection
+            } else {
+                CommissionerWeekAdminSections(
+                    group: group,
+                    present: { (request: CommissionerSheetRequest) in presentCommissionerSheet(request) },
+                    onReopenSelectionsConfirmed: { (week: WeekSummary) in presentReopenSelectionDeadline(week) },
+                    managePicks: { (member: GroupMember, week: WeekSummary, slate: [SlateGame]) in
+                        capturedPicksMember = member
+                        capturedPicksWeek = week
+                        capturedPicksSlate = slate
+                        picksRoute = CommissionerPicksRoute(memberId: member.id, weekId: week.id)
+                    },
+                    openManagePickemsHub: { (week: WeekSummary) in
+                        managePickemsHubRoute = CommissionerManagePickemsHubRoute(weekId: week.id)
+                    },
+                    highlightedSearchRow: searchHighlightRow
+                )
+                if appState.canOperateWeek, !appState.isCommissioner {
+                    coordinatorPickLockSection
                 }
-            )
-            if appState.canOperateWeek, !appState.isCommissioner {
-                coordinatorPickLockSection
-            }
-            if appState.isCommissioner {
-                hubCategorySection
-                hubDangerZoneSection
+                if appState.isCommissioner {
+                    hubCategorySection
+                    hubDangerZoneSection
+                }
             }
         }
         .scrollContentBackground(.hidden)
         .pickemsScreenBackground()
         .navigationTitle(appState.isCommissioner ? "Commissioner Settings" : "Week Operations")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $settingsSearchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search settings and week actions"
+        )
         .toolbar { settingsToolbar }
         .onChange(of: liveGroup.rules) { _, newRules in
             syncFromLiveIfClean(liveRules: newRules)
@@ -160,6 +190,59 @@ struct CommissionerSettingsView: View {
         .onChange(of: liveGroup.name) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
         .onChange(of: liveGroup.isPublic) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
         .onChange(of: liveGroup.commissionerOnlyInvites) { _, _ in syncFromLiveIfClean(liveRules: liveGroup.rules) }
+    }
+
+    private var settingsSearchResultsSection: some View {
+        let groups = CommissionerSettingsSearchIndex.groupedResults(
+            query: settingsSearchText,
+            isCommissioner: appState.isCommissioner
+        )
+        return Group {
+            if groups.isEmpty {
+                Section {
+                    Text("No settings match \"\(settingsSearchText.trimmingCharacters(in: .whitespacesAndNewlines))\".")
+                        .foregroundStyle(PickemsColors.textSecondary)
+                        .listRowBackground(PickemsColors.cardBackground)
+                }
+            } else {
+                ForEach(groups, id: \.area) { group in
+                    Section(group.area) {
+                        ForEach(group.results) { result in
+                            Button {
+                                openSearchResult(result)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(result.title)
+                                        .foregroundStyle(PickemsColors.textPrimary)
+                                    Text(result.breadcrumb)
+                                        .font(.caption)
+                                        .foregroundStyle(PickemsColors.textSecondary)
+                                }
+                            }
+                            .listRowBackground(PickemsColors.cardBackground)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func openSearchResult(_ result: CommissionerSettingsSearchIndex.Result) {
+        searchHighlightRow = CommissionerSettingsSearchIndex.highlightRow(for: result)
+        retainSearchHighlightOnQueryClear = true
+        settingsSearchText = ""
+        managePickemsHubRoute = nil
+        picksRoute = nil
+        if result.rowID == .weeklyLockMode, !appState.isCommissioner {
+            categoryRoute = nil
+        } else {
+            switch result.destination {
+            case .category(let category):
+                categoryRoute = category
+            case .thisWeek, .dangerZone:
+                categoryRoute = nil
+            }
+        }
     }
 
     private var hubCategorySection: some View {
@@ -251,7 +334,12 @@ struct CommissionerSettingsView: View {
                 leagueIdentitySection
                 visibilitySection
             case .scoringAndPicks:
-                CommissionerScoringSection(groupId: group.id, rules: $rules, model: scoringSwitch)
+                CommissionerScoringSection(
+                    groupId: group.id,
+                    rules: $rules,
+                    model: scoringSwitch,
+                    highlightedSearchRow: searchHighlightRow
+                )
                 tiesSection
             case .weeklyDefaults:
                 slateConfigurationSection
@@ -261,6 +349,7 @@ struct CommissionerSettingsView: View {
                 CoordinatorSettingsSection(
                     group: liveGroup,
                     errorMessage: coordinatorError,
+                    highlightedSearchRow: searchHighlightRow,
                     onPick: { role in route = .coordinators(role) }
                 )
             case .bowlSeason:
@@ -268,7 +357,8 @@ struct CommissionerSettingsView: View {
                     group: liveGroup,
                     rules: $rules,
                     canEditMode: appState.isCommissioner,
-                    leagueWeeks: appState.groupService.commissionerAvailableWeeks
+                    leagueWeeks: appState.groupService.commissionerAvailableWeeks,
+                    highlightedSearchRow: searchHighlightRow
                 )
             }
         }
@@ -397,7 +487,7 @@ struct CommissionerSettingsView: View {
                     Text(mode.displayName).tag(mode)
                 }
             }
-            .listRowBackground(PickemsColors.cardBackground)
+            .commissionerSearchHighlight(.weeklyWhoSelects, active: searchHighlightRow)
 
             if rules.selectionMode == .member {
                 Stepper(
@@ -405,11 +495,11 @@ struct CommissionerSettingsView: View {
                     value: $rules.selectionsPerMember,
                     in: 1...10
                 )
-                .listRowBackground(PickemsColors.cardBackground)
+                .commissionerSearchHighlight(.weeklySelectionsPerMember, active: searchHighlightRow)
 
                 Toggle("Veto", isOn: $rules.vetoEnabled)
                     .disabled(!SelectionVetoPolicy.canConfigure(memberCount: liveGroup.memberCount))
-                    .listRowBackground(PickemsColors.cardBackground)
+                    .commissionerSearchHighlight(.weeklyVeto, active: searchHighlightRow)
 
                 if rules.vetoEnabled, SelectionVetoPolicy.canConfigure(memberCount: liveGroup.memberCount) {
                     Stepper(
@@ -423,7 +513,7 @@ struct CommissionerSettingsView: View {
                 defaultSelectionLockRows
             } else {
                 Stepper("Games per week: \(rules.slateSize)", value: $rules.slateSize, in: 1...20)
-                    .listRowBackground(PickemsColors.cardBackground)
+                    .commissionerSearchHighlight(.weeklySlateSize, active: searchHighlightRow)
             }
         } header: {
             sectionHeader("Weekly defaults", help: PickemsHelp.commissionerWeeklyDefaults)
@@ -451,7 +541,7 @@ struct CommissionerSettingsView: View {
                 }
             )
         )
-        .listRowBackground(PickemsColors.cardBackground)
+        .commissionerSearchHighlight(.weeklyDefaultSelectionDeadline, active: searchHighlightRow)
 
         if defaultSelectionLockBinding.wrappedValue.enabled {
             Picker("Weekday", selection: Binding(
@@ -504,11 +594,11 @@ struct CommissionerSettingsView: View {
         Section {
             if liveGroup.rules.pickDeadline.isRolling {
                 LabeledContent("Lock mode", value: DeadlinePolicy.rolling.lockModeDisplayName)
-                    .listRowBackground(PickemsColors.cardBackground)
+                    .commissionerSearchHighlight(.weeklyLockMode, active: searchHighlightRow)
                 switchToFirstKickoffButton
             } else {
                 LabeledContent("Lock mode", value: DeadlinePolicy.firstKickoff.lockModeDisplayName)
-                    .listRowBackground(PickemsColors.cardBackground)
+                    .commissionerSearchHighlight(.weeklyLockMode, active: searchHighlightRow)
                 switchToRollingButton
             }
             rollingFeedbackRows
@@ -558,10 +648,10 @@ struct CommissionerSettingsView: View {
                     Text(mode.lockModeDisplayName).tag(mode)
                 }
             }
-            .listRowBackground(PickemsColors.cardBackground)
+            .commissionerSearchHighlight(.weeklyLockMode, active: searchHighlightRow)
         } else {
             LabeledContent("Lock mode", value: DeadlinePolicy.firstKickoff.lockModeDisplayName)
-                .listRowBackground(PickemsColors.cardBackground)
+                .commissionerSearchHighlight(.weeklyLockMode, active: searchHighlightRow)
 
             switchToRollingButton
         }
@@ -608,7 +698,7 @@ struct CommissionerSettingsView: View {
     private var latePickRows: some View {
         if rules.pickDeadline != .rolling {
             Toggle("Allow late Pickems", isOn: $rules.allowLatePicks)
-                .listRowBackground(PickemsColors.cardBackground)
+                .commissionerSearchHighlight(.weeklyLatePicks, active: searchHighlightRow)
             if rules.allowLatePicks {
                 Stepper(
                     "Late penalty: \(rules.latePickPenaltyWins) win(s)",
@@ -629,10 +719,10 @@ struct CommissionerSettingsView: View {
                     Text(policy.displayName).tag(policy)
                 }
             }
-            .listRowBackground(PickemsColors.cardBackground)
+            .commissionerSearchHighlight(.scoringTieBreaker, active: searchHighlightRow)
 
             Toggle("Confidence pick (2x one game)", isOn: $rules.allowConfidencePick)
-                .listRowBackground(PickemsColors.cardBackground)
+                .commissionerSearchHighlight(.scoringConfidence, active: searchHighlightRow)
         } header: {
             sectionHeader("Ties", help: PickemsHelp.tieBreaker)
         } footer: {
@@ -643,7 +733,7 @@ struct CommissionerSettingsView: View {
     private var visibilitySection: some View {
         Section {
             Toggle(LeagueVisibility.settingsToggleTitle, isOn: $isPublic)
-                .listRowBackground(PickemsColors.cardBackground)
+                .commissionerSearchHighlight(.leagueVisibility, active: searchHighlightRow)
             if !isPublic {
                 Toggle("Only commissioner can invite", isOn: $commissionerOnlyInvites)
                     .listRowBackground(PickemsColors.cardBackground)
@@ -667,7 +757,7 @@ struct CommissionerSettingsView: View {
                 closeSeasonButtonLabel
             }
             .disabled(appState.groupService.isClosingSeason)
-            .listRowBackground(PickemsColors.cardBackground)
+            .commissionerSearchHighlight(.dangerCloseSeason, active: searchHighlightRow)
         }
     }
 
@@ -1078,7 +1168,7 @@ struct CommissionerSettingsView: View {
                     .textInputAutocapitalization(.words)
                     .foregroundStyle(PickemsColors.textPrimary)
             }
-            .listRowBackground(PickemsColors.cardBackground)
+            .commissionerSearchHighlight(.leagueName, active: searchHighlightRow)
 
             if isEditingCode {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1114,7 +1204,7 @@ struct CommissionerSettingsView: View {
                 .listRowBackground(PickemsColors.cardBackground)
             } else {
                 LabeledContent("Invite code", value: liveGroup.inviteCode)
-                    .listRowBackground(PickemsColors.cardBackground)
+                    .commissionerSearchHighlight(.leagueInviteCode, active: searchHighlightRow)
 
                 Button {
                     customCode = liveGroup.inviteCode
@@ -1166,6 +1256,7 @@ struct CommissionerSettingsView: View {
             ) {
                 route = .members
             }
+            .commissionerSearchHighlight(.membersRoster, active: searchHighlightRow)
         } header: {
             Text("Members & Ownership")
         } footer: {
