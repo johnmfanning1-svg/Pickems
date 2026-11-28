@@ -283,10 +283,13 @@ struct PicksView: View {
         switch kind {
         case .selections:
             if week.skipsSelection {
+                let special = CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
                 EmptyStateView(
                     icon: "checkmark.circle.fill",
                     title: "Slate is set",
-                    message: "Week 0 is the eight Saturday openers. Head to Pickems to make your picks."
+                    message: special
+                        ? "Every eligible game is on the slate. Head to Pickems to make your picks."
+                        : "Week 0 is the eight Saturday openers. Head to Pickems to make your picks."
                 )
                 PrimaryButton(title: "Make Pickems") {
                     appState.selectedTab = .pickems
@@ -340,6 +343,20 @@ struct PicksView: View {
     private func selectionPhase(week: WeekSummary) -> some View {
         let rules = appState.groupService.selectedGroup?.rules ?? .default
         let mode = week.selectionMode
+        if let pickAllTitle = viewModel.pickAllEligibleButtonTitle(week: week, appState: appState),
+           appState.canOperateWeek {
+            SecondaryButton(pickAllTitle, icon: "forward.fill") {
+                Task {
+                    do {
+                        try await viewModel.skipSelectionsPickAllEligible(appState: appState)
+                        await appState.refreshLeagueData()
+                    } catch {
+                        appState.pickService.errorMessage = error.localizedDescription
+                    }
+                }
+            }
+            .padding(.horizontal)
+        }
         if mode == .commissioner && appState.canOperateWeek {
             commissionerSelectionUI(week: week, rules: rules)
         } else if mode == .member {

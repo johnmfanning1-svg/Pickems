@@ -230,6 +230,23 @@ describe("pickLock helpers", () => {
     ).toBe(false);
   });
 
+  it("opens pick-all week when eligible games are materialized", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: null,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: {},
+        selectionsPerMember: 3,
+        gameCount: 10,
+        slateSize: 20,
+        eligibleGameCount: 10,
+        pickAllEligibleSlate: true,
+      })
+    ).toBe(true);
+  });
+
   it("opens member week when every scaled nomination is in on a 10-game slate", () => {
     expect(
       selectionWeekReadyToOpen({

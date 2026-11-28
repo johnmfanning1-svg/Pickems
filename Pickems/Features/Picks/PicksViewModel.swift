@@ -601,6 +601,37 @@ final class PicksViewModel {
         }
     }
 
+    func skipSelectionsPickAllEligible(appState: AppState) async throws {
+        guard let group = appState.groupService.selectedGroup,
+              let week = appState.groupService.currentWeek,
+              appState.canOperateWeek,
+              week.status == .selection else {
+            throw PickService.PickError.unauthorized
+        }
+        if espnGames.isEmpty {
+            espnGames = try await ESPNService.shared.fetchScoreboard(for: week)
+        }
+        try await appState.pickService.skipSelectionsPickAllEligible(
+            groupId: group.id,
+            weekId: week.id,
+            rules: group.rules,
+            week: week,
+            espnGames: espnGames,
+            memberCount: max(group.memberCount, 1)
+        )
+    }
+
+    func pickAllEligibleButtonTitle(week: WeekSummary, appState: AppState) -> String? {
+        guard CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week),
+              week.status == .selection,
+              week.pickAllEligibleSlate != true else { return nil }
+        let count = selectionEligibleGameCount() ?? espnGames.filter {
+            ShortSlateCap.isEligibleSelectionGame($0)
+        }.count
+        guard count > 0 else { return nil }
+        return "Skip Selections — pick all \(count) game\(count == 1 ? "" : "s")"
+    }
+
     func openWeekWithCurrentSlate(
         groupId: String,
         week: WeekSummary,

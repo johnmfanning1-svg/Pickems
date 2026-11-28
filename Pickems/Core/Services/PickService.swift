@@ -1489,6 +1489,61 @@ final class PickService {
         return (max(count, weekNominationCount), snapshot.fallback)
     }
 
+    /// Commissioner path: materialize every eligible ESPN game and open Pickems (special weeks).
+    func skipSelectionsPickAllEligible(
+        groupId: String,
+        weekId: String,
+        rules: GroupRules,
+        week: WeekSummary,
+        espnGames: [ESPNGame],
+        memberCount: Int,
+        now: Date = Date()
+    ) async throws {
+        guard CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week) else {
+            throw PickError.unauthorized
+        }
+        guard week.status == .selection else { throw PickError.selectionClosed }
+        let eligible = espnGames.filter { ShortSlateCap.isEligibleSelectionGame($0, now: now) }
+        guard !eligible.isEmpty else { throw PickError.slateFull }
+        let expected = rules.expectedSlateSize(memberCount: max(memberCount, 1))
+        let capped = SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: week.slateSize,
+            expected: expected,
+            eligibleGameCount: eligible.count
+        )
+        let slates = eligible
+            .sorted { $0.kickoff < $1.kickoff }
+            .prefix(capped)
+            .map { $0.toSlateGame() }
+            .filter { !SelectionKickoffGate.hasKickedOff($0) }
+
+        let weekRef = db.week(groupId: groupId, weekId: weekId)
+        let gamesRef = weekRef.collection(FirestoreCollection.games)
+        let existingSnap = try await gamesRef.getDocuments(source: .server)
+        var existingIds = Set(existingSnap.documents.map(\.documentID))
+        for game in slates where !existingIds.contains(game.espnEventId) {
+            try await gamesRef.document(game.id).setData(from: game)
+            existingIds.insert(game.espnEventId)
+        }
+        let postSnap = try await gamesRef.getDocuments(source: .server)
+        let lockGames: [(id: String, kickoff: Date)] = postSnap.documents.compactMap { doc in
+            guard let game = SlateGame.fromDocument(id: doc.documentID, data: doc.data()) else { return nil }
+            return (game.id, game.kickoff)
+        }
+        guard !lockGames.isEmpty else { throw PickError.slateFull }
+
+        var updates = WeekTransition.toPickingUpdates(
+            rules: rules,
+            games: lockGames,
+            nominationCount: postSnap.documents.count,
+            setDeadline: true,
+            lockSlate: false
+        )
+        updates["pickAllEligibleSlate"] = true
+        updates["slateSource"] = CFBRegularSeasonSpecialWeek.pickAllEligibleSlateSource
+        try await weekRef.updateData(updates)
+    }
+
     /// Opens picking with whatever unique games/nominations exist (may be under slateSize).
     func openWeekWithCurrentSlate(
         groupId: String,

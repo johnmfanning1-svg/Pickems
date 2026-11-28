@@ -243,6 +243,8 @@ struct WeekSummary: Codable, Identifiable, Equatable {
     var seasonType: Int? = nil
   /// `"BOWL1"` / `"BOWL2"` for non-`W{n}` week ids.
     var bowlSlot: String? = nil
+    /// Commissioner opted into pick-all eligible games (conference / Army–Navy weeks).
+    var pickAllEligibleSlate: Bool? = nil
 
     var displayLabel: String {
         CFBBowlSeason.displayLabel(for: self)
@@ -251,6 +253,7 @@ struct WeekSummary: Codable, Identifiable, Equatable {
     var skipsSelection: Bool {
         CFBBowlSeason.isBowlFullSlateWeek(self)
             || CFBWeekCalendar.isFixedSlate(weekNumber: weekNumber, slateSource: slateSource)
+            || (pickAllEligibleSlate == true && status != .selection)
     }
 
     var espnScoreboardWeek: Int {

@@ -410,6 +410,26 @@ struct GroupsView: View {
                     }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(PickemsColors.textSecondary)
+
+                    if week.status == .selection,
+                       let pickAllTitle = appState.picksViewModel.pickAllEligibleButtonTitle(
+                           week: week,
+                           appState: appState
+                       ),
+                       appState.canOperateWeek {
+                        SecondaryButton(pickAllTitle, icon: "forward.fill") {
+                            Task {
+                                do {
+                                    try await appState.picksViewModel.skipSelectionsPickAllEligible(
+                                        appState: appState
+                                    )
+                                    await appState.refreshLeagueData()
+                                } catch {
+                                    appState.pickService.errorMessage = error.localizedDescription
+                                }
+                            }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

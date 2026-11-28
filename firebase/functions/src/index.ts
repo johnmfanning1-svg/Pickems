@@ -54,6 +54,11 @@ import {
   scaledSelectionsPerMember,
   eligibleGameCountFromEspnEvents,
 } from "./shortSlate";
+import {
+  defaultsToPickAllEligibleSlate,
+  offersPickAllEligibleSlate,
+} from "./regularSeasonSpecialWeek";
+import { materializePickAllEligibleGames } from "./pickAllEligible";
 import { sendToUser, sendToUsers } from "./notifications";
 import { pushLiveActivityUpdates } from "./liveActivityPush";
 import { shouldSendDeadlinePush } from "./deadlinePushPrefs";
@@ -424,7 +429,19 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
       const commissionerSlateFull =
         !isMemberWeek && cappedSlate > 0 && nominationCount >= cappedSlate;
       const memberSlateFull = isMemberWeek && cappedSlate > 0 && nominationCount >= cappedSlate;
-      if (!deadlinePassed && !allSelectionsIn && !commissionerSlateFull && !memberSlateFull) continue;
+      const pickAllActive =
+        week.pickAllEligibleSlate === true
+        || (defaultsToPickAllEligibleSlate(weekId, week) && week.status === "selection");
+      if (
+        pickAllActive
+        && espnEvents != null
+        && offersPickAllEligibleSlate(weekId, week)
+      ) {
+        await materializePickAllEligibleGames(groupId, weekId, espnEvents, nowMs);
+      }
+      if (!deadlinePassed && !allSelectionsIn && !commissionerSlateFull && !memberSlateFull) {
+        if (!pickAllActive) continue;
+      }
 
       // Never open a week whose slate has already kicked off. Check the
       // existing games, or the nominations if there are none, before
@@ -483,6 +500,7 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
         gameCount,
         slateSize: week.slateSize,
         eligibleGameCount,
+        pickAllEligibleSlate: pickAllActive || week.pickAllEligibleSlate === true,
       });
 
       if (ready && !kickoffBlocksOpen) {

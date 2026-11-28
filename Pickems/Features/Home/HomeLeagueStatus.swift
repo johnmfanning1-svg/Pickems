@@ -56,6 +56,7 @@ enum HomeLeagueStatus {
     static func make(
         leagueName: String,
         weekNumber: Int?,
+        weekForLabel: WeekSummary? = nil,
         weekStatus: WeekStatus?,
         skipsSelection: Bool = false,
         picksFullyLocked: Bool = false,
@@ -73,7 +74,17 @@ enum HomeLeagueStatus {
             gamesLive: progress.gamesLive
         )
         let detail = progressDetail(stage: stage, progress: progress)
-        let weekLabel = weekNumber.map { "Week \($0)" } ?? "This week"
+        let weekLabel: String = {
+            if let weekForLabel { return CFBBowlSeason.userFacingWeekName(for: weekForLabel) }
+            if let weekNumber,
+               let special = CFBRegularSeasonSpecialWeek.specialUserFacingName(
+                   weekNumber: weekNumber,
+                   seasonType: 2
+               ) {
+                return special
+            }
+            return weekNumber.map { "Week \($0)" } ?? "This week"
+        }()
         // No week document yet: do not label another week's tallies as this week.
         let week = weekStatus == nil
             ? noStanding

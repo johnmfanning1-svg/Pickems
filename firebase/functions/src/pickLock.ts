@@ -80,12 +80,17 @@ export function selectionWeekReadyToOpen(input: {
   slateSize: unknown;
   /** When set, completion uses min(stored slate, eligible FBS games). */
   eligibleGameCount?: number | null;
+  /** Pick-all-eligible slate: open when materialized games reach the capped target. */
+  pickAllEligibleSlate?: boolean;
 }): boolean {
   if (input.gameCount <= 0) return false;
   const deadlinePassed =
     input.selectionDeadlineMs != null && input.selectionDeadlineMs <= input.nowMs;
   const configured = Math.max(Number(input.slateSize) || 1, 1);
   const cappedSlate = cappedSlateSize(configured, input.eligibleGameCount);
+  if (input.pickAllEligibleSlate) {
+    return input.gameCount >= cappedSlate || deadlinePassed;
+  }
   if (input.selectionMode === "commissioner") {
     return input.gameCount >= cappedSlate || deadlinePassed;
   }
