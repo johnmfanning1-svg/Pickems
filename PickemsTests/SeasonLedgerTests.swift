@@ -304,7 +304,7 @@ struct SeasonLedgerTests {
 
     @Test func armyNavyWeekTitleFromId() {
         let week = weekSummary(id: "2026-army-navy", number: 15)
-        #expect(SeasonLedgerWeekTitle.rowTitle(for: week) == "Army Navy")
+        #expect(SeasonLedgerWeekTitle.rowTitle(for: week) == "Army vs Navy")
     }
 
     @Test func bowlWeekTitleIsBowlBonanza() {
