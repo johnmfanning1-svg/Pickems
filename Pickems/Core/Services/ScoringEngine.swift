@@ -504,17 +504,19 @@ enum ScoringEngine {
         selectionsPerMember: Int,
         uniqueNominationCount: Int,
         slateSize: Int,
-        eligibleGameCount: Int? = nil
+        eligibleGameCount: Int? = nil,
+        shortSlateCapEnabled: Bool = false
     ) -> Bool {
         let capped = SelectionSlateReconcile.effectiveSlateSize(
             weekSlateSize: slateSize,
             expected: slateSize,
-            eligibleGameCount: eligibleGameCount
+            eligibleGameCount: shortSlateCapEnabled ? eligibleGameCount : nil
         )
-        let shortCap = ShortSlateCap.isShortSlateCapActive(
-            configured: slateSize,
-            eligibleGameCount: eligibleGameCount
-        )
+        let shortCap = shortSlateCapEnabled
+            && ShortSlateCap.isShortSlateCapActive(
+                configured: slateSize,
+                eligibleGameCount: eligibleGameCount
+            )
         if shortCap, isSlateComplete(nominationCount: uniqueNominationCount, slateSize: capped) {
             return true
         }

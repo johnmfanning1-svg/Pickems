@@ -79,7 +79,7 @@ extension AppState {
             week: week,
             rules: group.rules,
             memberIds: group.memberIds,
-            eligibleGameCount: picksViewModel.selectionEligibleGameCount()
+            eligibleGameCount: picksViewModel.selectionEligibleGameCount(week: week)
         )
     }
 

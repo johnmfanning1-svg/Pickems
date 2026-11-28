@@ -6,6 +6,7 @@ import {
   isNamedTeam,
   isShortSlateCapActive,
 } from "./shortSlate";
+import { offersPickAllEligibleSlate } from "./regularSeasonSpecialWeek";
 import type { EspnEvent } from "./espn";
 
 describe("shortSlate cap", () => {
@@ -22,6 +23,17 @@ describe("shortSlate cap", () => {
     expect(isShortSlateCapActive(20, 10)).toBe(true);
     expect(isShortSlateCapActive(20, 20)).toBe(false);
     expect(isShortSlateCapActive(20, null)).toBe(false);
+  });
+
+  it("applies eligible count only on scheduler paths for W14/W15", () => {
+    expect(offersPickAllEligibleSlate("2026-W14", { weekNumber: 14, seasonType: 2 })).toBe(true);
+    expect(offersPickAllEligibleSlate("2026-W5", { weekNumber: 5, seasonType: 2 })).toBe(false);
+    const w5Eligible = offersPickAllEligibleSlate("2026-W5", { weekNumber: 5, seasonType: 2 })
+      ? eligibleGameCountFromEspnEvents([], 0)
+      : null;
+    expect(w5Eligible).toBe(null);
+    expect(cappedSlateSize(20, w5Eligible)).toBe(20);
+    expect(cappedSlateSize(20, 8)).toBe(8);
   });
 
   it("scales per-member quota on short weeks", () => {

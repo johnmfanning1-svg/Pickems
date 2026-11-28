@@ -61,6 +61,7 @@ import {
 } from "./regularSeasonSpecialWeek";
 import { materializePickAllEligibleGames } from "./pickAllEligible";
 import { sendToUser, sendToUsers } from "./notifications";
+import { notifyPickemsOpen } from "./pickemsOpenNotify";
 import { pushLiveActivityUpdates } from "./liveActivityPush";
 import { shouldSendDeadlinePush } from "./deadlinePushPrefs";
 import {
@@ -420,7 +421,9 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
       const slateSize = Number(week.slateSize) || 0;
       const espnEvents = await espnEventsForWeek(weekId, week);
       const eligibleGameCount =
-        espnEvents != null ? eligibleGameCountFromEspnEvents(espnEvents, nowMs) : null;
+        espnEvents != null && offersPickAllEligibleSlate(weekId, week)
+          ? eligibleGameCountFromEspnEvents(espnEvents, nowMs)
+          : null;
       const cappedSlate = cappedSlateSize(slateSize, eligibleGameCount);
       const scaledPer = scaledSelectionsPerMember(perMember, cappedSlate, members.length);
       const allSelectionsIn =
@@ -529,13 +532,7 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
           selectionDeadlinePassedNotified: true,
           ...snapshot,
         });
-        await sendToUsers(
-          memberIds,
-          "Pickems are open",
-          `${weekLabel}: make your Pickems. They lock at kickoff.`,
-          "pickems_open",
-          payload
-        );
+        await notifyPickemsOpen(memberIds, weekLabel, payload);
         continue;
       }
 

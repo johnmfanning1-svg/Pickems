@@ -10,6 +10,14 @@ import {
 import { materializePickAllEligibleGames } from "./pickAllEligible";
 import { offersPickAllEligibleSlate } from "./regularSeasonSpecialWeek";
 import { kickoffMillis, lockSnapshotFromGames, pickemsOpenSkipReason } from "./pickLock";
+import { notifyPickemsOpen } from "./pickemsOpenNotify";
+import { userFacingWeekLabel } from "./bowlWeek";
+
+function memberIdsFromGroup(data: Record<string, unknown> | undefined): string[] {
+  const raw = data?.memberIds;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id): id is string => typeof id === "string" && id.length > 0);
+}
 
 async function espnEventsForWeek(
   weekId: string,
@@ -113,6 +121,9 @@ export const skipSelectionsPickAllEligible = onCall(async (request) => {
     selectionDeadlinePassedNotified: true,
     ...snapshot,
   });
+
+  const weekLabel = userFacingWeekLabel(weekId, week.weekNumber);
+  await notifyPickemsOpen(memberIdsFromGroup(groupSnap.data()), weekLabel, { groupId, weekId });
 
   return {
     gameCount: futureGames.length,

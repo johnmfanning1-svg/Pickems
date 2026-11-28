@@ -263,6 +263,22 @@ describe("pickLock helpers", () => {
     ).toBe(true);
   });
 
+  it("does not open member week from low eligible count when cap is not in effect (normal week)", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: { a: 1, b: 1 },
+        selectionsPerMember: 3,
+        gameCount: 8,
+        slateSize: 20,
+        eligibleGameCount: null,
+      })
+    ).toBe(false);
+  });
+
   it("does not open member week from slate fill alone when short-slate cap is inactive", () => {
     expect(
       selectionWeekReadyToOpen({

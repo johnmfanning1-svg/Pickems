@@ -89,7 +89,8 @@ struct ShortSlateCapTests {
             selectionsPerMember: 3,
             uniqueNominationCount: 10,
             slateSize: 20,
-            eligibleGameCount: 10
+            eligibleGameCount: 10,
+            shortSlateCapEnabled: true
         )
         #expect(complete)
     }
@@ -102,6 +103,19 @@ struct ShortSlateCapTests {
             uniqueNominationCount: 15,
             slateSize: 20,
             eligibleGameCount: 20
+        )
+        #expect(!complete)
+    }
+
+    @Test func memberCompletionIgnoresEligibleCountWhenCapDisabled() {
+        let complete = ScoringEngine.isMemberNominationRoundComplete(
+            nominationsByUser: ["a": 1, "b": 1],
+            memberIds: ["a", "b"],
+            selectionsPerMember: 3,
+            uniqueNominationCount: 10,
+            slateSize: 20,
+            eligibleGameCount: 10,
+            shortSlateCapEnabled: false
         )
         #expect(!complete)
     }

@@ -412,7 +412,7 @@ struct PicksView: View {
             weekSelectionsPerMember: week.selectionsPerMember,
             rulesSelectionsPerMember: rules.selectionsPerMember,
             gamesTarget: rules.expectedSlateSize(memberCount: memberCount),
-            eligibleGameCount: viewModel.selectionEligibleGameCount()
+            eligibleGameCount: viewModel.selectionEligibleGameCount(week: week)
         )
         let userNoms = progress.youMade
         let perMember = progress.youTotal

@@ -1595,12 +1595,14 @@ final class PickService {
             selectionsPerMember: max(week.selectionsPerMember, rules.selectionsPerMember),
             uniqueNominationCount: max(uniqueCount, pinnedSlate.count),
             slateSize: configuredSlate,
-            eligibleGameCount: eligibleGameCount
+            eligibleGameCount: eligibleGameCount,
+            shortSlateCapEnabled: CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
         )
-        let shortCap = ShortSlateCap.isShortSlateCapActive(
-            configured: configuredSlate,
-            eligibleGameCount: eligibleGameCount
-        )
+        let shortCap = CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
+            && ShortSlateCap.isShortSlateCapActive(
+                configured: configuredSlate,
+                eligibleGameCount: eligibleGameCount
+            )
         let commissionerTarget = shortCap ? cappedSlate : configuredSlate
         let commissionerFull = week.selectionMode == .commissioner
             && max(uniqueCount, pinnedSlate.count) >= commissionerTarget
