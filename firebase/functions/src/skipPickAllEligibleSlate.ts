@@ -1,5 +1,6 @@
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions";
 import { fetchScoreboard } from "./espn";
 import { espnScoreboardWeek, parsePickemsWeekId } from "./cfbWeekCalendar";
 import { assertWeekOperator, type LeagueAuthGroup } from "./coordinators";
@@ -123,7 +124,15 @@ export const skipSelectionsPickAllEligible = onCall(async (request) => {
   });
 
   const weekLabel = userFacingWeekLabel(weekId, week.weekNumber);
-  await notifyPickemsOpen(memberIdsFromGroup(groupSnap.data()), weekLabel, { groupId, weekId });
+  try {
+    await notifyPickemsOpen(memberIdsFromGroup(groupSnap.data()), weekLabel, { groupId, weekId });
+  } catch (err) {
+    logger.error("pickems-open push failed after skip-all open", {
+      groupId,
+      weekId,
+      error: String(err),
+    });
+  }
 
   return {
     gameCount: futureGames.length,

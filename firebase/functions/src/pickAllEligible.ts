@@ -1,9 +1,12 @@
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import type { EspnEvent } from "./espn";
 import { isEligibleEspnSelectionEvent } from "./shortSlate";
 import { PICK_ALL_ELIGIBLE_SLATE_SOURCE } from "./regularSeasonSpecialWeek";
 
-const db = getFirestore();
+/** Lazy — `initializeApp()` runs in index.ts after this module is loaded. */
+function db(): Firestore {
+  return getFirestore();
+}
 
 function parseSpread(event: EspnEvent): { spread: number; spreadTeamId: string } | null {
   const competition = event.competitions?.[0];
@@ -35,7 +38,7 @@ export async function materializePickAllEligibleGames(
 ): Promise<number> {
   const eligible = eligibleEspnEvents(events, nowMs);
   if (eligible.length === 0) return 0;
-  const weekRef = db.collection("groups").doc(groupId).collection("weeks").doc(weekId);
+  const weekRef = db().collection("groups").doc(groupId).collection("weeks").doc(weekId);
   const weekSnap = await weekRef.get();
   const week = weekSnap.data() ?? {};
   if (week.pickAllEligibleSlate === false) return 0;
