@@ -42,6 +42,15 @@ struct SelectionSlateReconcileTests {
         )
     }
 
+    @Test func effectiveSlateCapsAtEligibleWithoutRewritingStoredSize() {
+        let effective = SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: 20,
+            expected: 12,
+            eligibleGameCount: 10
+        )
+        #expect(effective == 10)
+    }
+
     @Test func pickErrorCopySplitsPersonalLimitFromSlateFull() {
         #expect(
             PickService.PickError.nominationLimitReached.errorDescription

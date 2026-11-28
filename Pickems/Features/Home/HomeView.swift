@@ -343,6 +343,7 @@ struct HomeView: View {
         return HomeLeagueStatus.make(
             leagueName: group.name,
             weekNumber: week?.weekNumber,
+            weekForLabel: week,
             weekStatus: week?.status,
             skipsSelection: week?.skipsSelection ?? false,
             picksFullyLocked: week.map { WeekTransition.arePicksFullyLocked($0) } ?? false,

@@ -124,7 +124,13 @@ enum CFBBowlSeason {
     }
 
     static func userFacingWeekName(for week: WeekSummary) -> String {
-        isBowlWeek(week) ? userFacingBowlWeekName : "Week \(week.weekNumber)"
+        if let special = CFBRegularSeasonSpecialWeek.specialUserFacingName(
+            weekNumber: week.weekNumber,
+            seasonType: week.resolvedSeasonType
+        ) {
+            return special
+        }
+        return isBowlWeek(week) ? userFacingBowlWeekName : "Week \(week.weekNumber)"
     }
 
     static func chipPrimaryLabel(for week: WeekSummary) -> String {

@@ -30,23 +30,35 @@ enum MemberSelectionProgress: Equatable {
         memberIds: [String],
         weekSelectionsPerMember: Int,
         rulesSelectionsPerMember: Int,
-        gamesTarget: Int
+        gamesTarget: Int,
+        eligibleGameCount: Int? = nil
     ) -> Counts {
-        let perMember = weekSelectionsPerMember > 0 ? weekSelectionsPerMember : rulesSelectionsPerMember
-        let youMade = nominations.filter { $0.submittedBy == userId }.count
+        let rawPerMember = weekSelectionsPerMember > 0 ? weekSelectionsPerMember : rulesSelectionsPerMember
+        let cappedTarget = SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: gamesTarget,
+            expected: gamesTarget,
+            eligibleGameCount: eligibleGameCount
+        )
+        let perMember = ShortSlateCap.scaledSelectionsPerMember(
+            selectionsPerMember: rawPerMember,
+            cappedSlate: cappedTarget,
+            memberCount: memberIds.count
+        )
+        let visibleNominations = ShortSlateCap.visibleNominationsForSelections(nominations)
+        let youMade = visibleNominations.filter { $0.submittedBy == userId }.count
         var byUser: [String: Int] = [:]
-        for nomination in nominations {
+        for nomination in visibleNominations {
             byUser[nomination.submittedBy, default: 0] += 1
         }
         let membersDone = memberIds.filter { (byUser[$0] ?? 0) >= perMember }.count
-        let gamesFilled = Set(nominations.map(\.espnEventId) + slateEventIds).count
+        let gamesFilled = Set(visibleNominations.map(\.espnEventId) + slateEventIds).count
         return Counts(
             youMade: youMade,
             youTotal: perMember,
             membersDone: membersDone,
             memberCount: max(memberIds.count, 1),
             gamesFilled: gamesFilled,
-            gamesTarget: gamesTarget
+            gamesTarget: cappedTarget
         )
     }
 }

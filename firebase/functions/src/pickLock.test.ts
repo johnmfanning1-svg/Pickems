@@ -200,6 +200,116 @@ describe("pickLock helpers", () => {
       })
     ).toBe(false);
   });
+
+  it("opens commissioner week when capped eligible games are filled", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "commissioner",
+        memberIds: [],
+        nominationCounts: {},
+        selectionsPerMember: 1,
+        gameCount: 10,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(true);
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "commissioner",
+        memberIds: [],
+        nominationCounts: {},
+        selectionsPerMember: 1,
+        gameCount: 9,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(false);
+  });
+
+  it("opens pick-all week when eligible games are materialized", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: null,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: {},
+        selectionsPerMember: 3,
+        gameCount: 10,
+        slateSize: 20,
+        eligibleGameCount: 10,
+        pickAllEligibleSlate: true,
+      })
+    ).toBe(true);
+  });
+
+  it("opens member week when every scaled nomination is in on a 10-game slate", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b", "c", "d"],
+        nominationCounts: { a: 2, b: 2, c: 2, d: 2 },
+        selectionsPerMember: 3,
+        gameCount: 8,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(true);
+  });
+
+  it("does not open member week from low eligible count when cap is not in effect (normal week)", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: { a: 1, b: 1 },
+        selectionsPerMember: 3,
+        gameCount: 8,
+        slateSize: 20,
+        eligibleGameCount: null,
+      })
+    ).toBe(false);
+  });
+
+  it("does not open member week from slate fill alone when short-slate cap is inactive", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: { a: 1, b: 1 },
+        selectionsPerMember: 3,
+        gameCount: 15,
+        slateSize: 20,
+        eligibleGameCount: 20,
+      })
+    ).toBe(false);
+  });
+
+  it("opens member short-slate week when capped slate is full", () => {
+    expect(
+      selectionWeekReadyToOpen({
+        nowMs: 1_000,
+        selectionDeadlineMs: 5_000,
+        selectionMode: "member",
+        memberIds: ["a", "b"],
+        nominationCounts: { a: 1, b: 1 },
+        selectionsPerMember: 3,
+        gameCount: 10,
+        slateSize: 20,
+        eligibleGameCount: 10,
+      })
+    ).toBe(true);
+  });
 });
 
 describe("pickemsOpenSkipReason (never open a started slate)", () => {
@@ -248,6 +358,15 @@ describe("pickemsOpenSkipReason (never open a started slate)", () => {
     ];
     expect(firstKickoffMillis(games)).toBe(now - hour);
     expect(pickemsOpenSkipReason(games, now)).toBe("first_kickoff_passed");
+  });
+
+  it("futureKickoffsOnly allows open when upcoming games remain on a mixed slate", () => {
+    const games = [
+      { kickoff: new Date(now + 48 * hour) },
+      { kickoff: new Date(now - 1 * hour) },
+      { kickoff: new Date(now + 3 * hour) },
+    ];
+    expect(pickemsOpenSkipReason(games, now, { futureKickoffsOnly: true })).toBeNull();
   });
 
   it("skips weeks with no games or no resolvable kickoff", () => {

@@ -60,6 +60,8 @@ describe("bowlWeek", () => {
   it("labels bowl weeks for notifications", () => {
     expect(userFacingWeekLabel("2026-BOWL1", 1)).toBe(BOWL_USER_FACING_WEEK_NAME);
     expect(userFacingWeekLabel("2026-W7", 7)).toBe("Week 7");
+    expect(userFacingWeekLabel("2026-W14", 14, 2)).toBe("Conference Championships");
+    expect(userFacingWeekLabel("2026-W15", 15, 2)).toBe("Army vs Navy");
   });
 
   it("exposes bowl windows for default selection deadlines", () => {

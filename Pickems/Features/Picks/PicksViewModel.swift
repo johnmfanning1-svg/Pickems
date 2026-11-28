@@ -250,10 +250,33 @@ final class PicksViewModel {
         appState.present(.gameBrowse)
     }
 
+    /// ESPN eligible games for short-slate special weeks (W14/W15); nil on normal weeks or empty board.
+    func selectionEligibleGameCount(week: WeekSummary, now: Date = Date()) -> Int? {
+        guard CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week) else { return nil }
+        guard !espnGames.isEmpty else { return nil }
+        return ShortSlateCap.eligibleGameCount(from: espnGames, now: now)
+    }
+
+    func effectiveWeekSlateSize(
+        week: WeekSummary,
+        rules: GroupRules,
+        memberCount: Int,
+        now: Date = Date()
+    ) -> Int {
+        let expected = rules.expectedSlateSize(memberCount: memberCount)
+        let weekSlate = week.slateSize > 0 ? week.slateSize : rules.slateSize
+        return SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: weekSlate,
+            expected: expected,
+            eligibleGameCount: selectionEligibleGameCount(week: week, now: now)
+        )
+    }
+
     func gameBrowseSelectionLimit(appState: AppState) -> Int {
         guard let week = appState.groupService.currentWeek,
               let group = appState.groupService.selectedGroup else { return 1 }
         let rules = group.rules
+        let eligible = selectionEligibleGameCount(week: week)
         let perMember = max(
             week.selectionsPerMember > 0 ? week.selectionsPerMember : rules.selectionsPerMember,
             1
@@ -270,7 +293,8 @@ final class PicksViewModel {
             let unique = Set(noms.map(\.espnEventId) + slate.map(\.espnEventId)).count
             let slateSize = SelectionSlateReconcile.effectiveSlateSize(
                 weekSlateSize: week.slateSize > 0 ? week.slateSize : rules.slateSize,
-                expected: expected
+                expected: expected,
+                eligibleGameCount: eligible
             )
             let remainingSlate = SelectionSlateReconcile.remainingSlateSlots(
                 slateSize: slateSize,
@@ -281,7 +305,8 @@ final class PicksViewModel {
             if usesCommissionerGameWrite(week: week, appState: appState) {
                 let slateSize = SelectionSlateReconcile.effectiveSlateSize(
                     weekSlateSize: week.slateSize > 0 ? week.slateSize : rules.slateSize,
-                    expected: expected
+                    expected: expected,
+                    eligibleGameCount: eligible
                 )
                 let current: Int
                 if week.status == .picking {
@@ -299,7 +324,8 @@ final class PicksViewModel {
             let unique = Set(noms.map(\.espnEventId) + slate.map(\.espnEventId)).count
             let slateSize = SelectionSlateReconcile.effectiveSlateSize(
                 weekSlateSize: week.slateSize,
-                expected: expected
+                expected: expected,
+                eligibleGameCount: eligible
             )
             let remainingSlate = SelectionSlateReconcile.remainingSlateSlots(
                 slateSize: slateSize,
@@ -329,7 +355,8 @@ final class PicksViewModel {
         let expected = rules.expectedSlateSize(memberCount: max(group.memberCount, 1))
         let slateSize = SelectionSlateReconcile.effectiveSlateSize(
             weekSlateSize: week.slateSize,
-            expected: expected
+            expected: expected,
+            eligibleGameCount: selectionEligibleGameCount(week: week)
         )
         return SelectionSlateReconcile.remainingSlateSlots(
             slateSize: slateSize,
@@ -404,7 +431,8 @@ final class PicksViewModel {
                 rules: rules,
                 week: week,
                 memberIds: group.memberIds,
-                isCommissioner: true
+                isCommissioner: true,
+                eligibleGameCount: selectionEligibleGameCount(week: week)
             )
         case .own:
             if usesCommissionerGameWrite(week: week, appState: appState) {
@@ -431,7 +459,8 @@ final class PicksViewModel {
                 rules: rules,
                 week: week,
                 memberIds: group.memberIds,
-                isCommissioner: appState.canOperateWeek
+                isCommissioner: appState.canOperateWeek,
+                eligibleGameCount: selectionEligibleGameCount(week: week)
             )
         }
     }
@@ -571,6 +600,31 @@ final class PicksViewModel {
                 UserFacingError.apply(error, to: &appState.pickService.errorMessage, context: .write)
             }
         }
+    }
+
+    func skipSelectionsPickAllEligible(appState: AppState) async throws {
+        guard let group = appState.groupService.selectedGroup,
+              let week = appState.groupService.currentWeek,
+              appState.canOperateWeek,
+              week.status == .selection else {
+            throw PickService.PickError.unauthorized
+        }
+        try await appState.pickService.skipSelectionsPickAllEligible(
+            groupId: group.id,
+            weekId: week.id,
+            week: week
+        )
+    }
+
+    func pickAllEligibleButtonTitle(week: WeekSummary, appState: AppState) -> String? {
+        guard CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week),
+              week.status == .selection,
+              week.pickAllEligibleSlate != true else { return nil }
+        let count = selectionEligibleGameCount(week: week) ?? espnGames.filter {
+            ShortSlateCap.isEligibleSelectionGame($0)
+        }.count
+        guard count > 0 else { return nil }
+        return "Skip Selections — pick all \(count) game\(count == 1 ? "" : "s")"
     }
 
     func openWeekWithCurrentSlate(

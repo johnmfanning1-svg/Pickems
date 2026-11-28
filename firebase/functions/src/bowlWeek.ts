@@ -1,6 +1,7 @@
 /** Bowl season week ids — keep in sync with iOS `CFBBowlSeason`. */
 
 import { easternWallTime } from "./cfbWeekWindow";
+import { userFacingWeekLabelWithSpecials } from "./regularSeasonSpecialWeek";
 
 export const BOWL_SEASON_TYPE = 3;
 export const ESPN_POSTSEASON_WEEK = 1;
@@ -110,14 +111,12 @@ export function bowlCountsTowardSeason(rules: { bowlSeason?: BowlSeasonRules | n
 /** User-facing bowl week title — keep in sync with iOS `CFBBowlSeason.userFacingBowlWeekName`. */
 export const BOWL_USER_FACING_WEEK_NAME = "Bowl Bonanza";
 
-export function userFacingWeekLabel(weekId: string | undefined, weekNumber: unknown): string {
-  if (weekId && isBowlWeekId(weekId)) return BOWL_USER_FACING_WEEK_NAME;
-  const n =
-    typeof weekNumber === "number" && Number.isFinite(weekNumber)
-      ? Math.trunc(weekNumber)
-      : null;
-  if (n == null || n <= 0) return "This week";
-  return `Week ${n}`;
+export function userFacingWeekLabel(
+  weekId: string | undefined,
+  weekNumber: unknown,
+  seasonType?: unknown
+): string {
+  return userFacingWeekLabelWithSpecials(weekId, weekNumber, seasonType);
 }
 
 /** Jan 2 after season year, 00:00 Eastern — BOWL1 catalog ends here (keep in sync with iOS). */

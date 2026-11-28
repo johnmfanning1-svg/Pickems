@@ -134,11 +134,11 @@ final class ShareCardLayoutTests: XCTestCase {
     }
 
     func testLedgerWeekTitles() {
-        let bowlWeek = week(id: "bowl-bonanza-1", number: 99)
-        let armyWeek = week(id: "army-navy-classic", number: 15)
-        let regular = week(id: "w7", number: 7)
+        let bowlWeek = week(id: "2026-BOWL1", number: 1)
+        let armyWeek = week(id: "2026-W15", number: 15)
+        let regular = week(id: "2026-W7", number: 7)
         XCTAssertEqual(SeasonLedgerWeekTitle.rowTitle(for: bowlWeek), "Bowl Bonanza")
-        XCTAssertEqual(SeasonLedgerWeekTitle.rowTitle(for: armyWeek), "Army Navy")
+        XCTAssertEqual(SeasonLedgerWeekTitle.rowTitle(for: armyWeek), "Army vs Navy")
         XCTAssertEqual(SeasonLedgerWeekTitle.rowTitle(for: regular), "Week 7")
     }
 

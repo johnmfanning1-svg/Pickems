@@ -698,7 +698,8 @@ final class PickService {
         rules: GroupRules,
         week: WeekSummary,
         memberIds: [String],
-        isCommissioner: Bool = false
+        isCommissioner: Bool = false,
+        eligibleGameCount: Int? = nil
     ) async throws -> SelectionBrowseSaveResult {
         switch week.status {
         case .locked, .scored, .picking:
@@ -722,7 +723,8 @@ final class PickService {
         let expectedSlate = rules.expectedSlateSize(memberCount: max(memberIds.count, 1))
         let effectiveSlateSize = SelectionSlateReconcile.effectiveSlateSize(
             weekSlateSize: max(week.slateSize, serverSlateSize),
-            expected: expectedSlate
+            expected: expectedSlate,
+            eligibleGameCount: eligibleGameCount
         )
         // Self-heal a stale week snapshot (e.g. late joiner before reconcile landed).
         if effectiveSlateSize > serverSlateSize {
@@ -1487,6 +1489,36 @@ final class PickService {
         return (max(count, weekNominationCount), snapshot.fallback)
     }
 
+    /// Commissioner path: materialize every eligible ESPN game and open Pickems (special weeks).
+    func skipSelectionsPickAllEligible(
+        groupId: String,
+        weekId: String,
+        week: WeekSummary
+    ) async throws {
+        guard CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week) else {
+            throw PickError.unauthorized
+        }
+        guard week.status == .selection else { throw PickError.selectionClosed }
+        do {
+            _ = try await CloudFunctionsClient.call(
+                "skipSelectionsPickAllEligible",
+                data: [
+                    "groupId": groupId,
+                    "weekId": weekId,
+                ]
+            )
+        } catch let error as CloudFunctionsClient.CallableError {
+            switch error.status {
+            case "PERMISSION_DENIED", "UNAUTHENTICATED":
+                throw PickError.unauthorized
+            case "FAILED_PRECONDITION":
+                throw PickError.slateFull
+            default:
+                throw error
+            }
+        }
+    }
+
     /// Opens picking with whatever unique games/nominations exist (may be under slateSize).
     func openWeekWithCurrentSlate(
         groupId: String,
@@ -1529,6 +1561,7 @@ final class PickService {
         week: WeekSummary,
         rules: GroupRules,
         memberIds: [String],
+        eligibleGameCount: Int? = nil,
         now: Date = Date()
     ) async {
         let pinnedNominations = nominations
@@ -1549,15 +1582,30 @@ final class PickService {
         for nomination in pinnedNominations {
             byUser[nomination.submittedBy, default: 0] += 1
         }
+        let expectedSlate = rules.expectedSlateSize(memberCount: max(memberIds.count, 1))
+        let configuredSlate = max(week.slateSize, expectedSlate)
+        let cappedSlate = SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: week.slateSize,
+            expected: expectedSlate,
+            eligibleGameCount: eligibleGameCount
+        )
         let slateIsComplete = ScoringEngine.isMemberNominationRoundComplete(
             nominationsByUser: byUser,
             memberIds: memberIds,
             selectionsPerMember: max(week.selectionsPerMember, rules.selectionsPerMember),
             uniqueNominationCount: max(uniqueCount, pinnedSlate.count),
-            slateSize: max(week.slateSize, rules.expectedSlateSize(memberCount: max(memberIds.count, 1)))
+            slateSize: configuredSlate,
+            eligibleGameCount: eligibleGameCount,
+            shortSlateCapEnabled: CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
         )
+        let shortCap = CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
+            && ShortSlateCap.isShortSlateCapActive(
+                configured: configuredSlate,
+                eligibleGameCount: eligibleGameCount
+            )
+        let commissionerTarget = shortCap ? cappedSlate : configuredSlate
         let commissionerFull = week.selectionMode == .commissioner
-            && max(uniqueCount, pinnedSlate.count) >= max(week.slateSize, 1)
+            && max(uniqueCount, pinnedSlate.count) >= commissionerTarget
         guard WeekTransition.shouldOpenPickems(
             week,
             slateIsComplete: week.selectionMode == .commissioner ? commissionerFull : slateIsComplete,
@@ -1568,9 +1616,23 @@ final class PickService {
         let localKickoffs = pinnedSlate.isEmpty
             ? pinnedNominations.map(\.kickoff)
             : pinnedSlate.map(\.kickoff)
+        let localGameCount = localKickoffs.count
+        let specialWeek = CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
+        let pickAllPath =
+            week.pickAllEligibleSlate == true
+            || CFBRegularSeasonSpecialWeek.shouldAutoPickAllEligibleSlate(week)
+        let allowKickoffPassedOpen = specialWeek && pickAllPath && week.pickAllEligibleSlate != false
         if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: localKickoffs, now: now) {
-            logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
-            return
+            switch reason {
+            case .noKickoffs:
+                logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
+                return
+            case .firstKickoffPassed:
+                if !allowKickoffPassedOpen || localGameCount <= 0 {
+                    logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
+                    return
+                }
+            }
         }
         guard openingPickemsWeekId != week.id else { return }
         openingPickemsWeekId = week.id
@@ -1583,21 +1645,33 @@ final class PickService {
                 weekId: week.id,
                 fallback: lock.fallback
             )
-            let gameKickoffs: [Date] = games.map { $0.kickoff }
+            let futureGames = games.filter { $0.kickoff > now }
+            let gameKickoffs: [Date] = (allowKickoffPassedOpen ? futureGames : games).map(\.kickoff)
             if let reason = WeekTransition.pickemsOpenSkipReason(kickoffs: gameKickoffs, now: now) {
-                logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
-                return
+                switch reason {
+                case .noKickoffs:
+                    logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
+                    return
+                case .firstKickoffPassed:
+                    if !allowKickoffPassedOpen || futureGames.isEmpty {
+                        logPickemsOpenSkip(groupId: groupId, weekId: week.id, reason: reason)
+                        return
+                    }
+                }
             }
 
             let snapshot = try await db.week(groupId: groupId, weekId: week.id).getDocument()
             let status = snapshot.data()?["status"] as? String
             guard status == WeekStatus.selection.rawValue else { return }
 
+            let pickingGames = (allowKickoffPassedOpen ? futureGames : games).map {
+                (id: $0.id, kickoff: $0.kickoff)
+            }
             try await transitionToPicking(
                 groupId: groupId,
                 weekId: week.id,
                 rules: rules,
-                games: games,
+                games: pickingGames,
                 nominationCount: lock.count,
                 lockSlate: false
             )

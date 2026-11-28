@@ -339,10 +339,20 @@ struct GroupsView: View {
                 week.selectionsPerMember > 0 ? week.selectionsPerMember : group.rules.selectionsPerMember,
                 1
             )
+            let memberCount = max(group.memberCount, 1)
+            let targetSlate = appState.picksViewModel.effectiveWeekSlateSize(
+                week: week,
+                rules: group.rules,
+                memberCount: memberCount
+            )
+            let scaledPerMember = ShortSlateCap.scaledSelectionsPerMember(
+                selectionsPerMember: perMember,
+                cappedSlate: targetSlate,
+                memberCount: memberCount
+            )
             let membersDone = appState.groupService.members.filter { member in
-                appState.pickService.nominations.filter { $0.submittedBy == member.id }.count >= perMember
+                appState.pickService.nominations.filter { $0.submittedBy == member.id }.count >= scaledPerMember
             }.count
-            let targetSlate = group.rules.expectedSlateSize(memberCount: max(group.memberCount, 1))
             let statusCaption: String = {
                 if week.status == .selection {
                     if group.rules.selectionMode == .member {
@@ -400,6 +410,26 @@ struct GroupsView: View {
                     }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(PickemsColors.textSecondary)
+
+                    if week.status == .selection,
+                       let pickAllTitle = appState.picksViewModel.pickAllEligibleButtonTitle(
+                           week: week,
+                           appState: appState
+                       ),
+                       appState.canOperateWeek {
+                        SecondaryButton(pickAllTitle, icon: "forward.fill") {
+                            Task {
+                                do {
+                                    try await appState.picksViewModel.skipSelectionsPickAllEligible(
+                                        appState: appState
+                                    )
+                                    await appState.refreshLeagueData()
+                                } catch {
+                                    appState.pickService.errorMessage = error.localizedDescription
+                                }
+                            }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

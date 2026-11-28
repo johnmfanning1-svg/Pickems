@@ -503,13 +503,36 @@ enum ScoringEngine {
         memberIds: [String],
         selectionsPerMember: Int,
         uniqueNominationCount: Int,
-        slateSize: Int
+        slateSize: Int,
+        eligibleGameCount: Int? = nil,
+        shortSlateCapEnabled: Bool = false
     ) -> Bool {
-        if isSlateComplete(nominationCount: uniqueNominationCount, slateSize: slateSize) {
+        if !shortSlateCapEnabled {
+            if isSlateComplete(nominationCount: uniqueNominationCount, slateSize: slateSize) {
+                return true
+            }
+            guard !memberIds.isEmpty, selectionsPerMember > 0 else { return false }
+            return memberIds.allSatisfy { (nominationsByUser[$0] ?? 0) >= selectionsPerMember }
+        }
+        let capped = SelectionSlateReconcile.effectiveSlateSize(
+            weekSlateSize: slateSize,
+            expected: slateSize,
+            eligibleGameCount: eligibleGameCount
+        )
+        let shortCap = ShortSlateCap.isShortSlateCapActive(
+            configured: slateSize,
+            eligibleGameCount: eligibleGameCount
+        )
+        if shortCap, isSlateComplete(nominationCount: uniqueNominationCount, slateSize: capped) {
             return true
         }
         guard !memberIds.isEmpty, selectionsPerMember > 0 else { return false }
-        return memberIds.allSatisfy { (nominationsByUser[$0] ?? 0) >= selectionsPerMember }
+        let scaled = ShortSlateCap.scaledSelectionsPerMember(
+            selectionsPerMember: selectionsPerMember,
+            cappedSlate: capped,
+            memberCount: memberIds.count
+        )
+        return memberIds.allSatisfy { (nominationsByUser[$0] ?? 0) >= scaled }
     }
 
     static func canSubmitNomination(
