@@ -206,7 +206,10 @@ struct CommissionerSettingsView: View {
             highlightedSearchRow: searchHighlightRow,
             userChosenWeekId: $adminUserChosenWeekId
         )
-        .hidden(isSearchingSettings)
+        .opacity(isSearchingSettings ? 0 : 1)
+        .frame(maxHeight: isSearchingSettings ? 0 : nil)
+        .clipped()
+        .allowsHitTesting(!isSearchingSettings)
         .accessibilityHidden(isSearchingSettings)
     }
 
