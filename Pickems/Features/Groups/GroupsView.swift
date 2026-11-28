@@ -864,8 +864,7 @@ struct LeaderboardView: View {
     private var leaderboardHeader: some View {
         PickemsSectionHeader(
             title: "Leaderboard",
-            subtitle: standingsSubtitle,
-            help: PickemsHelp.leaderboard(for: appState.selectedPickMode)
+            subtitle: standingsSubtitle
         ) {
             leaderboardTrailingControls
         }
@@ -874,6 +873,7 @@ struct LeaderboardView: View {
     @ViewBuilder
     private var leaderboardTrailingControls: some View {
         HStack(spacing: 8) {
+            seasonLedgerCapsule
             if !allEntries.isEmpty,
                let group = appState.groupService.selectedGroup {
                 ShareScreenButton(
@@ -891,7 +891,6 @@ struct LeaderboardView: View {
                     }
                 )
             }
-            seasonLedgerCapsule
         }
     }
 

@@ -45,7 +45,7 @@ enum SeasonLedgerGamesBack {
 enum SeasonLedgerWeekTitle {
     static func rowTitle(for week: WeekSummary) -> String {
         if CFBBowlSeason.isBowlWeek(week) {
-            return CFBBowlSeason.userFacingBowlWeekName
+            return CFBBowlSeason.userFacingWeekName(for: week)
         }
         if let special = CFBRegularSeasonSpecialWeek.specialUserFacingName(
             weekNumber: week.weekNumber,

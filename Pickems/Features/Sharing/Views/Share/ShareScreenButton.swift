@@ -4,6 +4,8 @@ struct ShareScreenButton: View {
     enum Style {
         case toolbarIcon
         case headerAccessory
+        /// Matches chart expand control (tint, padding, hit target).
+        case chartAccessory
     }
 
     let accessibilityLabel: String
@@ -33,6 +35,8 @@ struct ShareScreenButton: View {
             toolbarButton
         case .headerAccessory:
             headerButton
+        case .chartAccessory:
+            chartAccessoryButton
         }
     }
 
@@ -49,6 +53,27 @@ struct ShareScreenButton: View {
             .frame(minWidth: 44, minHeight: 44)
         }
         .disabled(isRendering)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var chartAccessoryButton: some View {
+        Button(action: presentShare) {
+            Group {
+                if isRendering {
+                    ProgressView()
+                } else {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.subheadline.weight(.semibold))
+                }
+            }
+            .foregroundStyle(theme.accent)
+            .padding(8)
+            .background(PickemsColors.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(isRendering)
+        .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(accessibilityLabel)
     }
 
