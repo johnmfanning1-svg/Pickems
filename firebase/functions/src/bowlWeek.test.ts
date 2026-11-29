@@ -69,8 +69,13 @@ describe("bowlWeek", () => {
   });
 
   it("resolves bowl pool rules", () => {
+    expect(
+      resolveBowlPool({
+        bowlSeason: { pool: { nonPlayoffEventIds: ["1"], playoffInclusion: "none" } },
+      })
+    ).toBeNull();
     const pool = resolveBowlPool({
-      bowlSeason: { pool: { nonPlayoffEventIds: ["1"], playoffInclusion: "none" } },
+      bowlSeason: { bowlPoolEnabled: true, pool: { nonPlayoffEventIds: ["1"], playoffInclusion: "none" } },
     });
     expect(pool?.nonPlayoffEventIds).toEqual(["1"]);
     expect(pool?.playoffInclusion).toBe("none");

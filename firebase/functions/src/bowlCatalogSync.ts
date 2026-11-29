@@ -353,7 +353,7 @@ export async function syncBowlCatalogSlate(
     });
   }
 
-  const chunked = new FirestoreChunkedBatch(weekRef.firestore);
+  const gameWriteOps: Array<(batch: WriteBatch) => void> = [];
   let created = 0;
   let updated = 0;
   let placeholderRefresh = 0;
@@ -367,7 +367,7 @@ export async function syncBowlCatalogSlate(
     const gameRef = gamesRef.doc(id);
     const stored = existingById.get(id);
     if (!stored) {
-      await chunked.add((batch) => batch.set(gameRef, payload));
+      gameWriteOps.push((batch) => batch.set(gameRef, payload));
       created += 1;
     } else {
       const data = stored.data();
@@ -409,7 +409,7 @@ export async function syncBowlCatalogSlate(
         }
       }
       if (Object.keys(patch).length > 0) {
-        await chunked.add((batch) => batch.update(gameRef, patch));
+        gameWriteOps.push((batch) => batch.update(gameRef, patch));
         updated += 1;
       }
     }
@@ -421,18 +421,24 @@ export async function syncBowlCatalogSlate(
     picksSnap = await weekRef.collection("picks").get();
   }
   if (pickClears.length > 0 && picksSnap) {
+    const pickChunked = new FirestoreChunkedBatch(weekRef.firestore);
     for (const { gameId, removedTeamIds } of pickClears) {
       for (const target of picksWithRemovedTeams(picksSnap, gameId, removedTeamIds)) {
-        await chunked.add((batch) =>
+        await pickChunked.add((batch) =>
           batch.update(target.ref, { [`picks.${target.gameId}`]: FieldValue.delete() })
         );
         pickDeleteWrites += 1;
       }
     }
+    await pickChunked.commit();
   }
 
-  if (created + updated + pickDeleteWrites > 0) {
-    await chunked.commit();
+  if (gameWriteOps.length > 0) {
+    const gameChunked = new FirestoreChunkedBatch(weekRef.firestore);
+    for (const op of gameWriteOps) {
+      await gameChunked.add(op);
+    }
+    await gameChunked.commit();
   }
 
   const pruned =

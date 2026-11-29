@@ -119,6 +119,7 @@ const weekData = {
 
 const poolRules = {
   bowlSeason: {
+    bowlPoolEnabled: true,
     pool: { nonPlayoffEventIds: ["boca"], playoffInclusion: "none" as const },
   },
 };

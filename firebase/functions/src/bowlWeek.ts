@@ -36,6 +36,8 @@ export type BowlSeasonRules = {
   countsTowardSeasonStandings?: boolean;
   includesSecondWeek?: boolean;
   suggestedRollingLock?: boolean;
+  /** When true with `pool`, filters the Mode B catalog (keep in sync with iOS). */
+  bowlPoolEnabled?: boolean;
   pool?: BowlPoolRulesInput | null;
 };
 
@@ -179,7 +181,9 @@ export function postseasonEventBelongsToCatalog(
 export function resolveBowlPool(
   rules: { bowlSeason?: BowlSeasonRules | null } | undefined
 ): BowlPoolConfig | null {
-  const pool = rules?.bowlSeason?.pool;
+  const bowl = rules?.bowlSeason;
+  if (bowl?.bowlPoolEnabled !== true) return null;
+  const pool = bowl?.pool;
   if (pool == null) return null;
   return {
     nonPlayoffEventIds: [...new Set((pool.nonPlayoffEventIds ?? []).filter((id) => id.length > 0))],
