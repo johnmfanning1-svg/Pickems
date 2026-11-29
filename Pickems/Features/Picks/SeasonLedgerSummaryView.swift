@@ -203,10 +203,10 @@ struct SeasonLedgerSummaryView: View {
     private func winCell(_ value: Int, highlight: SeasonLedgerWinHighlight) -> some View {
         Text("\(value)")
             .font(.subheadline.weight(.bold).monospacedDigit())
-            .foregroundStyle(winForeground(highlight))
+            .foregroundStyle(SeasonLedgerPickStyle.winForeground(for: highlight))
             .frame(maxWidth: .infinity)
             .frame(height: 32)
-            .background(winBackground(highlight))
+            .background(SeasonLedgerPickStyle.winFill(for: highlight))
     }
 
     private func lossCell(_ value: Int) -> some View {
@@ -217,19 +217,4 @@ struct SeasonLedgerSummaryView: View {
             .frame(height: 32)
     }
 
-    private func winBackground(_ highlight: SeasonLedgerWinHighlight) -> Color {
-        switch highlight {
-        case .best: return PickemsColors.success
-        case .tie: return PickemsColors.progressGold
-        case .none: return .clear
-        }
-    }
-
-    private func winForeground(_ highlight: SeasonLedgerWinHighlight) -> Color {
-        switch highlight {
-        case .best: return PickemsColors.onSuccess
-        case .tie: return PickemsColors.onWarning
-        case .none: return PickemsColors.textPrimary
-        }
-    }
 }

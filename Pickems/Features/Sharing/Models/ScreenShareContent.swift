@@ -106,6 +106,7 @@ struct ShareLedgerWeekRow: Equatable, Sendable {
 struct ShareLedgerWLPair: Equatable, Sendable {
     let wins: Int
     let losses: Int
+    var highlight: SeasonLedgerWinHighlight = .none
 }
 
 struct ShareChartMemberColumn: Equatable, Sendable {

@@ -207,9 +207,16 @@ enum ShareCardLayout {
         }
 
         let weeks: [ShareLedgerWeekRow] = data.weeks.map { board in
+            let highlights = SeasonLedgerHighlight.winHighlights(
+                weeklyWinsByMemberId: board.weeklyWinsByMemberId
+            )
             let records = trimmed.map { member in
                 let record = board.recordsByMemberId[member.id] ?? .zero
-                return ShareLedgerWLPair(wins: record.wins, losses: record.losses)
+                return ShareLedgerWLPair(
+                    wins: record.wins,
+                    losses: record.losses,
+                    highlight: highlights[member.id] ?? .none
+                )
             }
             return ShareLedgerWeekRow(
                 title: SeasonLedgerWeekTitle.rowTitle(for: board.week),
@@ -219,7 +226,7 @@ enum ShareCardLayout {
 
         let seasonTotals = trimmed.map { member in
             let season = data.seasonRecord(for: member.id)
-            return ShareLedgerWLPair(wins: season.wins, losses: season.losses)
+            return ShareLedgerWLPair(wins: season.wins, losses: season.losses, highlight: .none)
         }
 
         let leaderWins = SeasonLedgerGamesBack.leaderWins(memberSeasonWins: data.seasonWinsByMemberId())

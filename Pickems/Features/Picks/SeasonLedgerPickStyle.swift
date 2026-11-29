@@ -1,6 +1,22 @@
 import SwiftUI
 
 enum SeasonLedgerPickStyle {
+    static func winFill(for highlight: SeasonLedgerWinHighlight) -> Color {
+        switch highlight {
+        case .best: return PickemsColors.success
+        case .tie: return PickemsColors.progressGold
+        case .none: return .clear
+        }
+    }
+
+    static func winForeground(for highlight: SeasonLedgerWinHighlight) -> Color {
+        switch highlight {
+        case .best: return PickemsColors.onSuccess
+        case .tie: return PickemsColors.onWarning
+        case .none: return PickemsColors.textPrimary
+        }
+    }
+
     static func fill(for status: PickBoardStatus) -> Color {
         switch status {
         case .covering: return PickemsColors.covering
