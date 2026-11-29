@@ -867,15 +867,20 @@ struct LeaderboardView: View {
         )
     }
 
+    private var showsLedgerHeaderActions: Bool { !showBowl }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             leaderboardHeader
             LeaderboardScopePicker(scope: $scope)
                 .padding(.horizontal)
+                .padding(.top, PickemsSpacing.sm)
             if showsFullRanking {
                 fullRankingLink
+                    .padding(.top, PickemsSpacing.sm)
             }
             standingsBody
+                .padding(.top, PickemsSpacing.xs)
         }
         .task(id: appState.groupService.currentWeek?.id) {
             await loadWeekPicks()
@@ -895,6 +900,8 @@ struct LeaderboardView: View {
     private var leaderboardTrailingControls: some View {
         HStack(spacing: 8) {
             seasonLedgerCapsule
+                .opacity(showsLedgerHeaderActions ? 1 : 0)
+                .allowsHitTesting(showsLedgerHeaderActions)
             if !allEntries.isEmpty,
                let group = appState.groupService.selectedGroup {
                 ShareScreenButton(
@@ -911,8 +918,11 @@ struct LeaderboardView: View {
                         )
                     }
                 )
+                .opacity(showsLedgerHeaderActions ? 1 : 0)
+                .allowsHitTesting(showsLedgerHeaderActions)
             }
         }
+        .accessibilityHidden(!showsLedgerHeaderActions)
     }
 
     @ViewBuilder
@@ -945,19 +955,10 @@ struct LeaderboardView: View {
                 help: PickemsHelp.leaderboard(for: appState.selectedPickMode)
             )
         } else {
-            standingsRows
-        }
-    }
-
-    private var standingsRows: some View {
-        ForEach(previewEntries) { (entry: StandingEntry) in
-            LeaderboardStandingRow(
-                entry: entry,
+            LeaderboardStandingsList(
+                entries: previewEntries,
                 showWeekly: showWeekly,
                 showBowl: showBowl,
-                isCommissioner: entry.id == appState.groupService.selectedGroup?.commissionerId,
-                coordinatorRole: appState.groupService.selectedGroup?.coordinatorRole(for: entry.id),
-                canCompare: entry.id != appState.currentUserId,
                 leaderWins: leaderWins
             )
         }
@@ -1060,26 +1061,43 @@ struct FullLeaderboardView: View {
     }
 
     private var fullRankingList: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             LeaderboardScopePicker(scope: $scope)
                 .padding(.horizontal)
-                .padding(.top, 8)
-            fullRankingRows
-        }
-        .padding(.vertical, 8)
-    }
-
-    private var fullRankingRows: some View {
-        ForEach(entries) { (entry: StandingEntry) in
-            LeaderboardStandingRow(
-                entry: entry,
+                .padding(.top, PickemsSpacing.xs)
+            LeaderboardStandingsList(
+                entries: entries,
                 showWeekly: showWeekly,
                 showBowl: showBowl,
-                isCommissioner: entry.id == appState.groupService.selectedGroup?.commissionerId,
-                coordinatorRole: appState.groupService.selectedGroup?.coordinatorRole(for: entry.id),
-                canCompare: entry.id != appState.currentUserId,
                 leaderWins: leaderWins
             )
+            .padding(.top, PickemsSpacing.xs)
+        }
+        .padding(.bottom, PickemsSpacing.xs)
+    }
+}
+
+private struct LeaderboardStandingsList: View {
+    @Environment(AppState.self) private var appState
+
+    let entries: [StandingEntry]
+    let showWeekly: Bool
+    let showBowl: Bool
+    let leaderWins: Int?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(entries) { (entry: StandingEntry) in
+                LeaderboardStandingRow(
+                    entry: entry,
+                    showWeekly: showWeekly,
+                    showBowl: showBowl,
+                    isCommissioner: entry.id == appState.groupService.selectedGroup?.commissionerId,
+                    coordinatorRole: appState.groupService.selectedGroup?.coordinatorRole(for: entry.id),
+                    canCompare: entry.id != appState.currentUserId,
+                    leaderWins: leaderWins
+                )
+            }
         }
     }
 }
