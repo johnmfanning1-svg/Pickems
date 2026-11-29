@@ -1,0 +1,66 @@
+name: Prepare App Review resubmit
+
+# Cancels the open App Store review submission for a marketing version (if any),
+# waits until the version is editable, and updates en-US keywords and
+# promotional text. Does not archive, upload, or resubmit.
+# After a real run, use submit-review.yml to send the same build back to review.
+#
+# Repository secrets (same ones as submit-review.yml):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+#
+# Trigger: manual only. dry_run defaults to true.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Marketing version to pull from review and update (for example 4.0)"
+        required: true
+        type: string
+      keywords:
+        description: "en-US keywords. Leave empty to use fastlane/metadata/en-US/keywords.txt"
+        required: false
+        type: string
+        default: ""
+      promotional_text:
+        description: "en-US promotional text. Leave empty to use fastlane/metadata/en-US/promotional_text.txt"
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Stop before canceling the submission or writing metadata (untick to apply)"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: submit-review
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install App Store Connect client dependencies
+        run: python -m pip install --disable-pip-version-check PyJWT cryptography requests
+
+      - name: Cancel review and update listing metadata
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_VERSION: ${{ inputs.version }}
+          ASC_KEYWORDS: ${{ inputs.keywords }}
+          ASC_PROMOTIONAL_TEXT: ${{ inputs.promotional_text }}
+          ASC_DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 scripts/asc_prepare_resubmit.py
