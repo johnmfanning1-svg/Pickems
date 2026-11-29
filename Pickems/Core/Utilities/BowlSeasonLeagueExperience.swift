@@ -34,10 +34,33 @@ enum BowlSeasonLeagueExperience {
         return CFBBowlSeason.Settings.resolved(from: rules).isConfigured
     }
 
-    /// Bowl-only chip bars show only the single `2026-BOWL` contest (never BOWL1/BOWL2).
-    static func filtersBowlOnlyWeekChips(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
-        guard rules.isBowlSeasonOnly else { return weeks }
-        return weeks.filter { CFBBowlSeason.slot(for: $0) == .bowlAll }
+    /// Week chips for Picks and Commissioner Settings: postseason weeks match league bowl config;
+    /// regular-season weeks are kept in full-season leagues.
+    static func filteredWeekChipsForBowlConfiguration(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
+        weeks.filter { keepsWeekChip($0, rules: rules) }
+    }
+
+    private static func keepsWeekChip(_ week: WeekSummary, rules: GroupRules) -> Bool {
+        if rules.isBowlSeasonOnly {
+            if CFBBowlSeason.slot(for: week) == .bowlAll { return true }
+            if !CFBBowlSeason.isBowlWeek(week) { return false }
+            return week.status != .selection
+        }
+        guard let slot = CFBBowlSeason.slot(for: week), CFBBowlSeason.isBowlWeek(week) else {
+            return true
+        }
+        if bowlWeekMatchesChipConfiguration(slot: slot, rules: rules) {
+            return true
+        }
+        return week.status != .selection
+    }
+
+    private static func bowlWeekMatchesChipConfiguration(slot: CFBBowlSeason.Slot, rules: GroupRules) -> Bool {
+        let settings = rules.effectiveBowlSeason
+        guard settings.isConfigured else { return false }
+        if settings.isModeB { return slot == .bowlAll }
+        if settings.includesSecondWeek { return slot == .bowl1 || slot == .bowl2 }
+        return slot == .bowl1
     }
 
     static func weekChipSectionTitle(rules: GroupRules) -> String {
