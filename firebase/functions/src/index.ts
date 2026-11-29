@@ -940,24 +940,24 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
 
         const prevStatus = game.status;
         const patch: Record<string, unknown> = { status: nextStatus };
-        if (parsed.homeScore != null) patch.homeScore = parsed.homeScore;
-        if (parsed.awayScore != null) patch.awayScore = parsed.awayScore;
-        if (parsed.homeLineScores && parsed.homeLineScores.length > 0) {
-          patch.homeLineScores = parsed.homeLineScores;
+        if (scoredParsed.homeScore != null) patch.homeScore = scoredParsed.homeScore;
+        if (scoredParsed.awayScore != null) patch.awayScore = scoredParsed.awayScore;
+        if (scoredParsed.homeLineScores && scoredParsed.homeLineScores.length > 0) {
+          patch.homeLineScores = scoredParsed.homeLineScores;
         }
-        if (parsed.awayLineScores && parsed.awayLineScores.length > 0) {
-          patch.awayLineScores = parsed.awayLineScores;
+        if (scoredParsed.awayLineScores && scoredParsed.awayLineScores.length > 0) {
+          patch.awayLineScores = scoredParsed.awayLineScores;
         }
         if (
           nextStatus === "final" &&
-          parsed.homeScore != null &&
-          parsed.awayScore != null
+          scoredParsed.homeScore != null &&
+          scoredParsed.awayScore != null
         ) {
           const line = gradingLine(graded);
           patch.winnerTeamId = coveredTeamId(
             { ...graded, spread: line.spread, spreadTeamId: line.spreadTeamId },
-            parsed.homeScore,
-            parsed.awayScore,
+            scoredParsed.homeScore,
+            scoredParsed.awayScore,
             pickMode
           );
         }
@@ -973,7 +973,7 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
           patch.liveSpreadTeamId = livePatch.liveSpreadTeamId;
         }
         const spreadWrite = freeze != null || livePatch != null;
-        const scoreChanged = slateGameNeedsWrite(game, nextStatus, parsed);
+        const scoreChanged = slateGameNeedsWrite(game, nextStatus, scoredParsed);
         if (scoreChanged || spreadWrite) {
           const transitioningToFinal = prevStatus !== "final" && nextStatus === "final";
           let notifyFinal = false;
@@ -997,8 +997,8 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
           changedGameIds.add(game.id);
           if (transitioningToFinal) anyFinalizedThisPass = true;
           if (notifyFinal) {
-            if (parsed.homeScore != null) graded.homeScore = parsed.homeScore;
-            if (parsed.awayScore != null) graded.awayScore = parsed.awayScore;
+            if (scoredParsed.homeScore != null) graded.homeScore = scoredParsed.homeScore;
+            if (scoredParsed.awayScore != null) graded.awayScore = scoredParsed.awayScore;
             const line = gradingLine(graded);
             const finalGame = { ...graded, spread: line.spread, spreadTeamId: line.spreadTeamId };
             await notifyGameFinal(groupId, weekId, finalGame, pickMode, week, now, leagueName);
