@@ -165,9 +165,9 @@ final class ShareCardLayoutTests: XCTestCase {
         let byColumn = Dictionary(
             uniqueKeysWithValues: zip(layout.columns, layout.weeks.first?.records ?? []).map { ($0.shortName, $1.highlight) }
         )
-        XCTAssertEqual(byColumn["Alpha"], .best)
-        XCTAssertEqual(byColumn["You"], .none)
-        XCTAssertEqual(byColumn["Charlie"], .none)
+        XCTAssertEqual(byColumn["Alpha"], SeasonLedgerWinHighlight.best)
+        XCTAssertEqual(byColumn["You"], SeasonLedgerWinHighlight.none)
+        XCTAssertEqual(byColumn["Charlie"], SeasonLedgerWinHighlight.none)
     }
 
     func testLedgerShareWeekTieHighlight() {
@@ -182,9 +182,9 @@ final class ShareCardLayoutTests: XCTestCase {
         let byColumn = Dictionary(
             uniqueKeysWithValues: zip(layout.columns, layout.weeks.first?.records ?? []).map { ($0.shortName, $1.highlight) }
         )
-        XCTAssertEqual(byColumn["Alpha"], .tie)
-        XCTAssertEqual(byColumn["Bravo"], .tie)
-        XCTAssertEqual(byColumn["You"], .none)
+        XCTAssertEqual(byColumn["Alpha"], SeasonLedgerWinHighlight.tie)
+        XCTAssertEqual(byColumn["Bravo"], SeasonLedgerWinHighlight.tie)
+        XCTAssertEqual(byColumn["You"], SeasonLedgerWinHighlight.none)
     }
 
     func testLedgerShareWeekThreeWayTieHighlight() {
