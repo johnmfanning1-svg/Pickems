@@ -39,7 +39,7 @@ describe("pickLock helpers", () => {
     expect(snap.gameIds).toEqual(["thu", "sun"]);
   });
 
-  it("bowl full slate keeps 20 gameIds but weekLockAt spans entire catalog", () => {
+  it("bowl full slate uncaps gameIds and weekLockAt spans entire catalog", () => {
     const base = Date.parse("2026-12-13T17:00:00Z");
     const games = Array.from({ length: 25 }, (_, index) => ({
       id: `g${index}`,
@@ -48,7 +48,7 @@ describe("pickLock helpers", () => {
     const snap = lockSnapshotFromGames(games, "firstKickoff", { bowlFullSlate: true });
     expect(snap.bowlFullSlate).toBe(true);
     expect(snap.slateSource).toBe("bowlCatalog");
-    expect((snap.gameIds as string[]).length).toBe(20);
+    expect((snap.gameIds as string[]).length).toBe(25);
     const weekLock = (snap.weekLockAt as Timestamp).toMillis();
     const lastGame = games[games.length - 1].kickoff as Date;
     expect(weekLock).toBe(lastGame.getTime());

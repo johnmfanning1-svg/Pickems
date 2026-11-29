@@ -14,10 +14,17 @@ export interface EspnCompetitor {
   };
 }
 
+export interface EspnCompetitionNote {
+  type?: string;
+  headline?: string;
+}
+
 export interface EspnEvent {
   id: string;
   date?: string;
   competitions?: Array<{
+    /** Bowl name or CFP round label — keep in sync with iOS ESPN parsing. */
+    notes?: EspnCompetitionNote[];
     competitors?: EspnCompetitor[];
     status?: { type?: { completed?: boolean; state?: string } };
     odds?: Array<{
@@ -46,6 +53,17 @@ export interface ParsedEventScores {
 
 const SCOREBOARD_BASE =
   "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard";
+
+/** Primary postseason headline (bowl title or CFP round). */
+export function competitionEventNote(event: EspnEvent): string | null {
+  const notes = event.competitions?.[0]?.notes;
+  if (!notes?.length) return null;
+  for (const note of notes) {
+    const headline = note.headline?.trim();
+    if (headline) return headline;
+  }
+  return null;
+}
 
 export function scoreboardURL(options?: { week?: number; seasonType?: number }): string {
   const params = new URLSearchParams({ groups: "80", limit: "300" });

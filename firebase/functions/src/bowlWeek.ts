@@ -1,5 +1,7 @@
 /** Bowl season week ids — keep in sync with iOS `CFBBowlSeason`. */
 
+import type { EspnEvent } from "./espn";
+import { competitionEventNote } from "./espn";
 import { easternWallTime } from "./cfbWeekWindow";
 import { userFacingWeekLabelWithSpecials } from "./regularSeasonSpecialWeek";
 
@@ -14,6 +16,19 @@ export const BOWL_CATALOG_SLATE_SOURCE = "bowlCatalog";
 
 export type BowlSlot = "BOWL1" | "BOWL2" | "BOWL";
 
+export type BowlPlayoffInclusion = "all" | "none";
+
+/** Commissioner bowl pool — non-playoff picks plus optional CFP overlay. */
+export type BowlPoolRulesInput = {
+  nonPlayoffEventIds?: string[];
+  playoffInclusion?: BowlPlayoffInclusion;
+};
+
+export type BowlPoolConfig = {
+  nonPlayoffEventIds: string[];
+  playoffInclusion: BowlPlayoffInclusion;
+};
+
 export type BowlSeasonRules = {
   mode?: "modeA" | "modeB";
   isEnabled?: boolean;
@@ -21,6 +36,15 @@ export type BowlSeasonRules = {
   countsTowardSeasonStandings?: boolean;
   includesSecondWeek?: boolean;
   suggestedRollingLock?: boolean;
+  pool?: BowlPoolRulesInput | null;
+};
+
+export type PlayoffRound = "firstRound" | "quarterfinal" | "semifinal" | "championship";
+
+export type PlayoffInfo = {
+  isPlayoff: boolean;
+  playoffRound: PlayoffRound | null;
+  eventNote: string | null;
 };
 
 /** Keep in sync with iOS `CFBBowlSeason.Settings.default`. Missing `rules.bowlSeason` uses this. */
@@ -150,6 +174,62 @@ export function postseasonEventBelongsToCatalog(
   return (
     sourceEspnWeek === ESPN_POSTSEASON_WEEK || sourceEspnWeek === ESPN_BOWL2_POSTSEASON_WEEK
   );
+}
+
+export function resolveBowlPool(
+  rules: { bowlSeason?: BowlSeasonRules | null } | undefined
+): BowlPoolConfig | null {
+  const pool = rules?.bowlSeason?.pool;
+  if (pool == null) return null;
+  return {
+    nonPlayoffEventIds: [...new Set((pool.nonPlayoffEventIds ?? []).filter((id) => id.length > 0))],
+    playoffInclusion: pool.playoffInclusion === "none" ? "none" : "all",
+  };
+}
+
+function playoffRoundFromHeadline(headline: string | null): PlayoffRound | null {
+  if (!headline) return null;
+  const lower = headline.toLowerCase();
+  if (lower.includes("national championship")) return "championship";
+  if (lower.includes("semifinal")) return "semifinal";
+  if (lower.includes("quarterfinal")) return "quarterfinal";
+  if (lower.includes("first round")) return "firstRound";
+  return null;
+}
+
+/** Detect CFP games from ESPN headlines and optional week-999 id set. */
+export function playoffInfo(
+  event: EspnEvent,
+  options?: { playoffEventIds?: ReadonlySet<string> }
+): PlayoffInfo {
+  const eventNote = competitionEventNote(event);
+  const headlinePlayoff =
+    eventNote != null && eventNote.toLowerCase().includes("college football playoff");
+  const idPlayoff = options?.playoffEventIds?.has(event.id) === true;
+  const isPlayoff = headlinePlayoff || idPlayoff;
+  return {
+    isPlayoff,
+    playoffRound: isPlayoff ? playoffRoundFromHeadline(eventNote) : null,
+    eventNote,
+  };
+}
+
+export function playoffEventIdsFromCatalog(events: EspnEvent[]): Set<string> {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (playoffInfo(event).isPlayoff) ids.add(event.id);
+  }
+  return ids;
+}
+
+export function eventInBowlPool(
+  event: { id: string },
+  pool: BowlPoolConfig | null,
+  info: PlayoffInfo
+): boolean {
+  if (pool == null) return true;
+  if (info.isPlayoff) return pool.playoffInclusion === "all";
+  return pool.nonPlayoffEventIds.includes(event.id);
 }
 
 export function postseasonEventBelongsToBowlSlot(

@@ -38,7 +38,7 @@ export function lockSnapshotFromGames(
     })
     .filter((pair): pair is { id: string; ms: number } => pair != null);
   const allPairs = options?.bowlFullSlate ? pairs : pairs.slice(0, RULES_GAME_ID_CAP);
-  const capped = allPairs.slice(0, RULES_GAME_ID_CAP);
+  const capped = options?.bowlFullSlate ? allPairs : allPairs.slice(0, RULES_GAME_ID_CAP);
 
   const fields: Record<string, unknown> = { pickLockMode: mode };
   if (options?.bowlFullSlate) {

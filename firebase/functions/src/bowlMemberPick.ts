@@ -8,6 +8,7 @@ import { rejectedPickIds, type GameLockInput } from "./spreadLock";
 import {
   assertConfidenceChangeAllowed,
   assertLockTransitionAllowed,
+  assertPickTeamsValid,
   validateConfidenceGameId,
 } from "./bowlMemberPickLogic";
 
@@ -74,10 +75,31 @@ export const writeMemberBowlPick = onCall(async (request) => {
 
   const gamesSnap = await weekRef.collection("games").get();
   const slateIds = new Set(gamesSnap.docs.map((doc) => doc.id));
+  const gamesById = new Map(
+    gamesSnap.docs.map((doc) => {
+      const data = doc.data();
+      return [
+        doc.id,
+        {
+          id: doc.id,
+          homeTeamId: String(data.homeTeamId ?? ""),
+          awayTeamId: String(data.awayTeamId ?? ""),
+          homeTeamName: data.homeTeamName as string | undefined,
+          awayTeamName: data.awayTeamName as string | undefined,
+          teamsPending: data.teamsPending as boolean | undefined,
+        },
+      ];
+    })
+  );
   for (const gameId of Object.keys(picks)) {
     if (!slateIds.has(gameId)) {
       throw new HttpsError("invalid-argument", `Game ${gameId} is not on this bowl slate.`);
     }
+  }
+  try {
+    assertPickTeamsValid(picks, gamesById);
+  } catch (err) {
+    mapCallableError(err);
   }
 
   const lockSnap = await weekRef.collection("gameLock").doc("current").get();

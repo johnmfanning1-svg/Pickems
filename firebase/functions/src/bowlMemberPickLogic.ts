@@ -1,7 +1,48 @@
 /** Pure validation for Mode B pick writes — unit-tested. */
 
+import { isNamedTeam, isPlaceholderTeamId, teamsPendingFromSides } from "./bowlCatalogSync";
 import type { GameLockInput, WeekLockInput } from "./spreadLock";
 import { gameEffectivelyLocked } from "./spreadLock";
+
+export { isPlaceholderTeamId, isNamedTeam, teamsPendingFromSides };
+
+export type BowlPickGame = {
+  id: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeTeamName?: string;
+  awayTeamName?: string;
+  teamsPending?: boolean;
+};
+
+export function gameTeamsPending(game: BowlPickGame): boolean {
+  if (game.teamsPending === true) return true;
+  return teamsPendingFromSides(
+    game.homeTeamId,
+    game.homeTeamName,
+    game.awayTeamId,
+    game.awayTeamName
+  );
+}
+
+export function assertPickTeamsValid(
+  picks: Record<string, string>,
+  gamesById: Map<string, BowlPickGame>
+): void {
+  for (const [gameId, teamId] of Object.entries(picks)) {
+    const game = gamesById.get(gameId);
+    if (!game) continue;
+    if (isPlaceholderTeamId(teamId)) {
+      throw new Error(`Pick for ${gameId} cannot use a placeholder team id.`);
+    }
+    if (gameTeamsPending(game)) {
+      throw new Error(`Pick for ${gameId} is not allowed until both teams are set.`);
+    }
+    if (teamId !== game.homeTeamId && teamId !== game.awayTeamId) {
+      throw new Error(`Pick for ${gameId} must be one of the teams on the game.`);
+    }
+  }
+}
 
 export function validateConfidenceGameId(
   value: unknown,
