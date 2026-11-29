@@ -34,26 +34,33 @@ enum BowlSeasonLeagueExperience {
         return CFBBowlSeason.Settings.resolved(from: rules).isConfigured
     }
 
-    /// Chip bars show postseason weeks that match the league's bowl configuration.
-    /// Leftover Firestore bowl docs (e.g. `2026-BOWL1` in Mode B) are dropped; regular-season weeks are kept.
-    static func filtersBowlOnlyWeekChips(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
+    /// Week chips for Picks and Commissioner Settings: postseason weeks match league bowl config;
+    /// regular-season weeks are kept in full-season leagues.
+    static func filteredWeekChipsForBowlConfiguration(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
+        weeks.filter { keepsWeekChip($0, rules: rules) }
+    }
+
+    private static func keepsWeekChip(_ week: WeekSummary, rules: GroupRules) -> Bool {
         if rules.isBowlSeasonOnly {
-            return weeks.filter { CFBBowlSeason.slot(for: $0) == .bowlAll }
+            if CFBBowlSeason.slot(for: week) == .bowlAll { return true }
+            if !CFBBowlSeason.isBowlWeek(week) { return false }
+            return week.status != .selection
         }
+        guard let slot = CFBBowlSeason.slot(for: week), CFBBowlSeason.isBowlWeek(week) else {
+            return true
+        }
+        if bowlWeekMatchesChipConfiguration(slot: slot, rules: rules) {
+            return true
+        }
+        return week.status != .selection
+    }
+
+    private static func bowlWeekMatchesChipConfiguration(slot: CFBBowlSeason.Slot, rules: GroupRules) -> Bool {
         let settings = rules.effectiveBowlSeason
-        return weeks.filter { week in
-            guard let slot = CFBBowlSeason.slot(for: week), CFBBowlSeason.isBowlWeek(week) else {
-                return true
-            }
-            guard settings.isConfigured else { return false }
-            if settings.isModeB {
-                return slot == .bowlAll
-            }
-            if settings.includesSecondWeek {
-                return slot == .bowl1 || slot == .bowl2
-            }
-            return slot == .bowl1
-        }
+        guard settings.isConfigured else { return false }
+        if settings.isModeB { return slot == .bowlAll }
+        if settings.includesSecondWeek { return slot == .bowl1 || slot == .bowl2 }
+        return slot == .bowl1
     }
 
     static func weekChipSectionTitle(rules: GroupRules) -> String {

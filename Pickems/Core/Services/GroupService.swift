@@ -427,7 +427,7 @@ final class GroupService {
             )
         }
         let merged = Self.sortedWeeksAscending(Array(byId.values))
-        return BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(merged, rules: rules)
+        return BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(merged, rules: rules)
     }
 
     /// Loads weeks for the horizontal Picks tab bar, filling future ESPN weeks that are not minted yet.

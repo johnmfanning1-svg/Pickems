@@ -50,14 +50,14 @@ struct BowlSeasonLeagueExperienceTests {
       bowlWeek(id: "2026-BOWL1").changingBowlSlot("BOWL1"),
       bowlWeek(id: "2026-W7").changingWeekNumber(7)
     ]
-    let filtered = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules)
+    let filtered = BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeks, rules: rules)
     #expect(filtered.map(\.id) == ["2026-BOWL"])
   }
 
   @Test func filtersBowlOnlyWeekChipsUnchangedForFullSeasonRegularWeeks() {
     let rules = GroupRules.default
     let weeks = [bowlWeek(id: "2026-W7").changingWeekNumber(7)]
-    #expect(BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules) == weeks)
+    #expect(BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeks, rules: rules) == weeks)
   }
 
   @Test func filtersModeBLeftoverBowl1AndBowl2Docs() {
@@ -70,7 +70,7 @@ struct BowlSeasonLeagueExperienceTests {
       bowlWeek(id: "2026-BOWL1").changingBowlSlot("BOWL1"),
       bowlSlotWeek(id: "2026-BOWL2", slot: "BOWL2", weekNumber: 2),
     ]
-    let filtered = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules)
+    let filtered = BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeks, rules: rules)
     #expect(filtered.map(\.id) == ["2026-W15", "2026-BOWL"])
     #expect(CFBBowlSeason.parseWeekId("2026-BOWL")?.slot.chipDateRange == "Dec 13-Jan 25")
   }
@@ -91,7 +91,7 @@ struct BowlSeasonLeagueExperienceTests {
       bowlSlotWeek(id: "2026-BOWL2", slot: "BOWL2", weekNumber: 2),
       bowlWeek(id: "2026-BOWL"),
     ]
-    let filtered = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules)
+    let filtered = BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeks, rules: rules)
     #expect(filtered.map(\.id) == ["2026-W15", "2026-BOWL1", "2026-BOWL2"])
     #expect(CFBBowlSeason.parseWeekId("2026-BOWL1")?.slot.chipDateRange == "Dec 12-Jan 1")
     #expect(CFBBowlSeason.parseWeekId("2026-BOWL2")?.slot.chipDateRange == "Jan 2-Jan 25")
@@ -105,8 +105,27 @@ struct BowlSeasonLeagueExperienceTests {
       bowlSlotWeek(id: "2026-BOWL2", slot: "BOWL2", weekNumber: 2),
       bowlWeek(id: "2026-BOWL"),
     ]
-    let filtered = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules)
+    let filtered = BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeks, rules: rules)
     #expect(filtered.map(\.id) == ["2026-BOWL1"])
+  }
+
+  @Test func modeBLeftoverBowl1DropsInSelectionKeepsInPickingLockedScored() {
+    var rules = GroupRules.default
+    rules.bowlSeason = .modeBEveryBowlGame
+    let bowl1Selection = bowlWeek(id: "2026-BOWL1", status: .selection).changingBowlSlot("BOWL1")
+    let bowl1Picking = bowlWeek(id: "2026-BOWL1", status: .picking).changingBowlSlot("BOWL1")
+    let bowl1Locked = bowlWeek(id: "2026-BOWL1", status: .locked).changingBowlSlot("BOWL1")
+    let bowl1Scored = bowlWeek(id: "2026-BOWL1", status: .scored).changingBowlSlot("BOWL1")
+    let weeksSelection = [bowlWeek(), bowl1Selection]
+    #expect(
+      BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeksSelection, rules: rules)
+        .map(\.id) == ["2026-BOWL"]
+    )
+    let weeksActive = [bowlWeek(), bowl1Picking, bowl1Locked, bowl1Scored]
+    #expect(
+      BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeksActive, rules: rules)
+        .map(\.id) == ["2026-BOWL", "2026-BOWL1", "2026-BOWL1", "2026-BOWL1"]
+    )
   }
 
   @Test func filtersBowlSeasonDisabledDropsPostseasonChipsKeepsW15() {
@@ -124,8 +143,35 @@ struct BowlSeasonLeagueExperienceTests {
       bowlWeek(id: "2026-BOWL1").changingBowlSlot("BOWL1"),
       bowlWeek(id: "2026-BOWL"),
     ]
-    let filtered = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules)
+    let filtered = BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(weeks, rules: rules)
     #expect(filtered.map(\.id) == ["2026-W15"])
+  }
+
+  @Test func bowlDisabledDropsBowlWeekInSelectionKeepsWhenPickingOrLocked() {
+    var rules = GroupRules.default
+    rules.bowlSeason = CFBBowlSeason.Settings(
+      mode: .modeA,
+      isEnabled: false,
+      pickCount: nil,
+      countsTowardSeasonStandings: false,
+      includesSecondWeek: false,
+      suggestedRollingLock: true
+    )
+    let bowlPicking = bowlWeek(id: "2026-BOWL1", status: .picking).changingBowlSlot("BOWL1")
+    let bowlLocked = bowlWeek(id: "2026-BOWL", status: .locked)
+    let dropped = [
+      bowlWeek(id: "2026-W15").changingWeekNumber(15),
+      bowlWeek(id: "2026-BOWL1", status: .selection).changingBowlSlot("BOWL1"),
+    ]
+    #expect(
+      BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(dropped, rules: rules)
+        .map(\.id) == ["2026-W15"]
+    )
+    let kept = [bowlPicking, bowlLocked]
+    #expect(
+      BowlSeasonLeagueExperience.filteredWeekChipsForBowlConfiguration(kept, rules: rules).map(\.id)
+        == ["2026-BOWL1", "2026-BOWL"]
+    )
   }
 
   @Test func pickModeBowlOnlyFooterDoesNotAssumeSpreadOnEveryGame() {
