@@ -26,11 +26,14 @@ import {
 } from "./autoCloseSeasonsLogic";
 import {
   BOWL_SEASON_TYPE,
+  ESPN_BOWL2_POSTSEASON_WEEK,
   isBowlFullSlateWeek,
   isBowlWeekId,
+  playoffEventIdsFromCatalog,
   userFacingWeekLabel,
+  type BowlSeasonRules,
 } from "./bowlWeek";
-import { syncBowlCatalogSlate } from "./bowlCatalogSync";
+import { bowlGameAllowsEspnScoreUpdate, syncBowlCatalogSlate, type BowlCatalogSyncOptions } from "./bowlCatalogSync";
 import {
   buildScoreboardFetchTargets,
   bowlWeekCatalogEvents,
@@ -699,6 +702,17 @@ async function loadScoreboardPages(
   return { byWeek, postseasonByEspnWeek, byId };
 }
 
+function bowlCatalogSyncOptions(
+  groupRules: unknown,
+  postseasonByEspnWeek: Map<number, EspnEvent[]>
+): BowlCatalogSyncOptions {
+  const week999 = postseasonByEspnWeek.get(ESPN_BOWL2_POSTSEASON_WEEK) ?? [];
+  return {
+    groupRules: groupRules as { bowlSeason?: BowlSeasonRules | null },
+    playoffEventIds: playoffEventIdsFromCatalog(week999),
+  };
+}
+
 /**
  * Selection weeks have no slate docs yet. Publish ESPN kickoffs onto
  * gameLock/current so a member swap has to use the real kickoff. An empty
@@ -709,7 +723,8 @@ async function loadScoreboardPages(
 async function publishSelectionKickoffCatalog(
   weekDoc: QueryDocumentSnapshot,
   eventsByScoreboardWeek: Map<number, EspnEvent[]>,
-  postseasonByEspnWeek: Map<number, EspnEvent[]>
+  postseasonByEspnWeek: Map<number, EspnEvent[]>,
+  syncOptions?: BowlCatalogSyncOptions
 ): Promise<void> {
   const weekNumber = weekDoc.data().weekNumber;
   if (typeof weekNumber !== "number") return;
@@ -722,7 +737,8 @@ async function publishSelectionKickoffCatalog(
     : eventsByScoreboardWeek.get(espnScoreboardWeek(weekNumber)) ?? [];
   if (!events || events.length === 0) return;
   if (isBowlFullSlateWeek(data, weekDoc.id)) {
-    await syncBowlCatalogSlate(weekDoc.ref, weekDoc.id, data, events);
+    await syncBowlCatalogSlate(weekDoc.ref, weekDoc.id, data, events, syncOptions);
+    return;
   }
   const millisById = kickoffsMillisByEspnEventId(events);
   const ids = Object.keys(millisById);
@@ -745,7 +761,7 @@ async function publishSelectionKickoffCatalog(
 }
 
 /** Lock weeks past deadline; score finals from ESPN. Also catalogs Selection kickoffs. */
-export const lockAndScoreWeeks = onSchedule("every 5 minutes", async () => {
+export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeoutSeconds: 300 }, async () => {
   const now = Date.now();
   const groups = await db.collection("groups").get();
   const activeWeeksByGroup: Array<{
@@ -783,11 +799,16 @@ export const lockAndScoreWeeks = onSchedule("every 5 minutes", async () => {
     postseasonEspnWeeks
   );
 
-  for (const { selectionWeeks } of activeWeeksByGroup) {
+  for (const { selectionWeeks, groupDoc } of activeWeeksByGroup) {
+    const syncOptions = bowlCatalogSyncOptions(groupDoc.data()?.rules, postseasonByEspnWeek);
     for (const weekDoc of selectionWeeks) {
-      await publishSelectionKickoffCatalog(weekDoc, byWeek, postseasonByEspnWeek);
+      await publishSelectionKickoffCatalog(weekDoc, byWeek, postseasonByEspnWeek, syncOptions);
     }
   }
+
+  const playoffIdsForSync = playoffEventIdsFromCatalog(
+    postseasonByEspnWeek.get(ESPN_BOWL2_POSTSEASON_WEEK) ?? []
+  );
 
   for (const { groupDoc, memberIds, scoringWeeks } of activeWeeksByGroup) {
     const groupId = groupDoc.id;
@@ -803,7 +824,10 @@ export const lockAndScoreWeeks = onSchedule("every 5 minutes", async () => {
       if (isBowlFullSlateWeek(week, weekId)) {
         const catalogEvents = bowlWeekCatalogEvents(weekId, week, postseasonByEspnWeek);
         if (catalogEvents.length > 0) {
-          await syncBowlCatalogSlate(weekDoc.ref, weekId, week, catalogEvents);
+          await syncBowlCatalogSlate(weekDoc.ref, weekId, week, catalogEvents, {
+            groupRules: groupDoc.data()?.rules as { bowlSeason?: BowlSeasonRules | null },
+            playoffEventIds: playoffIdsForSync,
+          });
         }
       }
 
@@ -864,7 +888,10 @@ export const lockAndScoreWeeks = onSchedule("every 5 minutes", async () => {
         const game = { id: gameDoc.id, ...gameDoc.data() } as unknown as SlateGameDoc;
         const event = eventById.get(game.espnEventId);
         const parsed = event ? parseEventScores(event) : null;
-        const nextStatus = parsed ? nextGameStatus(game.status, parsed) : game.status;
+        const allowBowlScore =
+          !isBowlFullSlateWeek(week, weekId) || bowlGameAllowsEspnScoreUpdate(game, now);
+        const scoredParsed = parsed && allowBowlScore ? parsed : null;
+        const nextStatus = scoredParsed ? nextGameStatus(game.status, scoredParsed) : game.status;
         const locked = gameEffectivelyLocked(
           weekForLock,
           { id: game.id, kickoff: game.kickoff, status: nextStatus },
@@ -891,7 +918,7 @@ export const lockAndScoreWeeks = onSchedule("every 5 minutes", async () => {
         if (kickoffMs != null) lockKickoffs[game.id] = Timestamp.fromMillis(kickoffMs);
         lockPhases[game.id] = canonicalPhase(nextStatus);
 
-        if (!parsed) {
+        if (!scoredParsed) {
           const spreadPatch: Record<string, unknown> = {};
           if (freeze?.op === "set") {
             spreadPatch.lockedSpread = freeze.lockedSpread;

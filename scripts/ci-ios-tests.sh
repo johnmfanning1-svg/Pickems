@@ -51,6 +51,10 @@ set -e
 # Bowl season only PR4 (commissioner season format hub/search/save) adds 8 tests.
 # Bowl-only late-join banner gating and dismiss coverage adds 4 tests on PR4 stack.
 # Season-scope switch guard, save path, and locked late-join coverage adds 5 tests.
+<<<<<<< HEAD
+=======
+# PR A bowl pool functions: no additional iOS tests (headline parity deferred to PR B).
+>>>>>>> ba432e4 (Bowl pool PR A: catalog sync, playoff detection, pick validation)
 MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-967}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"

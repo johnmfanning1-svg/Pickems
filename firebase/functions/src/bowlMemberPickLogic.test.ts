@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assertConfidenceChangeAllowed,
   assertLockTransitionAllowed,
+  assertPickTeamsValid,
   validateConfidenceGameId,
 } from "./bowlMemberPickLogic";
 
@@ -27,6 +28,13 @@ describe("bowlMemberPickLogic", () => {
         now: Date.now(),
       })
     ).toThrow(/Cannot change confidence off/);
+  });
+
+  it("rejects placeholder pick team ids", () => {
+    const games = new Map([
+      ["g1", { id: "g1", homeTeamId: "h", awayTeamId: "a", homeTeamName: "H", awayTeamName: "A" }],
+    ]);
+    expect(() => assertPickTeamsValid({ g1: "-2" }, games)).toThrow(/placeholder/);
   });
 
   it("rejects unlock after submit", () => {

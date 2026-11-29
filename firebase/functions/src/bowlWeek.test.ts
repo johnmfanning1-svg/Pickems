@@ -13,7 +13,11 @@ import {
   espnPostseasonWeekForBowlWeekId,
   ESPN_BOWL2_POSTSEASON_WEEK,
   ESPN_POSTSEASON_WEEK,
+  eventInBowlPool,
+  playoffInfo,
+  resolveBowlPool,
 } from "./bowlWeek";
+import type { EspnEvent } from "./espn";
 import { weekWindowForPickemsWeek } from "./cfbWeekWindow";
 
 describe("bowlWeek", () => {
@@ -62,6 +66,36 @@ describe("bowlWeek", () => {
     expect(userFacingWeekLabel("2026-W7", 7)).toBe("Week 7");
     expect(userFacingWeekLabel("2026-W14", 14, 2)).toBe("Conference Championships");
     expect(userFacingWeekLabel("2026-W15", 15, 2)).toBe("Army vs Navy");
+  });
+
+  it("resolves bowl pool rules", () => {
+    const pool = resolveBowlPool({
+      bowlSeason: { pool: { nonPlayoffEventIds: ["1"], playoffInclusion: "none" } },
+    });
+    expect(pool?.nonPlayoffEventIds).toEqual(["1"]);
+    expect(pool?.playoffInclusion).toBe("none");
+  });
+
+  it("detects CFP from headline", () => {
+    const event: EspnEvent = {
+      id: "x",
+      competitions: [
+        {
+          notes: [{ headline: "College Football Playoff Semifinal at the Orange Bowl" }],
+          competitors: [],
+        },
+      ],
+    };
+    const info = playoffInfo(event);
+    expect(info.isPlayoff).toBe(true);
+    expect(info.playoffRound).toBe("semifinal");
+    expect(
+      eventInBowlPool(
+        event,
+        { nonPlayoffEventIds: [], playoffInclusion: "all" },
+        info
+      )
+    ).toBe(true);
   });
 
   it("exposes bowl windows for default selection deadlines", () => {

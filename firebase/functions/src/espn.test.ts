@@ -7,6 +7,7 @@ import {
   slateGameNeedsWrite,
   scoreboardURL,
   resolveSpreadTeamId,
+  competitionEventNote,
   type EspnEvent,
 } from "./espn";
 
@@ -41,6 +42,16 @@ function event(overrides: {
     ],
   };
 }
+
+describe("competitionEventNote", () => {
+  it("returns the first ESPN competition headline", () => {
+    const event: EspnEvent = {
+      id: "1",
+      competitions: [{ notes: [{ headline: "Boca Raton Bowl" }] }],
+    };
+    expect(competitionEventNote(event)).toBe("Boca Raton Bowl");
+  });
+});
 
 describe("scoreboardURL", () => {
   it("matches the iOS client query shape", () => {
