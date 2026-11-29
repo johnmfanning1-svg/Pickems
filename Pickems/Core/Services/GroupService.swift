@@ -300,7 +300,10 @@ final class GroupService {
     }
 
     func dateRangeLabel(for weekId: String) -> String? {
-        seasonDateRangeByWeekId[weekId]
+        if let label = seasonDateRangeByWeekId[weekId] {
+            return label
+        }
+        return CFBBowlSeason.parseWeekId(weekId)?.slot.chipDateRange
     }
 
     /// True when the week chip list was loaded for `groupId`.
@@ -423,7 +426,8 @@ final class GroupService {
                 memberCount: memberCount
             )
         }
-        return Self.sortedWeeksAscending(Array(byId.values))
+        let merged = Self.sortedWeeksAscending(Array(byId.values))
+        return BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(merged, rules: rules)
     }
 
     /// Loads weeks for the horizontal Picks tab bar, filling future ESPN weeks that are not minted yet.

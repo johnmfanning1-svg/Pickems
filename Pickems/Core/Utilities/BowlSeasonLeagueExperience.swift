@@ -34,10 +34,23 @@ enum BowlSeasonLeagueExperience {
         return CFBBowlSeason.Settings.resolved(from: rules).isConfigured
     }
 
-    /// Bowl-only chip bars show only the single `2026-BOWL` contest (never BOWL1/BOWL2).
+    /// Chip bars show postseason weeks that match the league's bowl configuration.
+    /// Leftover Firestore bowl docs (e.g. `2026-BOWL1` in Mode B) are dropped; regular-season weeks are kept.
     static func filtersBowlOnlyWeekChips(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
-        guard rules.isBowlSeasonOnly else { return weeks }
-        return weeks.filter { CFBBowlSeason.slot(for: $0) == .bowlAll }
+        let settings = rules.effectiveBowlSeason
+        return weeks.filter { week in
+            guard let slot = CFBBowlSeason.slot(for: week), CFBBowlSeason.isBowlWeek(week) else {
+                return true
+            }
+            guard settings.isConfigured else { return false }
+            if rules.isBowlSeasonOnly || settings.isModeB {
+                return slot == .bowlAll
+            }
+            if settings.includesSecondWeek {
+                return slot == .bowl1 || slot == .bowl2
+            }
+            return slot == .bowl1
+        }
     }
 
     static func weekChipSectionTitle(rules: GroupRules) -> String {

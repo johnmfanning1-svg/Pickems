@@ -924,6 +924,7 @@ struct LeaderboardView: View {
             seasonLedgerCapsule
                 .opacity(showBowl ? 0 : 1)
                 .allowsHitTesting(!showBowl)
+                .accessibilityHidden(showBowl)
             if !allEntries.isEmpty,
                let group = appState.groupService.selectedGroup {
                 ShareScreenButton(
