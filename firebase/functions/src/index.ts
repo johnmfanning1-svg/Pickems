@@ -824,6 +824,7 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
       if (isBowlFullSlateWeek(week, weekId)) {
         const catalogEvents = bowlWeekCatalogEvents(weekId, week, postseasonByEspnWeek);
         if (catalogEvents.length > 0) {
+          // Catalog sync (slate + pick cleanup) must run before ESPN scoring reads games below.
           await syncBowlCatalogSlate(weekDoc.ref, weekId, week, catalogEvents, {
             groupRules: groupDoc.data()?.rules as { bowlSeason?: BowlSeasonRules | null },
             playoffEventIds: playoffIdsForSync,

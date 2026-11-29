@@ -37,6 +37,30 @@ describe("bowlMemberPickLogic", () => {
     expect(() => assertPickTeamsValid({ g1: "-2" }, games)).toThrow(/placeholder/);
   });
 
+  it("rejects picks while teamsPending", () => {
+    const games = new Map([
+      [
+        "g1",
+        {
+          id: "g1",
+          homeTeamId: "-2",
+          awayTeamId: "a",
+          homeTeamName: "TBD",
+          awayTeamName: "Away",
+          teamsPending: true,
+        },
+      ],
+    ]);
+    expect(() => assertPickTeamsValid({ g1: "a" }, games)).toThrow(/until both teams are set/);
+  });
+
+  it("rejects picks for a team not on the game", () => {
+    const games = new Map([
+      ["g1", { id: "g1", homeTeamId: "h", awayTeamId: "a", homeTeamName: "Home", awayTeamName: "Away" }],
+    ]);
+    expect(() => assertPickTeamsValid({ g1: "wrong" }, games)).toThrow(/must be one of the teams/);
+  });
+
   it("rejects unlock after submit", () => {
     expect(() => assertLockTransitionAllowed(true, false)).toThrow(/cannot be unlocked/);
     expect(assertLockTransitionAllowed(true, true)).toBe(true);

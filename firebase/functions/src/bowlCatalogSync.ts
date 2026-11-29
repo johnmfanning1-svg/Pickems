@@ -1,6 +1,12 @@
 /** Merge ESPN postseason catalog into a Mode B week — late CFP games included. */
 
-import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentReference,
+  type QuerySnapshot,
+} from "firebase-admin/firestore";
+import { logger } from "firebase-functions";
 import type { EspnEvent } from "./espn";
 import { liveSpreadFromEvent, resolveSpreadTeamId } from "./espn";
 import {
@@ -190,43 +196,86 @@ function teamFieldsRefreshPatch(
   return changed ? patch : null;
 }
 
-async function clearPicksForRemovedTeam(
-  weekRef: DocumentReference,
+/** Real team id on a stored game replaced by a different real team (not placeholder refresh). */
+export function removedRealTeamIds(
+  stored: Record<string, unknown>,
+  payload: Record<string, unknown>
+): Set<string> {
+  const removed = new Set<string>();
+  const sides: Array<{
+    oldId: unknown;
+    newId: unknown;
+    oldName: unknown;
+    newName: unknown;
+  }> = [
+    { oldId: stored.homeTeamId, newId: payload.homeTeamId, oldName: stored.homeTeamName, newName: payload.homeTeamName },
+    { oldId: stored.awayTeamId, newId: payload.awayTeamId, oldName: stored.awayTeamName, newName: payload.awayTeamName },
+  ];
+  for (const { oldId, newId, oldName, newName } of sides) {
+    const oldStr = typeof oldId === "string" ? oldId : "";
+    const newStr = typeof newId === "string" ? newId : "";
+    const oldNameStr = typeof oldName === "string" ? oldName : undefined;
+    const newNameStr = typeof newName === "string" ? newName : undefined;
+    if (!isNamedTeam(oldStr, oldNameStr)) continue;
+    if (!isNamedTeam(newStr, newNameStr)) continue;
+    if (oldStr === newStr) continue;
+    removed.add(oldStr);
+  }
+  return removed;
+}
+
+function picksWithRemovedTeams(
+  picksSnap: QuerySnapshot,
   gameId: string,
   removedTeamIds: Set<string>
-): Promise<void> {
-  if (removedTeamIds.size === 0) return;
-  const picksSnap = await weekRef.collection("picks").get();
-  const batch = weekRef.firestore.batch();
-  let writes = 0;
+): Array<{ ref: DocumentReference; gameId: string }> {
+  const out: Array<{ ref: DocumentReference; gameId: string }> = [];
+  if (removedTeamIds.size === 0) return out;
   for (const doc of picksSnap.docs) {
     const picks = (doc.data().picks as Record<string, string> | undefined) ?? {};
     const picked = picks[gameId];
     if (!picked || !removedTeamIds.has(picked)) continue;
-    const next = { ...picks };
-    delete next[gameId];
-    batch.set(doc.ref, { picks: next }, { merge: true });
-    writes += 1;
+    out.push({ ref: doc.ref, gameId });
   }
-  if (writes > 0) await batch.commit();
+  return out;
+}
+
+function gamesWithPick(picksSnap: QuerySnapshot): Set<string> {
+  const ids = new Set<string>();
+  for (const doc of picksSnap.docs) {
+    const picks = (doc.data().picks as Record<string, string> | undefined) ?? {};
+    for (const gameId of Object.keys(picks)) {
+      if (picks[gameId]) ids.add(gameId);
+    }
+  }
+  return ids;
 }
 
 async function pruneOutOfPoolGames(
   weekRef: DocumentReference,
   weekData: Record<string, unknown>,
   pool: BowlPoolConfig | null,
-  allowedIds: Set<string>,
+  catalogIdsThisPass: Set<string>,
+  poolAllowedIds: Set<string>,
+  picksSnap: QuerySnapshot,
   now: number
 ): Promise<number> {
   if (pool == null) return 0;
+  const gamesWithPicks = gamesWithPick(picksSnap);
   const gamesRef = weekRef.collection("games");
   const existing = await gamesRef.get();
   const batch = weekRef.firestore.batch();
   let pruned = 0;
   for (const doc of existing.docs) {
-    if (allowedIds.has(doc.id)) continue;
+    if (!catalogIdsThisPass.has(doc.id)) continue;
+    if (poolAllowedIds.has(doc.id)) continue;
     const data = doc.data();
-  const locked = gameEffectivelyLocked(weekData, { id: doc.id, kickoff: data.kickoff, status: data.status }, now);
+    if (gamesWithPicks.has(doc.id)) continue;
+    const locked = gameEffectivelyLocked(
+      weekData,
+      { id: doc.id, kickoff: data.kickoff, status: data.status },
+      now
+    );
     if (locked || data.status === "final" || data.status === "inProgress") continue;
     batch.delete(doc.ref);
     pruned += 1;
@@ -247,15 +296,37 @@ export async function syncBowlCatalogSlate(
   const now = Date.now();
   const pool = resolveBowlPool(options?.groupRules);
   const filtered = filterCatalogForPool(catalogEvents, options);
-  const allowedIds = new Set(filtered.map((e) => e.id));
+  const poolAllowedIds = new Set(filtered.map((e) => e.id));
+  const catalogIdsThisPass = new Set(catalogEvents.map((e) => e.id));
+
+  if (options?.playoffEventIds) {
+    for (const id of options.playoffEventIds) {
+      if (!catalogIdsThisPass.has(id)) {
+        logger.warn("bowlCatalogSync: configured playoff ESPN id missing from catalog fetch", {
+          weekId,
+          espnEventId: id,
+        });
+      }
+    }
+  }
 
   const gamesRef = weekRef.collection("games");
   const existing = await gamesRef.get();
   const existingById = new Map(existing.docs.map((doc) => [doc.id, doc]));
+  for (const doc of existing.docs) {
+    if (!catalogIdsThisPass.has(doc.id)) {
+      logger.warn("bowlCatalogSync: slate game missing from ESPN catalog this pass", {
+        weekId,
+        gameId: doc.id,
+      });
+    }
+  }
+
   const batch = weekRef.firestore.batch();
   let created = 0;
   let updated = 0;
   let placeholderRefresh = 0;
+  const pickClears: Array<{ gameId: string; removedTeamIds: Set<string> }> = [];
 
   for (const event of filtered) {
     const info = playoffInfo(event, { playoffEventIds: options?.playoffEventIds });
@@ -295,15 +366,9 @@ export async function syncBowlCatalogSlate(
         const nowPending = teamPatch.teamsPending === true;
         if (wasPending && !nowPending) placeholderRefresh += 1;
 
-        const removed = new Set<string>();
-        if (data.homeTeamId !== teamPatch.homeTeamId && typeof data.homeTeamId === "string") {
-          removed.add(data.homeTeamId);
-        }
-        if (data.awayTeamId !== teamPatch.awayTeamId && typeof data.awayTeamId === "string") {
-          removed.add(data.awayTeamId);
-        }
+        const removed = removedRealTeamIds(data, payload);
         if (removed.size > 0) {
-          await clearPicksForRemovedTeam(weekRef, id, removed);
+          pickClears.push({ gameId: id, removedTeamIds: removed });
         }
       }
       if (data.status !== "final" && data.status !== "inProgress") {
@@ -319,11 +384,36 @@ export async function syncBowlCatalogSlate(
     }
   }
 
-  if (created + updated > 0) {
+  let pickDeleteWrites = 0;
+  let picksSnap: QuerySnapshot | undefined;
+  if (pickClears.length > 0 || pool != null) {
+    picksSnap = await weekRef.collection("picks").get();
+  }
+  if (pickClears.length > 0 && picksSnap) {
+    for (const { gameId, removedTeamIds } of pickClears) {
+      for (const target of picksWithRemovedTeams(picksSnap, gameId, removedTeamIds)) {
+        batch.update(target.ref, { [`picks.${target.gameId}`]: FieldValue.delete() });
+        pickDeleteWrites += 1;
+      }
+    }
+  }
+
+  if (created + updated + pickDeleteWrites > 0) {
     await batch.commit();
   }
 
-  const pruned = await pruneOutOfPoolGames(weekRef, weekData, pool, allowedIds, now);
+  const pruned =
+    pool != null && picksSnap
+      ? await pruneOutOfPoolGames(
+          weekRef,
+          weekData,
+          pool,
+          catalogIdsThisPass,
+          poolAllowedIds,
+          picksSnap,
+          now
+        )
+      : 0;
 
   await publishBowlGameLockMirror(weekRef, filtered);
 
