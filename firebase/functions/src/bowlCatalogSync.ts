@@ -4,7 +4,9 @@ import {
   FieldValue,
   Timestamp,
   type DocumentReference,
+  type Firestore,
   type QuerySnapshot,
+  type WriteBatch,
 } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import type { EspnEvent } from "./espn";
@@ -22,6 +24,33 @@ import {
 import { kickoffMillis, lockSnapshotFromGames } from "./pickLock";
 import { kickoffsMillisByEspnEventId } from "./selectionCatalog";
 import { gameEffectivelyLocked } from "./spreadLock";
+
+/** Stay under Firestore's 500-op batch cap with headroom for mixed pick clears. */
+export const FIRESTORE_BATCH_CHUNK_SIZE = 450;
+
+class FirestoreChunkedBatch {
+  private batch;
+  private writeCount = 0;
+
+  constructor(private readonly db: Firestore) {
+    this.batch = db.batch();
+  }
+
+  async add(op: (batch: WriteBatch) => void): Promise<void> {
+    if (this.writeCount >= FIRESTORE_BATCH_CHUNK_SIZE) {
+      await this.commit();
+    }
+    op(this.batch);
+    this.writeCount += 1;
+  }
+
+  async commit(): Promise<void> {
+    if (this.writeCount === 0) return;
+    await this.batch.commit();
+    this.batch = this.db.batch();
+    this.writeCount = 0;
+  }
+}
 
 export function isPlaceholderTeamId(teamId: string): boolean {
   const trimmed = teamId.trim();
@@ -264,7 +293,7 @@ async function pruneOutOfPoolGames(
   const gamesWithPicks = gamesWithPick(picksSnap);
   const gamesRef = weekRef.collection("games");
   const existing = await gamesRef.get();
-  const batch = weekRef.firestore.batch();
+  const chunked = new FirestoreChunkedBatch(weekRef.firestore);
   let pruned = 0;
   for (const doc of existing.docs) {
     if (!catalogIdsThisPass.has(doc.id)) continue;
@@ -277,10 +306,10 @@ async function pruneOutOfPoolGames(
       now
     );
     if (locked || data.status === "final" || data.status === "inProgress") continue;
-    batch.delete(doc.ref);
+    await chunked.add((batch) => batch.delete(doc.ref));
     pruned += 1;
   }
-  if (pruned > 0) await batch.commit();
+  await chunked.commit();
   return pruned;
 }
 
@@ -299,30 +328,32 @@ export async function syncBowlCatalogSlate(
   const poolAllowedIds = new Set(filtered.map((e) => e.id));
   const catalogIdsThisPass = new Set(catalogEvents.map((e) => e.id));
 
-  if (options?.playoffEventIds) {
-    for (const id of options.playoffEventIds) {
-      if (!catalogIdsThisPass.has(id)) {
-        logger.warn("bowlCatalogSync: configured playoff ESPN id missing from catalog fetch", {
-          weekId,
-          espnEventId: id,
-        });
-      }
+  if (options?.playoffEventIds && options.playoffEventIds.size > 0) {
+    const missingPlayoffIds = [...options.playoffEventIds].filter((id) => !catalogIdsThisPass.has(id));
+    if (missingPlayoffIds.length > 0) {
+      logger.warn("bowlCatalogSync: configured playoff ESPN ids missing from catalog fetch", {
+        weekId,
+        count: missingPlayoffIds.length,
+        espnEventIds: missingPlayoffIds.slice(0, 25),
+      });
     }
   }
 
   const gamesRef = weekRef.collection("games");
   const existing = await gamesRef.get();
   const existingById = new Map(existing.docs.map((doc) => [doc.id, doc]));
-  for (const doc of existing.docs) {
-    if (!catalogIdsThisPass.has(doc.id)) {
-      logger.warn("bowlCatalogSync: slate game missing from ESPN catalog this pass", {
-        weekId,
-        gameId: doc.id,
-      });
-    }
+  const missingFromFeedIds = existing.docs
+    .filter((doc) => !catalogIdsThisPass.has(doc.id))
+    .map((doc) => doc.id);
+  if (missingFromFeedIds.length > 0) {
+    logger.warn("bowlCatalogSync: slate games missing from ESPN catalog this pass", {
+      weekId,
+      count: missingFromFeedIds.length,
+      gameIds: missingFromFeedIds.slice(0, 25),
+    });
   }
 
-  const batch = weekRef.firestore.batch();
+  const chunked = new FirestoreChunkedBatch(weekRef.firestore);
   let created = 0;
   let updated = 0;
   let placeholderRefresh = 0;
@@ -336,7 +367,7 @@ export async function syncBowlCatalogSlate(
     const gameRef = gamesRef.doc(id);
     const stored = existingById.get(id);
     if (!stored) {
-      batch.set(gameRef, payload);
+      await chunked.add((batch) => batch.set(gameRef, payload));
       created += 1;
     } else {
       const data = stored.data();
@@ -378,7 +409,7 @@ export async function syncBowlCatalogSlate(
         }
       }
       if (Object.keys(patch).length > 0) {
-        batch.update(gameRef, patch);
+        await chunked.add((batch) => batch.update(gameRef, patch));
         updated += 1;
       }
     }
@@ -392,14 +423,16 @@ export async function syncBowlCatalogSlate(
   if (pickClears.length > 0 && picksSnap) {
     for (const { gameId, removedTeamIds } of pickClears) {
       for (const target of picksWithRemovedTeams(picksSnap, gameId, removedTeamIds)) {
-        batch.update(target.ref, { [`picks.${target.gameId}`]: FieldValue.delete() });
+        await chunked.add((batch) =>
+          batch.update(target.ref, { [`picks.${target.gameId}`]: FieldValue.delete() })
+        );
         pickDeleteWrites += 1;
       }
     }
   }
 
   if (created + updated + pickDeleteWrites > 0) {
-    await batch.commit();
+    await chunked.commit();
   }
 
   const pruned =
