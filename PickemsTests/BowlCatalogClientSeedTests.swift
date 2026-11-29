@@ -228,6 +228,6 @@ struct BowlCatalogClientSeedTests {
         let live = BowlCatalogClientSeed.liveSpreadRefreshPatch(existing: existing, incoming: incoming)
         #expect(!league.isEmpty)
         #expect(!live.isEmpty)
-        #expect(league.keys.isDisjoint(with: live.keys))
+        #expect(Set(league.keys).isDisjoint(with: Set(live.keys)))
     }
 }
