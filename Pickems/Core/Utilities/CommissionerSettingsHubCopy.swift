@@ -73,13 +73,7 @@ enum CommissionerSettingsHubCopy {
     }
 
     static func bowlSeasonSummary(rules: GroupRules) -> String {
-        let settings = CFBBowlSeason.Settings.resolved(from: rules)
-        guard settings.isConfigured else { return "Off" }
-        let mode = settings.mode.commissionerLabel
-        if settings.mode == .modeA, settings.includesSecondWeek {
-            return "\(mode) · \(CFBBowlSeason.userFacingBowl2WeekName)"
-        }
-        return mode
+        CommissionerSeasonFormatSupport.hubBowlSeasonSummary(rules: rules)
     }
 
     private static func coordinatorName(_ id: String?, members: [GroupMember]) -> String? {

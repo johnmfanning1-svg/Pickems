@@ -10,18 +10,22 @@ enum BowlSeasonLeagueExperience {
     static let seasonColumnTitle = "Bowl season"
     static let joinDisclaimer =
         "Bowl-season-only leagues run Bowl Bonanza. If you join after games have started, you may start behind members who joined earlier."
-    private static let lateJoinBannerDismissedKey = "pickems.bowlLateJoinBannerDismissed"
 
-    static func isLateJoinBannerDismissed(groupId: String) -> Bool {
-        let set = UserDefaults.standard.stringArray(forKey: lateJoinBannerDismissedKey) ?? []
-        return set.contains(groupId)
+    static func lateJoinBannerDismissedKey(userId: String, groupId: String) -> String {
+        "pickems.bowlLateJoinBannerDismissed.\(userId).\(groupId)"
     }
 
-    static func dismissLateJoinBanner(groupId: String) {
-        var set = UserDefaults.standard.stringArray(forKey: lateJoinBannerDismissedKey) ?? []
-        guard !set.contains(groupId) else { return }
-        set.append(groupId)
-        UserDefaults.standard.set(set, forKey: lateJoinBannerDismissedKey)
+    static func isLateJoinBannerDismissed(userId: String, groupId: String) -> Bool {
+        UserDefaults.standard.bool(
+            forKey: lateJoinBannerDismissedKey(userId: userId, groupId: groupId)
+        )
+    }
+
+    static func dismissLateJoinBanner(userId: String, groupId: String) {
+        UserDefaults.standard.set(
+            true,
+            forKey: lateJoinBannerDismissedKey(userId: userId, groupId: groupId)
+        )
     }
 
     /// Full-season leagues with a separate bowl segment; bowl-only uses one contest.
@@ -31,11 +35,9 @@ enum BowlSeasonLeagueExperience {
     }
 
     /// Bowl-only chip bars show only the single `2026-BOWL` contest (never BOWL1/BOWL2).
-    static func memberWeekChips(from weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
+    static func filtersBowlOnlyWeekChips(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
         guard rules.isBowlSeasonOnly else { return weeks }
-        return weeks.filter { week in
-            CFBBowlSeason.slot(for: week) == .bowlAll
-        }
+        return weeks.filter { CFBBowlSeason.slot(for: $0) == .bowlAll }
     }
 
     static func weekChipSectionTitle(rules: GroupRules) -> String {
@@ -52,19 +54,42 @@ enum BowlSeasonLeagueExperience {
         return "Season standings"
     }
 
+    /// Late-join disclaimer for members who joined after the contest began — not commissioners or on-time joiners.
     static func showsLateJoinBanner(
         rules: GroupRules,
         week: WeekSummary?,
+        isCommissioner: Bool,
+        memberJoinedAt: Date?,
         now: Date = Date()
     ) -> Bool {
         guard rules.isBowlSeasonOnly else { return false }
         guard now >= CFBBowlSeason.catalogOpens() else { return false }
-        guard let week else { return true }
-        switch week.status {
-        case .picking, .locked, .scored:
+        guard !isCommissioner else { return false }
+        guard let joinedAt = memberJoinedAt else { return false }
+        return isLateJoinMember(joinedAt: joinedAt, week: week)
+    }
+
+    static func firstBowlKickoff(in week: WeekSummary?) -> Date? {
+        guard let kickoffs = week?.gameKickoffs, !kickoffs.isEmpty else { return nil }
+        return kickoffs.values.min()
+    }
+
+    static func isLateJoinMember(joinedAt: Date, week: WeekSummary?) -> Bool {
+        if let firstKick = firstBowlKickoff(in: week), joinedAt > firstKick {
             return true
+        }
+        guard let week else { return false }
+        switch week.status {
+        case .locked, .scored:
+            guard let lockedAt = week.lockedAt else { return false }
+            return joinedAt > lockedAt
+        case .picking:
+            if let selectionCutoff = week.selectionDeadline, joinedAt > selectionCutoff {
+                return true
+            }
+            return false
         case .selection:
-            return now >= CFBBowlSeason.catalogOpens()
+            return false
         }
     }
 
@@ -104,9 +129,8 @@ enum BowlSeasonLeagueExperience {
         }
     }
 
-    static func homeOverview(rules: GroupRules, pickMode: PickMode) -> HelpTopic {
+    static func homeOverview(rules: GroupRules) -> HelpTopic {
         guard rules.isBowlSeasonOnly else { return PickemsHelp.homeOverview }
-        _ = pickMode
         return HelpTopic(
             id: "home.overview.bowlSeasonOnly",
             title: PickemsHelp.homeOverview.title,

@@ -3,12 +3,12 @@ import Testing
 @testable import Pickems
 
 struct BowlSeasonLeagueExperienceTests {
-  private func bowlWeek(id: String = "2026-BOWL") -> WeekSummary {
+  private func bowlWeek(id: String = "2026-BOWL", status: WeekStatus = .selection) -> WeekSummary {
     WeekSummary(
       id: id,
       seasonYear: 2026,
       weekNumber: 1,
-      status: .selection,
+      status: status,
       slateSize: 1,
       selectionMode: .commissioner,
       selectionsPerMember: 1,
@@ -16,6 +16,12 @@ struct BowlSeasonLeagueExperienceTests {
       seasonType: CFBBowlSeason.postseasonSeasonType,
       bowlSlot: CFBBowlSeason.Slot.bowlAll.rawValue
     )
+  }
+
+  private var catalogOpenDay: Date {
+    var eastern = Calendar(identifier: .gregorian)
+    eastern.timeZone = TimeZone(identifier: "America/New_York")!
+    return eastern.date(from: DateComponents(year: 2026, month: 12, day: 7))!
   }
 
   @Test func bowlOnlyHidesSplitBowlLeaderboardSegment() {
@@ -30,21 +36,21 @@ struct BowlSeasonLeagueExperienceTests {
     #expect(BowlSeasonLeagueExperience.showsBowlLeaderboardSegment(rules: rules))
   }
 
-  @Test func memberWeekChipsDropBowl1AndBowl2ForBowlOnly() {
+  @Test func filtersBowlOnlyWeekChipsDropBowl1AndBowl2() {
     let rules = GroupRules.bowlSeasonOnly()
-  let weeks = [
+    let weeks = [
       bowlWeek(),
       bowlWeek(id: "2026-BOWL1").changingBowlSlot("BOWL1"),
       bowlWeek(id: "2026-W7").changingWeekNumber(7)
     ]
-    let filtered = BowlSeasonLeagueExperience.memberWeekChips(from: weeks, rules: rules)
+    let filtered = BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules)
     #expect(filtered.map(\.id) == ["2026-BOWL"])
   }
 
-  @Test func memberWeekChipsUnchangedForFullSeason() {
+  @Test func filtersBowlOnlyWeekChipsUnchangedForFullSeason() {
     let rules = GroupRules.default
     let weeks = [bowlWeek(id: "2026-W7").changingWeekNumber(7)]
-    #expect(BowlSeasonLeagueExperience.memberWeekChips(from: weeks, rules: rules) == weeks)
+    #expect(BowlSeasonLeagueExperience.filtersBowlOnlyWeekChips(weeks, rules: rules) == weeks)
   }
 
   @Test func pickModeBowlOnlyFooterDoesNotAssumeSpreadOnEveryGame() {
@@ -57,18 +63,93 @@ struct BowlSeasonLeagueExperienceTests {
     #expect(!BowlSeasonLeagueExperience.pickModeCreateFooter(pickMode: .ats, bowlSeasonOnly: false).contains("when a line"))
   }
 
-  @Test func lateJoinBannerAfterCatalogOpens() {
+  @Test func lateJoinBannerHiddenForCommissionerAfterCatalog() {
     let rules = GroupRules.bowlSeasonOnly()
-    var eastern = Calendar(identifier: .gregorian)
-    eastern.timeZone = TimeZone(identifier: "America/New_York")!
-    let afterCatalog = eastern.date(from: DateComponents(year: 2026, month: 12, day: 7))!
+    let joinedLate = catalogOpenDay.addingTimeInterval(86_400)
+    #expect(
+      !BowlSeasonLeagueExperience.showsLateJoinBanner(
+        rules: rules,
+        week: bowlWeek(status: .picking),
+        isCommissioner: true,
+        memberJoinedAt: joinedLate,
+        now: catalogOpenDay
+      )
+    )
+  }
+
+  @Test func lateJoinBannerHiddenForOnTimeMemberDuringSelection() {
+    let rules = GroupRules.bowlSeasonOnly()
+    let joinedOnTime = catalogOpenDay.addingTimeInterval(-86_400)
+    #expect(
+      !BowlSeasonLeagueExperience.showsLateJoinBanner(
+        rules: rules,
+        week: bowlWeek(status: .selection),
+        isCommissioner: false,
+        memberJoinedAt: joinedOnTime,
+        now: catalogOpenDay
+      )
+    )
+  }
+
+  @Test func lateJoinBannerShownAfterFirstKickoff() {
+    let rules = GroupRules.bowlSeasonOnly()
+    let kickoff = catalogOpenDay.addingTimeInterval(3_600)
+    let joinedAfterKick = kickoff.addingTimeInterval(60)
+    var week = bowlWeek(status: .picking)
+    week.gameKickoffs = ["g1": kickoff]
     #expect(
       BowlSeasonLeagueExperience.showsLateJoinBanner(
         rules: rules,
-        week: bowlWeek(),
-        now: afterCatalog
+        week: week,
+        isCommissioner: false,
+        memberJoinedAt: joinedAfterKick,
+        now: joinedAfterKick
       )
     )
+  }
+
+  @Test func lateJoinBannerShownWhenWeekLockedForLateJoiner() {
+    let rules = GroupRules.bowlSeasonOnly()
+    let lockedAt = catalogOpenDay.addingTimeInterval(86_400)
+    let joinedAfterLock = lockedAt.addingTimeInterval(60)
+    var week = bowlWeek(status: .locked)
+    week.lockedAt = lockedAt
+    #expect(
+      BowlSeasonLeagueExperience.showsLateJoinBanner(
+        rules: rules,
+        week: week,
+        isCommissioner: false,
+        memberJoinedAt: joinedAfterLock,
+        now: joinedAfterLock
+      )
+    )
+  }
+
+  @Test func lateJoinBannerHiddenWhenLockedButJoinedBeforeLockWithoutKickoffs() {
+    let rules = GroupRules.bowlSeasonOnly()
+    let lockedAt = catalogOpenDay.addingTimeInterval(86_400)
+    let joinedOnTime = lockedAt.addingTimeInterval(-86_400)
+    var week = bowlWeek(status: .locked)
+    week.lockedAt = lockedAt
+    #expect(
+      !BowlSeasonLeagueExperience.showsLateJoinBanner(
+        rules: rules,
+        week: week,
+        isCommissioner: false,
+        memberJoinedAt: joinedOnTime,
+        now: lockedAt.addingTimeInterval(120)
+      )
+    )
+  }
+
+  @Test func lateJoinBannerDismissKeyIsPerUserAndGroup() {
+    let keyA = BowlSeasonLeagueExperience.lateJoinBannerDismissedKey(userId: "u1", groupId: "g1")
+    let keyB = BowlSeasonLeagueExperience.lateJoinBannerDismissedKey(userId: "u2", groupId: "g1")
+    #expect(keyA != keyB)
+    BowlSeasonLeagueExperience.dismissLateJoinBanner(userId: "u1", groupId: "g1")
+    #expect(BowlSeasonLeagueExperience.isLateJoinBannerDismissed(userId: "u1", groupId: "g1"))
+    #expect(!BowlSeasonLeagueExperience.isLateJoinBannerDismissed(userId: "u2", groupId: "g1"))
+    UserDefaults.standard.removeObject(forKey: keyA)
   }
 
   @Test func januaryBowlOnlyWeekLabelsUseBowlBonanza() {

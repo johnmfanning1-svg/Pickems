@@ -98,7 +98,7 @@ enum CFBBowlSeason {
         var isModeB: Bool { isEnabled && mode == .modeB }
 
         static func resolved(from rules: GroupRules) -> Settings {
-            rules.bowlSeason ?? .default
+            rules.effectiveBowlSeason
         }
 
         func resolvedPickCount(rules: GroupRules) -> Int {

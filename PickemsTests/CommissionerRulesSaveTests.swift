@@ -61,7 +61,8 @@ struct CommissionerRulesSaveTests {
             latePickPenaltyWins: false,
             tieBreaker: false,
             allowConfidencePick: false,
-            bowlSeason: false
+            bowlSeason: false,
+            seasonScope: false
         )
         let merged = CommissionerRulesSave.mergedRulesForSave(
             liveRules: liveRules,

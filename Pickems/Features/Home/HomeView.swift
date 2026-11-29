@@ -9,6 +9,7 @@ struct HomeView: View {
     @State private var coverMoment = CoverMomentPresenter()
     @State private var scoreboardFilter: HomeScoreboardFilter = .default
     @State private var isRefreshing = false
+    @State private var bowlLateJoinBannerDismissed = false
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -56,7 +57,14 @@ struct HomeView: View {
                 updateLivePolling()
                 appState.publishSurfaces()
             }
+            .onChange(of: appState.groupService.selectedGroup?.id) { _, _ in
+                syncBowlLateJoinBannerDismissed()
+            }
+            .onChange(of: appState.currentUserId) { _, _ in
+                syncBowlLateJoinBannerDismissed()
+            }
             .onAppear {
+                syncBowlLateJoinBannerDismissed()
                 updateLivePolling()
                 coverMoment.observe(
                     appState: appState,
@@ -364,18 +372,35 @@ struct HomeView: View {
 
     private var homeHelpTopic: HelpTopic {
         let rules = appState.groupService.selectedGroup?.rules ?? .default
-        return BowlSeasonLeagueExperience.homeOverview(
-            rules: rules,
-            pickMode: appState.selectedPickMode
-        )
+        return BowlSeasonLeagueExperience.homeOverview(rules: rules)
+    }
+
+    private var viewerMemberJoinedAt: Date? {
+        guard let userId = appState.currentUserId else { return nil }
+        return appState.groupService.members.first(where: { $0.id == userId })?.joinedAt
     }
 
     private var showsBowlLateJoinBanner: Bool {
         guard let group = appState.groupService.selectedGroup else { return false }
-        guard !BowlSeasonLeagueExperience.isLateJoinBannerDismissed(groupId: group.id) else { return false }
+        guard !bowlLateJoinBannerDismissed else { return false }
         return BowlSeasonLeagueExperience.showsLateJoinBanner(
             rules: group.rules,
-            week: appState.groupService.currentWeek
+            week: appState.groupService.currentWeek,
+            isCommissioner: appState.isCommissioner,
+            memberJoinedAt: viewerMemberJoinedAt
+        )
+    }
+
+    private func syncBowlLateJoinBannerDismissed() {
+        guard let userId = appState.currentUserId,
+              let groupId = appState.groupService.selectedGroup?.id
+        else {
+            bowlLateJoinBannerDismissed = false
+            return
+        }
+        bowlLateJoinBannerDismissed = BowlSeasonLeagueExperience.isLateJoinBannerDismissed(
+            userId: userId,
+            groupId: groupId
         )
     }
 
@@ -386,7 +411,9 @@ struct HomeView: View {
                 message: BowlSeasonLeagueExperience.joinDisclaimer
             )
             Button {
-                BowlSeasonLeagueExperience.dismissLateJoinBanner(groupId: groupId)
+                guard let userId = appState.currentUserId else { return }
+                BowlSeasonLeagueExperience.dismissLateJoinBanner(userId: userId, groupId: groupId)
+                bowlLateJoinBannerDismissed = true
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(.title3)

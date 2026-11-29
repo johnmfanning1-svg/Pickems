@@ -29,6 +29,7 @@ enum CommissionerSettingsSearchIndex {
         case leagueName
         case leagueInviteCode
         case leagueVisibility
+        case leagueSeasonFormat
 
         case membersRoster
         case membersCoordinators
@@ -254,6 +255,14 @@ enum CommissionerSettingsSearchIndex {
             destination: .category(.league),
             visibleToCoordinator: false,
             terms: ["public", "private", "browse", "visibility", "invite", "discover"]
+        ),
+        CatalogEntry(
+            title: "Season format",
+            breadcrumb: "League › Season format",
+            rowID: .leagueSeasonFormat,
+            destination: .category(.league),
+            visibleToCoordinator: false,
+            terms: ["season", "format", "bowl", "bonanza", "full", "postseason", "only", "scope"]
         ),
 
         // Members

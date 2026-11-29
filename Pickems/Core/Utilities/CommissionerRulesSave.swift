@@ -25,6 +25,7 @@ enum CommissionerRulesSave {
         var tieBreaker: Bool
         var allowConfidencePick: Bool
         var bowlSeason: Bool
+        var seasonScope: Bool
 
         var hasAny: Bool {
             groupName || isPublic || commissionerOnlyInvites
@@ -32,6 +33,7 @@ enum CommissionerRulesSave {
                 || vetoEnabled || vetoVotesNeeded || defaultSelectionLock
                 || allowLatePicks || latePickPenaltyWins
                 || tieBreaker || allowConfidencePick || bowlSeason
+                || seasonScope
         }
     }
 
@@ -52,7 +54,8 @@ enum CommissionerRulesSave {
             latePickPenaltyWins: baseRules.latePickPenaltyWins != draftRules.latePickPenaltyWins,
             tieBreaker: baseRules.tieBreaker != draftRules.tieBreaker,
             allowConfidencePick: baseRules.allowConfidencePick != draftRules.allowConfidencePick,
-            bowlSeason: baseRules.bowlSeason != draftRules.bowlSeason
+            bowlSeason: baseRules.bowlSeason != draftRules.bowlSeason,
+            seasonScope: baseRules.seasonScope != draftRules.seasonScope
         )
     }
 
@@ -83,10 +86,17 @@ enum CommissionerRulesSave {
         if dirty.tieBreaker { merged.tieBreaker = draftRules.tieBreaker }
         if dirty.allowConfidencePick { merged.allowConfidencePick = draftRules.allowConfidencePick }
         if dirty.bowlSeason { merged.bowlSeason = draftRules.bowlSeason }
+        if dirty.seasonScope {
+            merged = CommissionerSeasonFormatSupport.rulesApplyingSeasonScopeChange(
+                from: liveRules.seasonScope,
+                to: draftRules.seasonScope,
+                draftRules: merged
+            )
+        }
         // Immediate fields always from live — never draft.
         merged.pickMode = liveRules.pickMode
         merged.pickDeadline = liveRules.pickDeadline
-        return merged
+        return CommissionerSeasonFormatSupport.normalizedRulesForSave(merged)
     }
 
     struct WritePlan: Equatable {
@@ -99,10 +109,20 @@ enum CommissionerRulesSave {
     static func writePlan(
         live: PickemGroup,
         baseline: Snapshot,
-        draft: Snapshot
+        draft: Snapshot,
+        weeks: [WeekSummary] = []
     ) -> WritePlan? {
-        let dirtyFlags = dirty(baseline: baseline, draft: draft)
+        var dirtyFlags = dirty(baseline: baseline, draft: draft)
         guard dirtyFlags.hasAny else { return nil }
+
+        if dirtyFlags.seasonScope,
+           CommissionerSeasonFormatSupport.seasonScopeSwitchGate(
+               live: live.rules.seasonScope,
+               draft: draft.rules.seasonScope,
+               weeks: weeks
+           ) == .blockedBecauseBowlContestStarted {
+            dirtyFlags.seasonScope = false
+        }
 
         var plan = WritePlan()
         let trimmed = trimmed(draft.groupName)
@@ -150,5 +170,6 @@ private extension CommissionerRulesSave.Dirty {
             || vetoEnabled || vetoVotesNeeded || defaultSelectionLock
             || allowLatePicks || latePickPenaltyWins
             || tieBreaker || allowConfidencePick || bowlSeason
+            || seasonScope
     }
 }
