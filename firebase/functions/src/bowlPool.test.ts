@@ -86,6 +86,7 @@ describe("bowl pool matrix", () => {
     const filtered = filterCatalogForPool(catalog, {
       groupRules: {
         bowlSeason: {
+          bowlPoolEnabled: true,
           pool: { nonPlayoffEventIds: ["boca"], playoffInclusion: "all" },
         },
       },
