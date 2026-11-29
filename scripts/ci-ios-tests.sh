@@ -52,8 +52,8 @@ set -e
 # Bowl-only late-join banner gating and dismiss coverage adds 4 tests on PR4 stack.
 # Season-scope switch guard, save path, and locked late-join coverage adds 5 tests.
 # Bowl pool PR B: CFP/pool helper + settings encode tests (+10).
-# Bowl pool PR C: client seed, TBD pick guard (+5).
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-988}"
+# Bowl pool PR C: client seed, TBD pick guard (+5); rules-safe spread patches (+3).
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-991}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then

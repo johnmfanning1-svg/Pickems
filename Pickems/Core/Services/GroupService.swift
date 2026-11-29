@@ -677,9 +677,18 @@ final class GroupService {
             if CFBBowlSeason.isBowlFullSlateWeek(week) {
                 let scoreboard = try await ESPNService.shared.fetchScoreboard(for: week)
                 guard !scoreboard.isEmpty else { return }
-                playoffEventIds = (try? await ESPNService.shared.playoffEventIds(
-                    seasonType: week.resolvedSeasonType
-                )) ?? []
+                do {
+                    playoffEventIds = try await ESPNService.shared.playoffEventIds(
+                        seasonType: week.resolvedSeasonType
+                    )
+                } catch {
+                    AppLog.error(
+                        AppLog.network,
+                        "playoff event ids fetch failed; seeding without week-999 playoff overlay",
+                        error: error
+                    )
+                    playoffEventIds = []
+                }
                 catalogGames = BowlCatalogClientSeed.filteredCatalogGames(
                     games: scoreboard,
                     rules: leagueRules,
@@ -722,34 +731,51 @@ final class GroupService {
                     // A game that has already kicked off cannot be created.
                     // Rules reject that write for every client, including the commissioner.
                     if SelectionKickoffGate.hasKickedOff(slate) { continue }
-                    try await gamesRef.document(slate.espnEventId).setData(from: slate)
+                    do {
+                        try await gamesRef.document(slate.espnEventId).setData(from: slate)
+                    } catch {
+                        AppLog.error(
+                            AppLog.network,
+                            "fixed slate game create failed \(slate.espnEventId)",
+                            error: error
+                        )
+                    }
                 } else if let existing = existingByEventId[slate.espnEventId] {
                     let spreadLocked = WeekTransition.isSpreadLocked(existing.game, week: week)
-                    let lineUpdates: [String: Any]
+                    let gameRef = gamesRef.document(existing.documentId)
+                    let leaguePatch: [String: Any]
+                    let livePatch: [String: Any]
                     if bowlCatalog {
-                        lineUpdates = BowlCatalogClientSeed.refreshPatch(
+                        leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
                             existing: existing.game,
                             incoming: slate,
                             spreadLocked: spreadLocked
                         )
-                    } else {
-                        var updates: [String: Any] = [:]
-                        if let repair = SlateGameDecoding.spreadRepair(
+                        livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
                             existing: existing.game,
-                            espn: slate,
+                            incoming: slate
+                        )
+                    } else {
+                        leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+                            existing: existing.game,
+                            incoming: slate,
                             spreadLocked: spreadLocked
-                        ) {
-                            updates[FirestoreField.spread] = repair.spread
-                            updates[FirestoreField.spreadTeamId] = repair.spreadTeamId
-                        }
-                        if let live = SlateGameDecoding.liveSpreadUpdate(existing: existing.game, espn: slate) {
-                            updates[FirestoreField.liveSpread] = live.liveSpread
-                            updates[FirestoreField.liveSpreadTeamId] = live.liveSpreadTeamId
-                        }
-                        lineUpdates = updates
+                        )
+                        livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
+                            existing: existing.game,
+                            incoming: slate
+                        )
                     }
-                    if !lineUpdates.isEmpty {
-                        try await gamesRef.document(existing.documentId).updateData(lineUpdates)
+                    for patch in [leaguePatch, livePatch] where !patch.isEmpty {
+                        do {
+                            try await gameRef.updateData(patch)
+                        } catch {
+                            AppLog.error(
+                                AppLog.network,
+                                "fixed slate line refresh failed \(slate.espnEventId)",
+                                error: error
+                            )
+                        }
                     }
                 }
                 kickoffs.append(slate.kickoff)

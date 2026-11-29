@@ -1,7 +1,12 @@
 import Foundation
 
 /// Client-side Mode B bowl catalog seed — keep pool + slate fields aligned with `bowlCatalogSync.ts`.
+/// Team/metadata refresh on existing rows is server-owned (`syncBowlCatalogSlate`); clients may only
+/// touch spread fields allowed by `commissionerGameUpdate` in `firestore.rules`.
 enum BowlCatalogClientSeed {
+    static let liveSpreadPatchKeys: Set<String> = ["liveSpread", "liveSpreadTeamId"]
+    static let leagueSpreadPatchKeys: Set<String> = ["spread", "spreadTeamId"]
+
     static func playoffEventIds(fromWeek999 games: [ESPNGame]) -> Set<String> {
         Set(games.map(\.espnEventId))
     }
@@ -54,50 +59,37 @@ enum BowlCatalogClientSeed {
         )
     }
 
-  /// Firestore merge fields when refreshing an open catalog row (TBD→real, lines, metadata).
-    static func refreshPatch(
-        existing: SlateGame,
-        incoming: SlateGame,
-        spreadLocked: Bool
-    ) -> [String: Any] {
+    /// `liveSpreadKeysOnly` in Firestore rules — null lines while teams are still TBD.
+    static func liveSpreadRefreshPatch(existing: SlateGame, incoming: SlateGame) -> [String: Any] {
         var patch: [String: Any] = [:]
-        if existing.homeTeamId != incoming.homeTeamId { patch["homeTeamId"] = incoming.homeTeamId }
-        if existing.homeTeamName != incoming.homeTeamName { patch["homeTeamName"] = incoming.homeTeamName }
-        if existing.homeTeamAbbreviation != incoming.homeTeamAbbreviation {
-            patch["homeTeamAbbreviation"] = incoming.homeTeamAbbreviation
-        }
-        if existing.homeTeamLogoURL != incoming.homeTeamLogoURL {
-            patch["homeTeamLogoURL"] = incoming.homeTeamLogoURL as Any
-        }
-        if existing.awayTeamId != incoming.awayTeamId { patch["awayTeamId"] = incoming.awayTeamId }
-        if existing.awayTeamName != incoming.awayTeamName { patch["awayTeamName"] = incoming.awayTeamName }
-        if existing.awayTeamAbbreviation != incoming.awayTeamAbbreviation {
-            patch["awayTeamAbbreviation"] = incoming.awayTeamAbbreviation
-        }
-        if existing.awayTeamLogoURL != incoming.awayTeamLogoURL {
-            patch["awayTeamLogoURL"] = incoming.awayTeamLogoURL as Any
-        }
-        if existing.teamsPending != incoming.teamsPending {
-            patch["teamsPending"] = incoming.teamsPending as Any
-        }
-        if existing.isPlayoff != incoming.isPlayoff { patch["isPlayoff"] = incoming.isPlayoff as Any }
-        if existing.playoffRound != incoming.playoffRound {
-            patch["playoffRound"] = incoming.playoffRound as Any
-        }
-        if existing.eventNote != incoming.eventNote { patch["eventNote"] = incoming.eventNote as Any }
-        if !spreadLocked, !teamsPending(incoming),
-           let repair = SlateGameDecoding.spreadRepair(existing: existing, espn: incoming, spreadLocked: spreadLocked) {
-            patch[FirestoreField.spread] = repair.spread
-            patch[FirestoreField.spreadTeamId] = repair.spreadTeamId
-        }
         if teamsPending(incoming) {
-            patch[FirestoreField.liveSpread] = NSNull()
-            patch[FirestoreField.liveSpreadTeamId] = NSNull()
+            if existing.liveSpread != nil || existing.liveSpreadTeamId != nil {
+                patch[FirestoreField.liveSpread] = NSNull()
+                patch[FirestoreField.liveSpreadTeamId] = NSNull()
+            }
         } else if let live = SlateGameDecoding.liveSpreadUpdate(existing: existing, espn: incoming) {
             patch[FirestoreField.liveSpread] = live.liveSpread
             patch[FirestoreField.liveSpreadTeamId] = live.liveSpreadTeamId
         }
         return patch
+    }
+
+    /// `leagueSpreadKeysOnly` when spread is still editable. TBD→real team refresh stays on the server.
+    static func leagueSpreadRefreshPatch(
+        existing: SlateGame,
+        incoming: SlateGame,
+        spreadLocked: Bool
+    ) -> [String: Any] {
+        guard !spreadLocked, !teamsPending(incoming),
+              let repair = SlateGameDecoding.spreadRepair(
+                  existing: existing,
+                  espn: incoming,
+                  spreadLocked: spreadLocked
+              ) else { return [:] }
+        return [
+            FirestoreField.spread: repair.spread,
+            FirestoreField.spreadTeamId: repair.spreadTeamId,
+        ]
     }
 
     private static func playoffInfo(for game: ESPNGame, playoffEventIds: Set<String>) -> CFBBowlPlayoff.Info {
