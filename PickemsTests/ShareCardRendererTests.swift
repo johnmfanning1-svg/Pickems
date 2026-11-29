@@ -33,17 +33,38 @@ final class ShareCardRendererTests: XCTestCase {
             groupId: "g1",
             leagueName: "Ledger League",
             columns: [ShareLedgerMemberColumn(shortName: "You", isViewer: true)],
-            weeks: [ShareLedgerWeekRow(title: "Week 1", records: [ShareLedgerWLPair(wins: 2, losses: 1)])],
-            seasonTotals: [ShareLedgerWLPair(wins: 2, losses: 1)],
+            weeks: [
+                ShareLedgerWeekRow(title: "Week 1", records: [
+                    ShareLedgerWLPair(wins: 3, losses: 1, highlight: .best),
+                ]),
+            ],
+            seasonTotals: [ShareLedgerWLPair(wins: 2, losses: 1, highlight: .none)],
             gamesBack: ["—"],
             omittedMemberCount: 0,
             memberColumnWidth: 72,
             weekColumnWidth: 120
         )
-        let image = ShareCardRenderer.renderScreenCard(.seasonLedger(model))
-        XCTAssertNotNil(image)
-        XCTAssertGreaterThan(image?.size.width ?? 0, 0)
-        XCTAssertGreaterThan(image?.size.height ?? 0, 0)
+        let defaults = AppearancePreferenceStore.appGroupDefaults
+        let saved = defaults.string(forKey: AppearancePreference.storageKey)
+        defer {
+            if let saved {
+                defaults.set(saved, forKey: AppearancePreference.storageKey)
+            } else {
+                defaults.removeObject(forKey: AppearancePreference.storageKey)
+            }
+        }
+
+        defaults.set(AppearancePreference.light.rawValue, forKey: AppearancePreference.storageKey)
+        let lightImage = ShareCardRenderer.renderScreenCard(.seasonLedger(model))
+        XCTAssertNotNil(lightImage)
+        XCTAssertGreaterThan(lightImage?.size.width ?? 0, 0)
+        XCTAssertGreaterThan(lightImage?.size.height ?? 0, 0)
+
+        defaults.set(AppearancePreference.dark.rawValue, forKey: AppearancePreference.storageKey)
+        let darkImage = ShareCardRenderer.renderScreenCard(.seasonLedger(model))
+        XCTAssertNotNil(darkImage)
+        XCTAssertGreaterThan(darkImage?.size.width ?? 0, 0)
+        XCTAssertGreaterThan(darkImage?.size.height ?? 0, 0)
     }
 
     func testRendersPickemsChartCardImage() {
