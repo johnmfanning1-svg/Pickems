@@ -947,8 +947,8 @@ def validate_inputs() -> tuple[str, str, str, bool]:
     build = os.environ.get("ASC_BUILD", "").strip()
     whats_new = os.environ.get("WHATS_NEW", "").strip()
     dry_run = parse_bool(os.environ.get("ASC_DRY_RUN"), default=True)
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        raise AscFailure(f"version must look like 3.6.1 (got {version!r}).")
+    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version):
+        raise AscFailure(f"version must look like 4.0 or 3.6.1 (got {version!r}).")
     if not re.fullmatch(r"[1-9][0-9]*", build):
         raise AscFailure(f"build must be a positive integer (got {build!r}).")
     if not whats_new:

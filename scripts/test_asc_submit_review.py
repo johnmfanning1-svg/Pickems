@@ -2,6 +2,7 @@
 """Unit tests for the pure helpers in asc_submit_review.py."""
 
 import json
+import os
 import pathlib
 import sys
 import unittest
@@ -288,6 +289,38 @@ class ErrorAndTokenTests(unittest.TestCase):
         self.assertTrue(asc.parse_bool(None))
         self.assertTrue(asc.parse_bool("true"))
         self.assertFalse(asc.parse_bool("false"))
+
+    def _validate(self, **env):
+        payload = {
+            "ASC_BUILD": "10059",
+            "WHATS_NEW": "hello",
+            "ASC_DRY_RUN": "true",
+        }
+        payload.update(env)
+        previous = {key: os.environ.get(key) for key in payload}
+        try:
+            os.environ.update(payload)
+            return asc.validate_inputs()
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    def test_version_accepts_two_and_three_part_marketing_versions(self):
+        version, build, whats_new, dry_run = self._validate(ASC_VERSION="4.0")
+        self.assertEqual((version, build, whats_new, dry_run), ("4.0", "10059", "hello", True))
+        version, _, _, _ = self._validate(ASC_VERSION="3.6.1")
+        self.assertEqual(version, "3.6.1")
+
+    def test_version_rejects_one_part_or_empty(self):
+        with self.assertRaises(asc.AscFailure) as caught:
+            self._validate(ASC_VERSION="4")
+        self.assertIn("must look like 4.0 or 3.6.1", str(caught.exception))
+        with self.assertRaises(asc.AscFailure) as caught:
+            self._validate(ASC_VERSION="4.0.0.1")
+        self.assertIn("must look like 4.0 or 3.6.1", str(caught.exception))
 
 
 def jwt_decode(token, public_key):
