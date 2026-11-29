@@ -162,11 +162,12 @@ final class ShareCardLayoutTests: XCTestCase {
         let week = ledgerWeekBoard(week: week(id: "w1", number: 1), winsByMember: ["a": (8, 1), "b": (6, 2), "c": (5, 3)])
         let data = SeasonLedgerSeasonData(groupId: "g1", weeks: [week], memberIds: members.map(\.id))
         let layout = ShareCardLayout.seasonLedger(data: data, members: members, currentUserId: "b")
-        let records = layout.weeks.first?.records ?? []
-        let byColumn = zip(layout.columns, records).map { ($0.shortName, $1.highlight) }
-        XCTAssertEqual(byColumn.first { $0.0 == "Alpha" }?.1, .best)
-        XCTAssertEqual(byColumn.first { $0.0 == "You" }?.1, .none)
-        XCTAssertEqual(byColumn.first { $0.0 == "Charlie" }?.1, .none)
+        let byColumn = Dictionary(
+            uniqueKeysWithValues: zip(layout.columns, layout.weeks.first?.records ?? []).map { ($0.shortName, $1.highlight) }
+        )
+        XCTAssertEqual(byColumn["Alpha"], .best)
+        XCTAssertEqual(byColumn["You"], .none)
+        XCTAssertEqual(byColumn["Charlie"], .none)
     }
 
     func testLedgerShareWeekTieHighlight() {
@@ -178,9 +179,12 @@ final class ShareCardLayoutTests: XCTestCase {
         let week = ledgerWeekBoard(week: week(id: "w1", number: 1), winsByMember: ["a": (7, 0), "b": (7, 0), "c": (3, 4)])
         let data = SeasonLedgerSeasonData(groupId: "g1", weeks: [week], memberIds: members.map(\.id))
         let layout = ShareCardLayout.seasonLedger(data: data, members: members, currentUserId: "c")
-        let records = layout.weeks.first?.records ?? []
-        let byColumn = zip(layout.columns, records).map { ($1.highlight) }
-        XCTAssertEqual(byColumn, [.tie, .tie, .none])
+        let byColumn = Dictionary(
+            uniqueKeysWithValues: zip(layout.columns, layout.weeks.first?.records ?? []).map { ($0.shortName, $1.highlight) }
+        )
+        XCTAssertEqual(byColumn["Alpha"], .tie)
+        XCTAssertEqual(byColumn["Bravo"], .tie)
+        XCTAssertEqual(byColumn["You"], .none)
     }
 
     func testLedgerShareWeekThreeWayTieHighlight() {
@@ -193,7 +197,7 @@ final class ShareCardLayoutTests: XCTestCase {
         let layout = ShareCardLayout.seasonLedger(data: data, members: members, currentUserId: "m4")
         let highlights = layout.weeks.first?.records.map(\.highlight) ?? []
         XCTAssertEqual(highlights.filter { $0 == .tie }.count, 3)
-        XCTAssertEqual(highlights.last, .none)
+        XCTAssertEqual(highlights.filter { $0 == .none }.count, 1)
     }
 
     func testLedgerShareWeekAllEqualNoHighlights() {
@@ -208,11 +212,13 @@ final class ShareCardLayoutTests: XCTestCase {
     }
 
     func testLedgerShareHighlightsUseFullWeekNotTrimmedColumns() {
-        let members = (1 ... 8).map { member(id: "m\($0)", name: "M\($0)", wins: 10 - $0) }
-        let winsByMember = Dictionary(uniqueKeysWithValues: members.map { ($0.id, (10 - Int($0.id.dropFirst())!, 0)) })
+        let slotCap = ShareCardLayout.maxMemberColumnSlots(minimumLeadWidth: ShareCardLayout.ledgerWeekColumnWidth)
+        let memberCount = slotCap + 3
+        let members = (1 ... memberCount).map { member(id: "m\($0)", name: "M\($0)", wins: memberCount + 1 - $0) }
+        let winsByMember = Dictionary(uniqueKeysWithValues: members.map { ($0.id, (memberCount + 1 - Int($0.id.dropFirst())!, 0)) })
         let week = ledgerWeekBoard(week: week(id: "w1", number: 1), winsByMember: winsByMember)
         let data = SeasonLedgerSeasonData(groupId: "g1", weeks: [week], memberIds: members.map(\.id))
-        let layout = ShareCardLayout.seasonLedger(data: data, members: members, currentUserId: "m8")
+        let layout = ShareCardLayout.seasonLedger(data: data, members: members, currentUserId: "m\(memberCount)")
         XCTAssertFalse(layout.columns.contains(where: { $0.shortName == "M1" }))
         let records = layout.weeks.first?.records ?? []
         XCTAssertTrue(records.allSatisfy { $0.highlight == .none }, "Visible columns should not show best when leader is omitted")
