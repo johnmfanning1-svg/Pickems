@@ -37,13 +37,16 @@ enum BowlSeasonLeagueExperience {
     /// Chip bars show postseason weeks that match the league's bowl configuration.
     /// Leftover Firestore bowl docs (e.g. `2026-BOWL1` in Mode B) are dropped; regular-season weeks are kept.
     static func filtersBowlOnlyWeekChips(_ weeks: [WeekSummary], rules: GroupRules) -> [WeekSummary] {
+        if rules.isBowlSeasonOnly {
+            return weeks.filter { CFBBowlSeason.slot(for: $0) == .bowlAll }
+        }
         let settings = rules.effectiveBowlSeason
         return weeks.filter { week in
             guard let slot = CFBBowlSeason.slot(for: week), CFBBowlSeason.isBowlWeek(week) else {
                 return true
             }
             guard settings.isConfigured else { return false }
-            if rules.isBowlSeasonOnly || settings.isModeB {
+            if settings.isModeB {
                 return slot == .bowlAll
             }
             if settings.includesSecondWeek {
