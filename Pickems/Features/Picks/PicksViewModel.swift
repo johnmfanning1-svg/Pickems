@@ -956,11 +956,17 @@ final class PicksViewModel {
     }
 
     func allowsPicks(_ game: SlateGame) -> Bool {
-        ScheduledGameEligibility.canSelectOrPick(statusLabel: disruptionLabel(forEventId: game.espnEventId))
+        guard ScheduledGameEligibility.canSelectOrPick(
+            statusLabel: disruptionLabel(forEventId: game.espnEventId)
+        ) else { return false }
+        return !BowlCatalogClientSeed.teamsPending(game)
     }
 
     func pickBlockCaption(_ game: SlateGame) -> String? {
-        ESPNService.canonicalDisruptionLabel(disruptionLabel(forEventId: game.espnEventId))
+        if BowlCatalogClientSeed.teamsPending(game) {
+            return "Teams not set yet"
+        }
+        return ESPNService.canonicalDisruptionLabel(disruptionLabel(forEventId: game.espnEventId))
     }
 
     func refreshLiveNow(appState: AppState, forceRefresh: Bool = true) async {

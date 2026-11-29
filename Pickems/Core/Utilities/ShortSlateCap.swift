@@ -68,6 +68,21 @@ enum ShortSlateCap {
         return min(per, ceiling)
     }
 
+    /// Keep in sync with `teamsPendingFromSides` in `firebase/functions/src/bowlCatalogSync.ts`.
+    static func teamsPendingFromSides(
+        homeTeamId: String,
+        homeTeamName: String,
+        awayTeamId: String,
+        awayTeamName: String
+    ) -> Bool {
+        !hasBothTeamsNamed(
+            homeTeamId: homeTeamId,
+            homeTeamName: homeTeamName,
+            awayTeamId: awayTeamId,
+            awayTeamName: awayTeamName
+        )
+    }
+
     static func bothTeamsNamed(game: SlateGame) -> Bool {
         hasBothTeamsNamed(
             homeTeamId: game.homeTeamId,

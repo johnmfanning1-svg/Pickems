@@ -329,6 +329,11 @@ struct SlateGame: Codable, Identifiable, Equatable {
     var winnerTeamId: String?
     var broadcastLabel: String? = nil
     var isNeutralSite: Bool = false
+    /// ESPN placeholder opponents until pairing day — keep in sync with bowl catalog sync.
+    var teamsPending: Bool? = nil
+    var isPlayoff: Bool? = nil
+    var playoffRound: String? = nil
+    var eventNote: String? = nil
 
     enum GameStatus: String, Codable {
         case scheduled

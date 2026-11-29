@@ -554,6 +554,8 @@ actor ESPNService {
         )
         let status = resolved.status
 
+        let eventNote = Self.competitionEventNote(from: competition.notes)
+
         return ESPNGame(
             id: event.id,
             espnEventId: event.id,
@@ -590,8 +592,29 @@ actor ESPNService {
             ),
             homeRecord: Self.overallRecordSummary(home.records),
             awayRecord: Self.overallRecordSummary(away.records),
-            statusLabel: resolved.label
+            statusLabel: resolved.label,
+            competitionEventNote: eventNote
         )
+    }
+
+    /// Primary postseason headline (bowl title or CFP round) — keep in sync with `espn.ts` `competitionEventNote`.
+    nonisolated static func competitionEventNote(from notes: [ESPNScoreboardResponse.ESPNCompetitionNote]?) -> String? {
+        guard let notes else { return nil }
+        for note in notes {
+            if let headline = CFBBowlPlayoff.competitionEventNote(headline: note.headline) {
+                return headline
+            }
+        }
+        return nil
+    }
+
+    /// Week-999 ids define the postseason playoff set for week-1 row detection.
+    func playoffEventIds(seasonType: Int = CFBBowlSeason.postseasonSeasonType) async throws -> Set<String> {
+        let games = try await fetchScoreboard(
+            week: CFBBowlSeason.Slot.bowl2.espnWeekNumber,
+            seasonType: seasonType
+        )
+        return BowlCatalogClientSeed.playoffEventIds(fromWeek999: games)
     }
 
     /// ESPN sends `STATUS_CANCELED` / `POSTPONED` / `SUSPENDED` / `DELAYED` as

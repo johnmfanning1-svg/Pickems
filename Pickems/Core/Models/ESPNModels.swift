@@ -33,6 +33,8 @@ struct ESPNGame: Identifiable, Equatable {
     var awayRecord: String? = nil
     /// `Postponed`, `Canceled`, `Suspended`, or `Delayed`. Nil for a normal kickoff or final.
     var statusLabel: String? = nil
+    /// Bowl title or CFP round from `competitions[0].notes[].headline`.
+    var competitionEventNote: String? = nil
 
     var isTop25: Bool { homeCuratedRank != nil || awayCuratedRank != nil }
 
@@ -71,6 +73,12 @@ struct ESPNScoreboardResponse: Decodable {
         let broadcasts: [ESPNBroadcast]?
         let geoBroadcasts: [ESPNGeoBroadcast]?
         let neutralSite: Bool?
+        let notes: [ESPNCompetitionNote]?
+    }
+
+    struct ESPNCompetitionNote: Decodable {
+        let type: String?
+        let headline: String?
     }
 
     struct ESPNBroadcast: Decodable {
