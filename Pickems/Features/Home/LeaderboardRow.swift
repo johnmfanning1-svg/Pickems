@@ -38,15 +38,13 @@ struct LeaderboardRow: View {
 
     var body: some View {
         HStack(spacing: PickemsSpacing.sm) {
-            rankLabel
-
             if opensProfile {
                 LeagueMemberProfileLink(userId: entry.id) {
-                    memberIdentity
+                    identity
                 }
                 .accessibilityLabel(accessibilityLabel)
             } else {
-                memberIdentity
+                identity
             }
 
             Spacer(minLength: 8)
@@ -66,17 +64,15 @@ struct LeaderboardRow: View {
         .modifier(LeaderboardRowAccessibility(opensProfile: opensProfile, label: accessibilityLabel))
     }
 
-    private var rankLabel: some View {
-        Text("#\(entry.rank)")
-            .font(PickemsTypography.display(18).monospacedDigit())
-            .foregroundStyle(theme.accent)
-            .frame(width: 36, alignment: .leading)
-            .accessibilityHidden(opensProfile)
-            .pickemsRankMotion(trigger: entry.rank)
-    }
-
-    private var memberIdentity: some View {
+    private var identity: some View {
         HStack(spacing: PickemsSpacing.sm) {
+            Text("#\(entry.rank)")
+                .font(PickemsTypography.display(18).monospacedDigit())
+                .foregroundStyle(theme.accent)
+                .frame(width: 36, alignment: .leading)
+                .accessibilityHidden(true)
+                .pickemsRankMotion(trigger: entry.rank)
+
             InitialsAvatar(
                 initials: String(entry.displayName.prefix(2)).uppercased(),
                 colorHex: entry.avatarColorHex,

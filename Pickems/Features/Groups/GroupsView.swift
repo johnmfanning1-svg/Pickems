@@ -867,9 +867,21 @@ struct LeaderboardView: View {
         )
     }
 
-    private var showsLedgerHeaderActions: Bool { !showBowl }
-
     var body: some View {
+        Group {
+            if showBowl {
+                bowlLeaderboardStack
+            } else {
+                defaultLeaderboardStack
+            }
+        }
+        .task(id: appState.groupService.currentWeek?.id) {
+            await loadWeekPicks()
+        }
+    }
+
+    /// Bowl Bonanza only — tighter picker-to-rows gap and zero-spacing row stack.
+    private var bowlLeaderboardStack: some View {
         VStack(alignment: .leading, spacing: 0) {
             leaderboardHeader
             LeaderboardScopePicker(scope: $scope)
@@ -879,11 +891,21 @@ struct LeaderboardView: View {
                 fullRankingLink
                     .padding(.top, PickemsSpacing.sm)
             }
-            standingsBody
+            bowlStandingsBody
                 .padding(.top, PickemsSpacing.xs)
         }
-        .task(id: appState.groupService.currentWeek?.id) {
-            await loadWeekPicks()
+    }
+
+    /// This Week / Season — unchanged from main.
+    private var defaultLeaderboardStack: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            leaderboardHeader
+            LeaderboardScopePicker(scope: $scope)
+                .padding(.horizontal)
+            if showsFullRanking {
+                fullRankingLink
+            }
+            defaultStandingsBody
         }
     }
 
@@ -900,8 +922,8 @@ struct LeaderboardView: View {
     private var leaderboardTrailingControls: some View {
         HStack(spacing: 8) {
             seasonLedgerCapsule
-                .opacity(showsLedgerHeaderActions ? 1 : 0)
-                .allowsHitTesting(showsLedgerHeaderActions)
+                .opacity(showBowl ? 0 : 1)
+                .allowsHitTesting(!showBowl)
             if !allEntries.isEmpty,
                let group = appState.groupService.selectedGroup {
                 ShareScreenButton(
@@ -918,11 +940,8 @@ struct LeaderboardView: View {
                         )
                     }
                 )
-                .opacity(showsLedgerHeaderActions ? 1 : 0)
-                .allowsHitTesting(showsLedgerHeaderActions)
             }
         }
-        .accessibilityHidden(!showsLedgerHeaderActions)
     }
 
     @ViewBuilder
@@ -946,19 +965,46 @@ struct LeaderboardView: View {
     }
 
     @ViewBuilder
-    private var standingsBody: some View {
+    private var defaultStandingsBody: some View {
         if allEntries.isEmpty {
-            EmptyStateView(
-                icon: "chart.bar.fill",
-                title: "No Standings Yet",
-                message: "Invite members to see an interim ranking by join order.",
-                help: PickemsHelp.leaderboard(for: appState.selectedPickMode)
-            )
+            leaderboardEmptyState
+        } else {
+            defaultStandingsRows
+        }
+    }
+
+    @ViewBuilder
+    private var bowlStandingsBody: some View {
+        if allEntries.isEmpty {
+            leaderboardEmptyState
         } else {
             LeaderboardStandingsList(
                 entries: previewEntries,
                 showWeekly: showWeekly,
                 showBowl: showBowl,
+                leaderWins: leaderWins
+            )
+        }
+    }
+
+    private var leaderboardEmptyState: some View {
+        EmptyStateView(
+            icon: "chart.bar.fill",
+            title: "No Standings Yet",
+            message: "Invite members to see an interim ranking by join order.",
+            help: PickemsHelp.leaderboard(for: appState.selectedPickMode)
+        )
+    }
+
+    private var defaultStandingsRows: some View {
+        ForEach(previewEntries) { (entry: StandingEntry) in
+            LeaderboardStandingRow(
+                entry: entry,
+                showWeekly: showWeekly,
+                showBowl: showBowl,
+                isCommissioner: entry.id == appState.groupService.selectedGroup?.commissionerId,
+                coordinatorRole: appState.groupService.selectedGroup?.coordinatorRole(for: entry.id),
+                canCompare: entry.id != appState.currentUserId,
                 leaderWins: leaderWins
             )
         }
@@ -1061,19 +1107,45 @@ struct FullLeaderboardView: View {
     }
 
     private var fullRankingList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LeaderboardScopePicker(scope: $scope)
-                .padding(.horizontal)
-                .padding(.top, PickemsSpacing.xs)
-            LeaderboardStandingsList(
-                entries: entries,
+        Group {
+            if showBowl {
+                VStack(alignment: .leading, spacing: 0) {
+                    LeaderboardScopePicker(scope: $scope)
+                        .padding(.horizontal)
+                        .padding(.top, PickemsSpacing.xs)
+                    LeaderboardStandingsList(
+                        entries: entries,
+                        showWeekly: showWeekly,
+                        showBowl: showBowl,
+                        leaderWins: leaderWins
+                    )
+                    .padding(.top, PickemsSpacing.xs)
+                }
+                .padding(.bottom, PickemsSpacing.xs)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    LeaderboardScopePicker(scope: $scope)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                    fullRankingRows
+                }
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    private var fullRankingRows: some View {
+        ForEach(entries) { (entry: StandingEntry) in
+            LeaderboardStandingRow(
+                entry: entry,
                 showWeekly: showWeekly,
                 showBowl: showBowl,
+                isCommissioner: entry.id == appState.groupService.selectedGroup?.commissionerId,
+                coordinatorRole: appState.groupService.selectedGroup?.coordinatorRole(for: entry.id),
+                canCompare: entry.id != appState.currentUserId,
                 leaderWins: leaderWins
             )
-            .padding(.top, PickemsSpacing.xs)
         }
-        .padding(.bottom, PickemsSpacing.xs)
     }
 }
 
