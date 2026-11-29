@@ -158,6 +158,18 @@ struct BowlSeasonLeagueExperienceTests {
     #expect(BowlSeasonLeagueExperience.heroSubtitleWeekFragment(week: week, rules: rules) == "Bowl Bonanza")
     #expect(BowlSeasonLeagueExperience.seasonStandingsSubtitle(rules: rules, showBowlSegment: false) == "Bowl Bonanza standings")
   }
+
+  @Test func bowlBonanzaLeaderboardSubtitleMatchesSeasonTone() {
+    let rules = GroupRules.default
+    #expect(
+      BowlSeasonLeagueExperience.seasonStandingsSubtitle(rules: rules, showBowlSegment: true)
+        == "Bowl season standings"
+    )
+    #expect(
+      BowlSeasonLeagueExperience.seasonStandingsSubtitle(rules: rules, showBowlSegment: false)
+        == "Season standings"
+    )
+  }
 }
 
 private extension WeekSummary {

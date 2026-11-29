@@ -868,6 +868,36 @@ struct LeaderboardView: View {
     }
 
     var body: some View {
+        Group {
+            if showBowl {
+                bowlLeaderboardStack
+            } else {
+                defaultLeaderboardStack
+            }
+        }
+        .task(id: appState.groupService.currentWeek?.id) {
+            await loadWeekPicks()
+        }
+    }
+
+    /// Bowl Bonanza only — tighter picker-to-rows gap and zero-spacing row stack.
+    private var bowlLeaderboardStack: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            leaderboardHeader
+            LeaderboardScopePicker(scope: $scope)
+                .padding(.horizontal)
+                .padding(.top, PickemsSpacing.sm)
+            if showsFullRanking {
+                fullRankingLink
+                    .padding(.top, PickemsSpacing.sm)
+            }
+            bowlStandingsBody
+                .padding(.top, PickemsSpacing.xs)
+        }
+    }
+
+    /// This Week / Season — unchanged from main.
+    private var defaultLeaderboardStack: some View {
         VStack(alignment: .leading, spacing: 12) {
             leaderboardHeader
             LeaderboardScopePicker(scope: $scope)
@@ -875,10 +905,7 @@ struct LeaderboardView: View {
             if showsFullRanking {
                 fullRankingLink
             }
-            standingsBody
-        }
-        .task(id: appState.groupService.currentWeek?.id) {
-            await loadWeekPicks()
+            defaultStandingsBody
         }
     }
 
@@ -895,6 +922,8 @@ struct LeaderboardView: View {
     private var leaderboardTrailingControls: some View {
         HStack(spacing: 8) {
             seasonLedgerCapsule
+                .opacity(showBowl ? 0 : 1)
+                .allowsHitTesting(!showBowl)
             if !allEntries.isEmpty,
                let group = appState.groupService.selectedGroup {
                 ShareScreenButton(
@@ -936,20 +965,38 @@ struct LeaderboardView: View {
     }
 
     @ViewBuilder
-    private var standingsBody: some View {
+    private var defaultStandingsBody: some View {
         if allEntries.isEmpty {
-            EmptyStateView(
-                icon: "chart.bar.fill",
-                title: "No Standings Yet",
-                message: "Invite members to see an interim ranking by join order.",
-                help: PickemsHelp.leaderboard(for: appState.selectedPickMode)
-            )
+            leaderboardEmptyState
         } else {
-            standingsRows
+            defaultStandingsRows
         }
     }
 
-    private var standingsRows: some View {
+    @ViewBuilder
+    private var bowlStandingsBody: some View {
+        if allEntries.isEmpty {
+            leaderboardEmptyState
+        } else {
+            LeaderboardStandingsList(
+                entries: previewEntries,
+                showWeekly: showWeekly,
+                showBowl: showBowl,
+                leaderWins: leaderWins
+            )
+        }
+    }
+
+    private var leaderboardEmptyState: some View {
+        EmptyStateView(
+            icon: "chart.bar.fill",
+            title: "No Standings Yet",
+            message: "Invite members to see an interim ranking by join order.",
+            help: PickemsHelp.leaderboard(for: appState.selectedPickMode)
+        )
+    }
+
+    private var defaultStandingsRows: some View {
         ForEach(previewEntries) { (entry: StandingEntry) in
             LeaderboardStandingRow(
                 entry: entry,
@@ -1060,13 +1107,31 @@ struct FullLeaderboardView: View {
     }
 
     private var fullRankingList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LeaderboardScopePicker(scope: $scope)
-                .padding(.horizontal)
-                .padding(.top, 8)
-            fullRankingRows
+        Group {
+            if showBowl {
+                VStack(alignment: .leading, spacing: 0) {
+                    LeaderboardScopePicker(scope: $scope)
+                        .padding(.horizontal)
+                        .padding(.top, PickemsSpacing.xs)
+                    LeaderboardStandingsList(
+                        entries: entries,
+                        showWeekly: showWeekly,
+                        showBowl: showBowl,
+                        leaderWins: leaderWins
+                    )
+                    .padding(.top, PickemsSpacing.xs)
+                }
+                .padding(.bottom, PickemsSpacing.xs)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    LeaderboardScopePicker(scope: $scope)
+                        .padding(.horizontal)
+                        .padding(.top, 8)
+                    fullRankingRows
+                }
+                .padding(.vertical, 8)
+            }
         }
-        .padding(.vertical, 8)
     }
 
     private var fullRankingRows: some View {
@@ -1080,6 +1145,31 @@ struct FullLeaderboardView: View {
                 canCompare: entry.id != appState.currentUserId,
                 leaderWins: leaderWins
             )
+        }
+    }
+}
+
+private struct LeaderboardStandingsList: View {
+    @Environment(AppState.self) private var appState
+
+    let entries: [StandingEntry]
+    let showWeekly: Bool
+    let showBowl: Bool
+    let leaderWins: Int?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(entries) { (entry: StandingEntry) in
+                LeaderboardStandingRow(
+                    entry: entry,
+                    showWeekly: showWeekly,
+                    showBowl: showBowl,
+                    isCommissioner: entry.id == appState.groupService.selectedGroup?.commissionerId,
+                    coordinatorRole: appState.groupService.selectedGroup?.coordinatorRole(for: entry.id),
+                    canCompare: entry.id != appState.currentUserId,
+                    leaderWins: leaderWins
+                )
+            }
         }
     }
 }

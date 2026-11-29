@@ -49,7 +49,7 @@ enum BowlSeasonLeagueExperience {
             return "Bowl Bonanza standings"
         }
         if showBowlSegment {
-            return "Bowl season record (separate from regular season unless enabled)"
+            return "Bowl season standings"
         }
         return "Season standings"
     }
