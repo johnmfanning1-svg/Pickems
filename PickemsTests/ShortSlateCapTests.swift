@@ -29,6 +29,25 @@ struct ShortSlateCapTests {
         #expect(ShortSlateCap.scaledSelectionsPerMember(selectionsPerMember: 3, cappedSlate: 1, memberCount: 4) == 1)
     }
 
+    @Test func teamsPendingFromSidesMatchesNamedTeams() {
+        #expect(
+            ShortSlateCap.teamsPendingFromSides(
+                homeTeamId: "10",
+                homeTeamName: "Alabama",
+                awayTeamId: "11",
+                awayTeamName: "Georgia"
+            ) == false
+        )
+        #expect(
+            ShortSlateCap.teamsPendingFromSides(
+                homeTeamId: "-1",
+                homeTeamName: "TBD",
+                awayTeamId: "11",
+                awayTeamName: "Georgia"
+            )
+        )
+    }
+
     @Test func hidesTBDFromEligibleBoardGames() {
         let kickoff = Date().addingTimeInterval(86_400)
         let named = ESPNGame(

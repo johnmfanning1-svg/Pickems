@@ -111,6 +111,7 @@ struct GamePickRow: View {
                 .animation(.easeOut(duration: 0.6), value: successPulse)
                 .allowsHitTesting(false)
         }
+        .opacity(isDisabled ? 0.55 : 1)
         .accessibilityElement(children: .contain)
         .onAppear {
             watching = displayedStatus != .final

@@ -612,12 +612,17 @@ final class GroupService {
                 try await weekRef.setData(from: week)
                 // Seed local state immediately so Home doesn't flash an empty week card.
                 publishCurrentWeekIfUnpinned(week, groupId: groupId)
-                await seedFixedSlateIfNeeded(groupId: groupId, weekId: weekId, week: week)
+                await seedFixedSlateIfNeeded(groupId: groupId, weekId: weekId, week: week, rules: rules)
             } else {
                 let existing = try? snapshot.data(as: WeekSummary.self)
                 if let existing {
                     publishCurrentWeekIfUnpinned(existing, groupId: groupId)
-                    await seedFixedSlateIfNeeded(groupId: groupId, weekId: weekId, week: existing)
+                    await seedFixedSlateIfNeeded(
+                        groupId: groupId,
+                        weekId: weekId,
+                        week: existing,
+                        rules: rules
+                    )
                 }
                 await reconcileSelectionWeekSnapshot(
                     groupId: groupId,
@@ -656,11 +661,45 @@ final class GroupService {
     }
 
     /// Writes ESPN's Saturday openers onto a fixed-slate Week 0. Idempotent merge.
-    private func seedFixedSlateIfNeeded(groupId: String, weekId: String, week: WeekSummary) async {
+    private func seedFixedSlateIfNeeded(
+        groupId: String,
+        weekId: String,
+        week: WeekSummary,
+        rules: GroupRules
+    ) async {
         guard week.skipsSelection else { return }
         do {
-            let games = try await ESPNService.shared.fetchScoreboard(for: week)
-            guard !games.isEmpty else { return }
+            let leagueRules = selectedGroup?.id == groupId
+                ? (selectedGroup?.rules ?? rules)
+                : rules
+            let playoffEventIds: Set<String>
+            let catalogGames: [ESPNGame]
+            if CFBBowlSeason.isBowlFullSlateWeek(week) {
+                let scoreboard = try await ESPNService.shared.fetchScoreboard(for: week)
+                guard !scoreboard.isEmpty else { return }
+                do {
+                    playoffEventIds = try await ESPNService.shared.playoffEventIds(
+                        seasonType: week.resolvedSeasonType
+                    )
+                } catch {
+                    AppLog.error(
+                        AppLog.network,
+                        "playoff event ids fetch failed; seeding without week-999 playoff overlay",
+                        error: error
+                    )
+                    playoffEventIds = []
+                }
+                catalogGames = BowlCatalogClientSeed.filteredCatalogGames(
+                    games: scoreboard,
+                    rules: leagueRules,
+                    playoffEventIds: playoffEventIds
+                )
+            } else {
+                playoffEventIds = []
+                catalogGames = try await ESPNService.shared.fetchScoreboard(for: week)
+            }
+            guard !catalogGames.isEmpty else { return }
+            let games = catalogGames
             let weekRef = db.collection("groups").document(groupId)
                 .collection("weeks").document(weekId)
             let gamesRef = weekRef.collection("games")
@@ -676,35 +715,71 @@ final class GroupService {
             )
             let existingIds = Set(existingSnap.documents.map(\.documentID))
             var kickoffs: [Date] = existingByEventId.values.map(\.game.kickoff)
+            let bowlCatalog = CFBBowlSeason.isBowlFullSlateWeek(week)
             for game in games {
-                let slate = game.toSlateGame()
+                let slate: SlateGame
+                if bowlCatalog {
+                    guard let catalogSlate = BowlCatalogClientSeed.slateGame(
+                        from: game,
+                        playoffEventIds: playoffEventIds
+                    ) else { continue }
+                    slate = catalogSlate
+                } else {
+                    slate = game.toSlateGame()
+                }
                 if !existingIds.contains(slate.espnEventId) {
                     // A game that has already kicked off cannot be created.
                     // Rules reject that write for every client, including the commissioner.
                     if SelectionKickoffGate.hasKickedOff(slate) { continue }
-                    try await gamesRef.document(slate.espnEventId).setData(from: slate)
+                    do {
+                        try await gamesRef.document(slate.espnEventId).setData(from: slate)
+                    } catch {
+                        AppLog.error(
+                            AppLog.network,
+                            "fixed slate game create failed \(slate.espnEventId)",
+                            error: error
+                        )
+                    }
                 } else if let existing = existingByEventId[slate.espnEventId] {
                     let spreadLocked = WeekTransition.isSpreadLocked(existing.game, week: week)
-                    var lineUpdates: [String: Any] = [:]
-                    if let repair = SlateGameDecoding.spreadRepair(
-                        existing: existing.game,
-                        espn: slate,
-                        spreadLocked: spreadLocked
-                    ) {
-                        lineUpdates[FirestoreField.spread] = repair.spread
-                        lineUpdates[FirestoreField.spreadTeamId] = repair.spreadTeamId
+                    let gameRef = gamesRef.document(existing.documentId)
+                    let leaguePatch: [String: Any]
+                    let livePatch: [String: Any]
+                    if bowlCatalog {
+                        leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+                            existing: existing.game,
+                            incoming: slate,
+                            spreadLocked: spreadLocked
+                        )
+                        livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
+                            existing: existing.game,
+                            incoming: slate
+                        )
+                    } else {
+                        leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+                            existing: existing.game,
+                            incoming: slate,
+                            spreadLocked: spreadLocked
+                        )
+                        livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
+                            existing: existing.game,
+                            incoming: slate
+                        )
                     }
-                    if let live = SlateGameDecoding.liveSpreadUpdate(existing: existing.game, espn: slate) {
-                        lineUpdates[FirestoreField.liveSpread] = live.liveSpread
-                        lineUpdates[FirestoreField.liveSpreadTeamId] = live.liveSpreadTeamId
-                    }
-                    if !lineUpdates.isEmpty {
-                        try await gamesRef.document(existing.documentId).updateData(lineUpdates)
+                    for patch in [leaguePatch, livePatch] where !patch.isEmpty {
+                        do {
+                            try await gameRef.updateData(patch)
+                        } catch {
+                            AppLog.error(
+                                AppLog.network,
+                                "fixed slate line refresh failed \(slate.espnEventId)",
+                                error: error
+                            )
+                        }
                     }
                 }
                 kickoffs.append(slate.kickoff)
             }
-            let bowlCatalog = CFBBowlSeason.isBowlFullSlateWeek(week)
             let postSeedSnap = try await gamesRef.getDocuments()
             var updates: [String: Any] = [
                 "slateSize": bowlCatalog ? postSeedSnap.documents.count : games.count,
@@ -729,9 +804,11 @@ final class GroupService {
                 }
             }
             if (week.pickDeadline == nil || week.pickLockMode == nil), selectedGroup?.id == groupId {
-                let rules = selectedGroup?.rules ?? .default
+                let lockRules = selectedGroup?.id == groupId
+                    ? (selectedGroup?.rules ?? leagueRules)
+                    : leagueRules
                 for (key, value) in WeekTransition.lockSnapshotFields(
-                    rules: rules,
+                    rules: lockRules,
                     games: lockGames,
                     bowlFullSlate: bowlCatalog
                 ) {

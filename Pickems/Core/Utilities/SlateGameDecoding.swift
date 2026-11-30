@@ -132,7 +132,13 @@ enum SlateGameDecoding {
             awayScore: intValue(data["awayScore"]),
             winnerTeamId: stringValue(data["winnerTeamId"]),
             broadcastLabel: stringValue(data["broadcastLabel"]),
-            isNeutralSite: boolValue(data["isNeutralSite"])
+            isNeutralSite: boolValue(data["isNeutralSite"]),
+            teamsPending: data["teamsPending"] == nil
+                ? nil
+                : boolValue(data["teamsPending"]),
+            isPlayoff: data["isPlayoff"] == nil ? nil : boolValue(data["isPlayoff"]),
+            playoffRound: stringValue(data["playoffRound"]),
+            eventNote: stringValue(data["eventNote"])
         )
     }
 
