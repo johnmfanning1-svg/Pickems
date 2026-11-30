@@ -9,12 +9,14 @@ struct CommissionerBowlPoolRows: View {
     let catalogLoading: Bool
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
-    @Environment(\.pickemsTheme) private var theme
-
     private var poolBinding: Binding<CFBBowlPlayoff.PoolRules> {
         Binding(
             get: { settings.pool ?? CFBBowlPlayoff.PoolRules() },
-            set: { settings.pool = $0 }
+            set: { newValue in
+                var next = settings
+                next.pool = newValue
+                settings = next
+            }
         )
     }
 
@@ -145,7 +147,9 @@ struct CommissionerBowlPoolRows: View {
                     selected: on,
                     pool: settings.pool
                 )
-                settings.pool = next
+                var bowl = settings
+                bowl.pool = next
+                settings = bowl
             }
         )
     }
