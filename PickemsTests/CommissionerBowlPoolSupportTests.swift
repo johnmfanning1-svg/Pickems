@@ -1,0 +1,206 @@
+import Foundation
+import Testing
+@testable import Pickems
+
+struct CommissionerBowlPoolSupportTests {
+    private func espnGame(
+        id: String,
+        headline: String? = "Boca Raton Bowl",
+        kickoff: Date = Date(timeIntervalSince1970: 1_735_300_000),
+        homeId: String = "h1",
+        awayId: String = "a1"
+    ) -> ESPNGame {
+        ESPNGame(
+            id: id,
+            espnEventId: id,
+            competitionId: "c",
+            homeTeamId: homeId,
+            homeTeamName: "Home",
+            homeTeamAbbreviation: "HOM",
+            homeTeamLogoURL: nil,
+            awayTeamId: awayId,
+            awayTeamName: "Away",
+            awayTeamAbbreviation: "AWY",
+            awayTeamLogoURL: nil,
+            kickoff: kickoff,
+            spread: nil,
+            spreadTeamId: nil,
+            status: .scheduled,
+            homeScore: nil,
+            awayScore: nil,
+            homeCuratedRank: nil,
+            awayCuratedRank: nil,
+            homeConferenceId: nil,
+            awayConferenceId: nil,
+            competitionEventNote: headline
+        )
+    }
+
+    @Test func showsPoolForModeBOnly() {
+        var full = CFBBowlSeason.Settings.default
+        full.mode = .modeA
+        full.isEnabled = true
+        #expect(!CommissionerBowlPoolSupport.showsPoolConfiguration(settings: full, isBowlSeasonOnly: false))
+
+        var modeB = CFBBowlSeason.Settings.default
+        modeB.mode = .modeB
+        modeB.isEnabled = true
+        #expect(CommissionerBowlPoolSupport.showsPoolConfiguration(settings: modeB, isBowlSeasonOnly: false))
+
+        #expect(CommissionerBowlPoolSupport.showsPoolConfiguration(settings: .modeBEveryBowlGame, isBowlSeasonOnly: true))
+    }
+
+    @Test func catalogRowsExcludePlayoffs() {
+        let cfp = espnGame(id: "cfp", headline: "College Football Playoff Quarterfinal")
+        let boca = espnGame(id: "boca", headline: "Boca Raton Bowl")
+        let rows = CommissionerBowlPoolSupport.catalogRows(
+            games: [cfp, boca],
+            playoffEventIds: ["cfp"]
+        )
+        #expect(rows.count == 1)
+        #expect(rows[0].espnEventId == "boca")
+    }
+
+    @Test func toggleSelectionOrderPreserved() {
+        let first = CommissionerBowlPoolSupport.toggleSelection(
+            eventId: "a",
+            selected: true,
+            pool: nil
+        )
+        let second = CommissionerBowlPoolSupport.toggleSelection(
+            eventId: "b",
+            selected: true,
+            pool: first
+        )
+        #expect(second.nonPlayoffEventIds == ["a", "b"])
+        let off = CommissionerBowlPoolSupport.toggleSelection(
+            eventId: "a",
+            selected: false,
+            pool: second
+        )
+        #expect(off.nonPlayoffEventIds == ["b"])
+    }
+
+    @Test func bowlSeasonForRulesWriteClearsPoolWhenDisabled() {
+        var settings = CFBBowlSeason.Settings.modeBEveryBowlGame
+        settings.bowlPoolEnabled = false
+        settings.pool = CFBBowlPlayoff.PoolRules(nonPlayoffEventIds: ["stale"], playoffInclusion: .all)
+        let written = CommissionerBowlPoolSupport.bowlSeasonForRulesWrite(settings)
+        #expect(!written.bowlPoolEnabled)
+        #expect(written.pool == nil)
+    }
+
+    @Test func editGateBlocksAfterKickoff() {
+        let week = CFBBowlSeason.makeWeekSummary(
+            id: "2026-BOWL",
+            slot: .bowlAll,
+            rules: .default,
+            memberCount: 4
+        )
+        let kicked = SlateGame(
+            id: "g1",
+            espnEventId: "g1",
+            homeTeamId: "1",
+            homeTeamName: "H",
+            homeTeamAbbreviation: "H",
+            homeTeamLogoURL: nil,
+            awayTeamId: "2",
+            awayTeamName: "A",
+            awayTeamAbbreviation: "A",
+            awayTeamLogoURL: nil,
+            spread: 0,
+            spreadTeamId: "1",
+            kickoff: Date(timeIntervalSince1970: 0),
+            status: .scheduled,
+            homeScore: nil,
+            awayScore: nil,
+            winnerTeamId: nil
+        )
+        let gate = CommissionerBowlPoolSupport.editGate(
+            weeks: [week],
+            slateGames: [kicked],
+            anyMemberPickOnBowlWeek: false,
+            now: Date(timeIntervalSince1970: 10)
+        )
+        #expect(gate == .lockedAfterFirstKickoff)
+    }
+
+    @Test func editGateBlocksWhenMemberPicked() {
+        let week = CFBBowlSeason.makeWeekSummary(
+            id: "2026-BOWL",
+            slot: .bowlAll,
+            rules: .default,
+            memberCount: 4
+        )
+        var w = week
+        w.status = .picking
+        let gate = CommissionerBowlPoolSupport.editGate(
+            weeks: [w],
+            slateGames: [],
+            anyMemberPickOnBowlWeek: true
+        )
+        #expect(gate == .lockedMemberPicksExist)
+    }
+
+    @Test func hubPoolFragmentWhenCustom() {
+        var settings = CFBBowlSeason.Settings.modeBEveryBowlGame
+        settings.bowlPoolEnabled = true
+        settings.pool = CFBBowlPlayoff.PoolRules(
+            nonPlayoffEventIds: ["a", "b"],
+            playoffInclusion: .none
+        )
+        #expect(CommissionerBowlPoolSupport.hubPoolFragment(settings: settings) == "2 bowls · No CFP")
+    }
+
+    @Test func effectiveBowlSeasonKeepsPoolOnBowlOnly() {
+        var rules = GroupRules.bowlSeasonOnly()
+        rules.bowlSeason = CFBBowlSeason.Settings.modeBEveryBowlGame
+        rules.bowlSeason?.bowlPoolEnabled = true
+        rules.bowlSeason?.pool = CFBBowlPlayoff.PoolRules(nonPlayoffEventIds: ["boca"], playoffInclusion: .all)
+        #expect(rules.effectiveBowlSeason.bowlPoolEnabled)
+        #expect(rules.effectiveBowlSeason.pool?.nonPlayoffEventIds == ["boca"])
+    }
+
+    @Test func rulesSaveUsesFullBowlSeasonPayload() {
+        var liveRules = GroupRules.default
+        var liveBowl = CFBBowlSeason.Settings.modeBEveryBowlGame
+        liveBowl.bowlPoolEnabled = false
+        liveRules.bowlSeason = liveBowl
+
+        var draftRules = liveRules
+        draftRules.bowlSeason = CommissionerBowlPoolSupport.enablingCustomPool(from: liveBowl)
+        draftRules.bowlSeason?.pool?.nonPlayoffEventIds = ["boca"]
+
+        let dirty = CommissionerRulesSave.Dirty(
+            groupName: false,
+            isPublic: false,
+            commissionerOnlyInvites: false,
+            selectionMode: false,
+            selectionsPerMember: false,
+            slateSize: false,
+            vetoEnabled: false,
+            vetoVotesNeeded: false,
+            defaultSelectionLock: false,
+            allowLatePicks: false,
+            latePickPenaltyWins: false,
+            tieBreaker: false,
+            allowConfidencePick: false,
+            bowlSeason: true,
+            seasonScope: false
+        )
+        let merged = CommissionerRulesSave.mergedRulesForSave(
+            liveRules: liveRules,
+            draftRules: draftRules,
+            dirty: dirty
+        )
+        #expect(merged.bowlSeason?.bowlPoolEnabled == true)
+        #expect(merged.bowlSeason?.pool?.nonPlayoffEventIds == ["boca"])
+    }
+
+    @Test func searchIndexFindsPoolKeywords() {
+        let hits = CommissionerSettingsSearchIndex.results(query: "playoff", isCommissioner: true)
+        #expect(hits.contains { $0.rowID == .bowlPlayoff })
+        let poolHits = CommissionerSettingsSearchIndex.results(query: "choose bowls", isCommissioner: true)
+        #expect(poolHits.contains { $0.rowID == .bowlPoolScope })
+    }
+}

@@ -9,7 +9,7 @@ enum CFBBowlPlayoff {
         case championship
     }
 
-    enum PlayoffInclusion: String, Codable, CaseIterable, Equatable {
+    enum PlayoffInclusion: String, Codable, CaseIterable, Equatable, Hashable {
         case all
         case none
 

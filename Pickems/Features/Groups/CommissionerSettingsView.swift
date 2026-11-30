@@ -476,6 +476,8 @@ struct CommissionerSettingsView: View {
                     rules: $rules,
                     canEditMode: appState.isCommissioner,
                     leagueWeeks: appState.groupService.commissionerAvailableWeeks,
+                    bowlSlateGames: bowlPoolSlateGames,
+                    anyMemberPickOnBowlWeek: anyMemberPickOnBowlWeek,
                     highlightedSearchRow: searchHighlightRow
                 )
             }
@@ -1427,6 +1429,24 @@ struct CommissionerSettingsView: View {
             return "Each game locks at its own kickoff. Later games stay open, and those picks stay hidden until that kickoff. Switching back to the entire slate applies when the next week opens."
         }
         return "The whole slate locks at the earliest kickoff. Applies when the next week opens."
+    }
+
+    private var bowlPoolSlateGames: [SlateGame] {
+        guard let bowlWeek = CommissionerBowlPoolSupport.resolveBowlAllWeek(
+            in: appState.groupService.commissionerAvailableWeeks
+        ) else { return [] }
+        guard appState.groupService.currentWeek?.id == bowlWeek.id,
+              appState.pickService.observedWeekId == bowlWeek.id else { return [] }
+        return appState.pickService.slateGames
+    }
+
+    private var anyMemberPickOnBowlWeek: Bool {
+        guard let bowlWeek = CommissionerBowlPoolSupport.resolveBowlAllWeek(
+            in: appState.groupService.commissionerAvailableWeeks
+        ) else { return false }
+        guard appState.groupService.currentWeek?.id == bowlWeek.id,
+              appState.pickService.observedWeekId == bowlWeek.id else { return false }
+        return appState.pickService.allPicks.contains { !$0.picks.isEmpty }
     }
 
     /// Weeks to check for one in progress — the commissioner may be browsing another week.

@@ -6,21 +6,29 @@ struct CommissionerBowlSeasonSection: View {
     @Binding var rules: GroupRules
     let canEditMode: Bool
     let leagueWeeks: [WeekSummary]
+    let bowlSlateGames: [SlateGame]
+    let anyMemberPickOnBowlWeek: Bool
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
     @State private var pickCount: Int
+    @State private var catalogRows: [CommissionerBowlPoolSupport.CatalogRow] = []
+    @State private var catalogLoading = false
 
     init(
         group: PickemGroup,
         rules: Binding<GroupRules>,
         canEditMode: Bool,
         leagueWeeks: [WeekSummary] = [],
+        bowlSlateGames: [SlateGame] = [],
+        anyMemberPickOnBowlWeek: Bool = false,
         highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil
     ) {
         self.group = group
         _rules = rules
         self.canEditMode = canEditMode
         self.leagueWeeks = leagueWeeks
+        self.bowlSlateGames = bowlSlateGames
+        self.anyMemberPickOnBowlWeek = anyMemberPickOnBowlWeek
         self.highlightedSearchRow = highlightedSearchRow
         let settings = rules.wrappedValue.effectiveBowlSeason
         _pickCount = State(initialValue: settings.resolvedPickCount(rules: rules.wrappedValue))
@@ -41,38 +49,101 @@ struct CommissionerBowlSeasonSection: View {
             set: { mode in
                 var next = settings.wrappedValue
                 next.mode = mode
+                if mode != .modeB {
+                    next = CommissionerBowlPoolSupport.disablingCustomPool(from: next)
+                }
                 settings.wrappedValue = next
             }
         )
     }
 
-    var body: some View {
-        Section {
-            if isBowlSeasonOnly {
-                bowlSeasonOnlyRows
-            } else if canEditMode {
-                Toggle("Run a Bowl Season week", isOn: enabledBinding)
-                    .commissionerSearchHighlight(.bowlSeason, active: highlightedSearchRow)
-
-                if settings.wrappedValue.isEnabled {
-                    modePicker
-                    if settings.wrappedValue.mode == .modeA {
-                        pickCountRow
-                    }
-                    rollingSuggestion
-                    if settings.wrappedValue.mode == .modeA {
-                        secondWeekToggle
-                    }
-                    seasonStandingsToggle
-                }
-            } else {
-                coordinatorSummary
-            }
-        } header: {
-            Text("Bowl Season")
-        } footer: {
-            Text(footer)
+    private func refreshPoolCatalogIfNeeded() async {
+        guard showsPoolConfiguration else {
+            catalogRows = []
+            return
         }
+        catalogLoading = true
+        defer { catalogLoading = false }
+        let syntheticWeek = CFBBowlSeason.makeWeekSummary(
+            id: CFBBowlSeason.weekId(seasonYear: 2026, slot: .bowlAll),
+            slot: .bowlAll,
+            rules: rules,
+            memberCount: group.memberCount
+        )
+        do {
+            let games = try await ESPNService.shared.fetchScoreboard(for: syntheticWeek)
+            let playoffIds = try await ESPNService.shared.playoffEventIds()
+            catalogRows = CommissionerBowlPoolSupport.catalogRows(
+                games: games,
+                playoffEventIds: playoffIds
+            )
+        } catch {
+            catalogRows = []
+        }
+    }
+
+    private var poolEditGate: CommissionerBowlPoolSupport.EditGate {
+        CommissionerBowlPoolSupport.editGate(
+            weeks: leagueWeeks,
+            slateGames: bowlSlateGames,
+            anyMemberPickOnBowlWeek: anyMemberPickOnBowlWeek
+        )
+    }
+
+  var body: some View {
+        Group {
+            Section {
+                if isBowlSeasonOnly {
+                    bowlSeasonOnlyRows
+                } else if canEditMode {
+                    Toggle("Run a Bowl Season week", isOn: enabledBinding)
+                        .commissionerSearchHighlight(.bowlSeason, active: highlightedSearchRow)
+
+                    if settings.wrappedValue.isEnabled {
+                        modePicker
+                        if settings.wrappedValue.mode == .modeA {
+                            pickCountRow
+                        }
+                        rollingSuggestion
+                        if settings.wrappedValue.mode == .modeA {
+                            secondWeekToggle
+                        }
+                        if showsPoolConfiguration {
+                            CommissionerBowlPoolRows(
+                                settings: settings,
+                                canEdit: canEditMode,
+                                editGate: poolEditGate,
+                                catalogRows: catalogRows,
+                                catalogLoading: catalogLoading,
+                                highlightedSearchRow: highlightedSearchRow
+                            )
+                        }
+                        seasonStandingsToggle
+                    }
+                } else {
+                    coordinatorSummary
+                }
+            } header: {
+                Text("Bowl Season")
+            } footer: {
+                Text(footer)
+            }
+        }
+        .task(id: poolCatalogTaskID) {
+            await refreshPoolCatalogIfNeeded()
+        }
+    }
+
+    private var showsPoolConfiguration: Bool {
+        CommissionerBowlPoolSupport.showsPoolConfiguration(
+            settings: settings.wrappedValue,
+            isBowlSeasonOnly: isBowlSeasonOnly
+        )
+    }
+
+    private var poolCatalogTaskID: String {
+        let enabled = showsPoolConfiguration
+        return "\(enabled)-\(rules.isBowlSeasonOnly)-\(settings.wrappedValue.bowlPoolEnabled)"
     }
 
     @ViewBuilder
@@ -81,6 +152,14 @@ struct CommissionerBowlSeasonSection: View {
             LabeledContent("Slate", value: CFBBowlSeason.userFacingBowlWeekName)
             LabeledContent("Bowl format", value: CFBBowlSeason.Mode.modeB.commissionerLabel)
             rollingSuggestion
+            CommissionerBowlPoolRows(
+                settings: settings,
+                canEdit: canEditMode,
+                editGate: poolEditGate,
+                catalogRows: catalogRows,
+                catalogLoading: catalogLoading,
+                highlightedSearchRow: highlightedSearchRow
+            )
             seasonStandingsToggle
         } else {
             LabeledContent("Slate", value: CFBBowlSeason.userFacingBowlWeekName)
@@ -208,6 +287,12 @@ struct CommissionerBowlSeasonSection: View {
 
     private var footer: String {
         if isBowlSeasonOnly {
+            if settings.wrappedValue.bowlPoolEnabled {
+                return """
+                Choose which bowls count for \(CFBBowlSeason.userFacingBowlWeekName). Playoff games are added on top when set to All. \
+                Pickems lock at each game's kickoff. Season format is set under League.
+                """
+            }
             return """
             This league is Bowl season only — every FBS bowl and the full CFP bracket in one Bowl Bonanza contest. \
             Pickems lock at each game's kickoff. Season format is set under League.
@@ -220,6 +305,12 @@ struct CommissionerBowlSeasonSection: View {
             return "A bowl week is already scored — season standings inclusion can't be changed."
         }
         if settings.wrappedValue.mode == .modeB {
+            if settings.wrappedValue.bowlPoolEnabled {
+                return """
+                Choose which bowls count for \(CFBBowlSeason.userFacingBowlWeekName). Playoff games are added on top when set to All. \
+                You can change the pool until the first kickoff if nobody has picked.
+                """
+            }
             return """
             Pick every FBS bowl and the full CFP bracket in one contest starting Dec 6. \
             New CFP matchups appear as ESPN schedules them — you don't rebuild the slate. \

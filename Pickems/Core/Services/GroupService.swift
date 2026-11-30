@@ -743,29 +743,15 @@ final class GroupService {
                 } else if let existing = existingByEventId[slate.espnEventId] {
                     let spreadLocked = WeekTransition.isSpreadLocked(existing.game, week: week)
                     let gameRef = gamesRef.document(existing.documentId)
-                    let leaguePatch: [String: Any]
-                    let livePatch: [String: Any]
-                    if bowlCatalog {
-                        leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
-                            existing: existing.game,
-                            incoming: slate,
-                            spreadLocked: spreadLocked
-                        )
-                        livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
-                            existing: existing.game,
-                            incoming: slate
-                        )
-                    } else {
-                        leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
-                            existing: existing.game,
-                            incoming: slate,
-                            spreadLocked: spreadLocked
-                        )
-                        livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
-                            existing: existing.game,
-                            incoming: slate
-                        )
-                    }
+                    let leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+                        existing: existing.game,
+                        incoming: slate,
+                        spreadLocked: spreadLocked
+                    )
+                    let livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
+                        existing: existing.game,
+                        incoming: slate
+                    )
                     for patch in [leaguePatch, livePatch] where !patch.isEmpty {
                         do {
                             try await gameRef.updateData(patch)

@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// Bowl Bonanza custom pool controls inside Commissioner Settings (Mode B).
+struct CommissionerBowlPoolRows: View {
+    @Binding var settings: CFBBowlSeason.Settings
+    let canEdit: Bool
+    let editGate: CommissionerBowlPoolSupport.EditGate
+    let catalogRows: [CommissionerBowlPoolSupport.CatalogRow]
+    let catalogLoading: Bool
+    var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
+
+    @Environment(\.pickemsTheme) private var theme
+
+    private var poolBinding: Binding<CFBBowlPlayoff.PoolRules> {
+        Binding(
+            get: { settings.pool ?? CFBBowlPlayoff.PoolRules() },
+            set: { settings.pool = $0 }
+        )
+    }
+
+    private var selectedIds: Set<String> {
+        CommissionerBowlPoolSupport.selectedEventIds(in: settings.pool)
+    }
+
+    private var poolEditable: Bool {
+        canEdit && editGate == .editable
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            slateScopePicker
+            if settings.bowlPoolEnabled {
+                playoffPicker
+                catalogHeader
+                catalogBody
+            }
+            if let footer = CommissionerBowlPoolSupport.editLockFooter(editGate), settings.bowlPoolEnabled {
+                Text(footer)
+                    .font(.caption)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .padding(.top, 8)
+            }
+        }
+        .listRowBackground(PickemsColors.cardBackground)
+    }
+
+    private var slateScopePicker: some View {
+        Picker("Bowl Bonanza slate", selection: customPoolBinding) {
+            Text("Every bowl game").tag(false)
+            Text("Choose bowls").tag(true)
+        }
+        .pickerStyle(.menu)
+        .disabled(!poolEditable)
+        .commissionerSearchHighlight(.bowlPoolScope, active: highlightedSearchRow)
+    }
+
+    private var customPoolBinding: Binding<Bool> {
+        Binding(
+            get: { settings.bowlPoolEnabled },
+            set: { enabled in
+                settings = enabled
+                    ? CommissionerBowlPoolSupport.enablingCustomPool(from: settings)
+                    : CommissionerBowlPoolSupport.disablingCustomPool(from: settings)
+            }
+        )
+    }
+
+    private var playoffPicker: some View {
+        Picker("Playoff games", selection: playoffBinding) {
+            ForEach(CFBBowlPlayoff.PlayoffInclusion.allCases, id: \.self) { option in
+                Text(option == .all ? "All" : "None").tag(option)
+            }
+        }
+        .pickerStyle(.menu)
+        .disabled(!poolEditable)
+        .commissionerSearchHighlight(.bowlPlayoff, active: highlightedSearchRow)
+    }
+
+    private var playoffBinding: Binding<CFBBowlPlayoff.PlayoffInclusion> {
+        Binding(
+            get: { poolBinding.wrappedValue.playoffInclusion },
+            set: { value in
+                var pool = poolBinding.wrappedValue
+                pool.playoffInclusion = value
+                poolBinding.wrappedValue = pool
+            }
+        )
+    }
+
+  @ViewBuilder
+    private var catalogHeader: some View {
+        let count = selectedIds.count
+        HStack {
+            Text("\(count) bowl\(count == 1 ? "" : "s") selected")
+                .font(.subheadline.weight(.medium))
+            Spacer()
+            if catalogLoading {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+        .padding(.top, 12)
+        .commissionerSearchHighlight(.bowlPoolBows, active: highlightedSearchRow)
+    }
+
+    @ViewBuilder
+    private var catalogBody: some View {
+        if catalogLoading, catalogRows.isEmpty {
+            Text("Loading bowl schedule…")
+                .font(.caption)
+                .foregroundStyle(PickemsColors.textSecondary)
+                .padding(.top, 6)
+        } else if catalogRows.isEmpty {
+            Text("The bowl catalog unlocks after the CFP selection show.")
+                .font(.caption)
+                .foregroundStyle(PickemsColors.textSecondary)
+                .padding(.top, 6)
+        } else {
+            ForEach(catalogRows) { row in
+                bowlToggle(row)
+            }
+        }
+    }
+
+    private func bowlToggle(_ row: CommissionerBowlPoolSupport.CatalogRow) -> some View {
+        Toggle(isOn: bowlSelectionBinding(row.espnEventId)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(.subheadline)
+                Text(row.matchup)
+                    .font(.caption)
+                    .foregroundStyle(PickemsColors.textSecondary)
+            }
+        }
+        .disabled(!poolEditable || row.teamsPending)
+        .opacity(row.teamsPending ? 0.55 : 1)
+    }
+
+    private func bowlSelectionBinding(_ eventId: String) -> Binding<Bool> {
+        Binding(
+            get: { selectedIds.contains(eventId) },
+            set: { on in
+                let next = CommissionerBowlPoolSupport.toggleSelection(
+                    eventId: eventId,
+                    selected: on,
+                    pool: settings.pool
+                )
+                settings.pool = next
+            }
+        )
+    }
+}
