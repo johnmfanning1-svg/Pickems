@@ -22,6 +22,7 @@ final class AppState {
     let chatService = ChatService()
     let liveConfig = LiveAppConfigService()
     let notificationService = NotificationService()
+    let alertCenterService = AlertCenterService()
     let appTheme = AppTheme()
 
     var selectedTab: AppTab = .home
@@ -195,6 +196,8 @@ final class AppState {
         }
 
         await notificationService.saveToken(for: userId)
+        let accountCreatedAt = authService.currentUser?.createdAt ?? .distantPast
+        alertCenterService.start(userId: userId, userCreatedAt: accountCreatedAt)
         LiveActivityController.resume()
         if groupService.hasCompletedInitialGroupLoad {
             flushPendingSharedLeagueLink()
@@ -384,6 +387,7 @@ final class AppState {
         pickService.resetSession()
         picksViewModel.resetForSession()
         chatService.stopObserving()
+        alertCenterService.stop()
         notificationService.forgetPendingUser()
         SeasonLedgerLoader.clearAllCache()
     }

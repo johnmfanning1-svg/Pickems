@@ -101,6 +101,8 @@ struct AppSheetHostModifier: ViewModifier {
             )
         case .gameDetail(let gameId):
             GameDetailSheet(gameId: gameId)
+        case .alertCenter:
+            AlertCenterView()
         }
     }
 

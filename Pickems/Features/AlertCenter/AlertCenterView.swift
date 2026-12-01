@@ -1,0 +1,240 @@
+import SwiftUI
+
+struct AlertCenterView: View {
+    @Environment(AppState.self) private var appState
+    @Environment(\.themePalette) private var theme
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var section: AlertCenterSection = .notifications
+
+    private var service: AlertCenterService { appState.alertCenterService }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Picker("Section", selection: $section) {
+                    ForEach(AlertCenterSection.allCases) { item in
+                        Text(item.rawValue).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+
+                if isSectionUnavailable {
+                    sectionUnavailableView
+                } else {
+                    switch section {
+                    case .appMessages:
+                        appMessagesList
+                    case .notifications:
+                        notificationsList
+                    }
+                }
+            }
+            .pickemsScreenBackground()
+            .navigationTitle("Alerts")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if showsMarkAll {
+                        Button("Mark all read") {
+                            Task {
+                                switch section {
+                                case .appMessages:
+                                    await service.markAllAppMessagesRead()
+                                case .notifications:
+                                    await service.markAllNotificationsRead()
+                                }
+                            }
+                        }
+                        .font(.subheadline)
+                    }
+                }
+            }
+        }
+    }
+
+    private var isSectionUnavailable: Bool {
+        AlertCenterLogic.sectionUnavailable(
+            section,
+            appMessagesUnavailable: service.appMessagesUnavailable,
+            notificationsUnavailable: service.notificationsUnavailable
+        )
+    }
+
+    private var sectionUnavailableView: some View {
+        ContentUnavailableView(
+            section == .appMessages ? "Announcements unavailable" : "Alerts unavailable",
+            systemImage: "bell.slash",
+            description: Text("This section may still be updating. Try again later, or check the other tab.")
+        )
+        .frame(maxHeight: .infinity)
+    }
+
+    private var showsMarkAll: Bool {
+        switch section {
+        case .appMessages:
+            return service.visibleAppMessages.contains {
+                AlertCenterLogic.isAppMessageUnread(
+                    $0,
+                    userCreatedAt: service.userCreatedAt,
+                    readMessageIds: service.readAppMessageIds
+                )
+            }
+        case .notifications:
+            return service.visibleNotifications.contains(where: \.isUnread)
+        }
+    }
+
+    private var appMessagesList: some View {
+        let rows = service.visibleAppMessages
+        return Group {
+            if rows.isEmpty {
+                emptySection(.appMessages)
+            } else {
+                List {
+                    ForEach(rows) { message in
+                        AlertCenterAppMessageRow(
+                            message: message,
+                            isUnread: AlertCenterLogic.isAppMessageUnread(
+                                message,
+                                userCreatedAt: service.userCreatedAt,
+                                readMessageIds: service.readAppMessageIds
+                            )
+                        )
+                        .listRowBackground(PickemsColors.cardBackground)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            Task {
+                                await service.markAppMessageRead(message)
+                                if let action = AlertCenterLogic.deepLinkAction(deepLinkString: message.deepLink) {
+                                    dismiss()
+                                    PickemsPresentation.afterTap {
+                                        appState.handleDeepLink(action)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+        }
+    }
+
+    private var notificationsList: some View {
+        let rows = service.visibleNotifications
+        return Group {
+            if rows.isEmpty {
+                emptySection(.notifications)
+            } else {
+                List {
+                    ForEach(rows) { notification in
+                        AlertCenterNotificationRow(notification: notification)
+                            .listRowBackground(PickemsColors.cardBackground)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                Task {
+                                    await service.markNotificationRead(notification)
+                                    if let action = AlertCenterLogic.deepLinkAction(for: notification) {
+                                        dismiss()
+                                        PickemsPresentation.afterTap {
+                                            appState.handleDeepLink(action)
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+        }
+    }
+
+    private func emptySection(_ section: AlertCenterSection) -> some View {
+        EmptyStateView(
+            icon: section == .appMessages ? "megaphone" : "bell",
+            title: section.emptyTitle,
+            message: section.emptyMessage
+        )
+        .frame(maxHeight: .infinity)
+        .padding()
+    }
+}
+
+private struct AlertCenterAppMessageRow: View {
+    let message: AppMessage
+    let isUnread: Bool
+    @Environment(\.themePalette) private var theme
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Circle()
+                .fill(isUnread ? theme.accent : Color.clear)
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(message.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PickemsColors.textPrimary)
+                    Spacer(minLength: 8)
+                    Text(message.publishedAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
+                        .font(.caption)
+                        .foregroundStyle(PickemsColors.textSecondary)
+                }
+                Text(message.body)
+                    .font(.subheadline)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .lineLimit(3)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(message.title). \(message.body)")
+        .accessibilityValue(isUnread ? "Unread" : "Read")
+    }
+}
+
+private struct AlertCenterNotificationRow: View {
+    let notification: InboxNotification
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Circle()
+                .fill(notification.isUnread ? PickemsColors.warning : Color.clear)
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(notification.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PickemsColors.textPrimary)
+                    Spacer(minLength: 8)
+                    Text(notification.createdAt.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))
+                        .font(.caption)
+                        .foregroundStyle(PickemsColors.textSecondary)
+                }
+                if let subtitle = notification.subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PickemsColors.textSecondary)
+                }
+                Text(notification.body)
+                    .font(.subheadline)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .lineLimit(3)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(notification.title). \(notification.body)")
+        .accessibilityValue(notification.isUnread ? "Unread" : "Read")
+    }
+}

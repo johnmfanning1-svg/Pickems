@@ -9,6 +9,8 @@ struct AppSheetPresentationTests {
         #expect(AppSheet.createLeague.id != AppSheet.commissionerSettings.id)
         #expect(AppSheet.notificationSettings.id == "notificationSettings")
         #expect(AppSheet.notificationSettings.id != AppSheet.editProfile.id)
+        #expect(AppSheet.alertCenter.id == "alertCenter")
+        #expect(AppSheet.alertCenter.id != AppSheet.notificationSettings.id)
         #expect(
             AppSheet.favoriteTeam(isOnboardingPrompt: true).id
                 != AppSheet.favoriteTeam(isOnboardingPrompt: false).id

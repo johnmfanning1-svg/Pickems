@@ -21,6 +21,9 @@ enum FirestoreCollection {
     static let vetoVotes = "vetoVotes"
     static let vetoes = "vetoes"
     static let vetoTallies = "vetoTallies"
+    static let appMessages = "appMessages"
+    static let notifications = "notifications"
+    static let appMessageReads = "appMessageReads"
 }
 
 enum FirestoreDocument {
@@ -77,6 +80,18 @@ extension Firestore {
     /// Remote feature flags and kill switches, written only by the admin portal.
     var liveAppConfig: DocumentReference {
         collection(FirestoreCollection.appConfig).document(FirestoreDocument.liveConfig)
+    }
+
+    var appMessages: CollectionReference {
+        collection(FirestoreCollection.appMessages)
+    }
+
+    func userNotifications(userId: String) -> CollectionReference {
+        user(userId).collection(FirestoreCollection.notifications)
+    }
+
+    func appMessageReads(userId: String) -> CollectionReference {
+        user(userId).collection(FirestoreCollection.appMessageReads)
     }
 }
 
