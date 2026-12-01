@@ -14,10 +14,10 @@ struct BowlPickListChromeTests {
             slateSize: 20,
             selectionMode: .commissioner,
             selectionsPerMember: 1,
+            pickLockMode: .rolling,
             nominationCount: 0,
             seasonType: CFBBowlSeason.postseasonSeasonType,
-            bowlSlot: CFBBowlSeason.Slot.bowlAll.rawValue,
-            pickLockMode: .rolling
+            bowlSlot: CFBBowlSeason.Slot.bowlAll.rawValue
         )
     }
 
