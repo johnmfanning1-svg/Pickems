@@ -83,7 +83,7 @@ enum BowlSeasonExplainer {
         return formatter.string(from: opens)
     }
 
-  // MARK: - Presentation policy
+    // MARK: - Presentation policy
 
     static func isBowlContextRelevant(
         rules: GroupRules,

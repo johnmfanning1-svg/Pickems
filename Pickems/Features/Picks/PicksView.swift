@@ -591,6 +591,8 @@ struct PicksView: View {
             !WeekTransition.isGameLocked($0, week: week) && viewModel.allowsPicks($0)
         }
 
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+
         return VStack(spacing: PickemsSpacing.md) {
             PickemsSectionHeader(
                 title: appState.selectedPickMode.pickemsSectionTitle,
@@ -598,6 +600,13 @@ struct PicksView: View {
                 help: PickemsHelp.pickems(for: appState.selectedPickMode)
             ) {
                 pickemsDensityPicker
+            }
+            .task(id: "\(week.id)-tallies") {
+                guard BowlPickListChrome.showsPickListChrome(week: week, rules: rules),
+                      WeekTransition.pickemsAreFullyPublic(week),
+                      let group = appState.groupService.selectedGroup,
+                      appState.pickService.allPicks.isEmpty else { return }
+                await appState.pickService.loadAllPicks(groupId: group.id, weekId: week.id)
             }
 
             if appState.pickService.userPick?.isLocked == true {
@@ -621,7 +630,14 @@ struct PicksView: View {
                 .padding(.horizontal)
             }
 
-            PickemsGameList(games: games, isDense: cardsAreDense) { game in
+            PickemsGameList(
+                games: games,
+                isDense: cardsAreDense,
+                bowlWeek: week,
+                bowlRules: appState.groupService.selectedGroup?.rules,
+                revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
+                allPicks: appState.pickService.allPicks
+            ) { game in
                 let gameLocked = WeekTransition.isGameLocked(game, week: week)
                 let pickBlocked = !viewModel.allowsPicks(game)
                 return GamePickRowAdaptive(
@@ -808,7 +824,11 @@ struct PicksView: View {
                         isDense: cardsAreDense,
                         comfortableSpacing: PickemsSpacing.xs,
                         comfortableHorizontalPadding: 4,
-                        denseHorizontalPadding: 0
+                        denseHorizontalPadding: 0,
+                        bowlWeek: week,
+                        bowlRules: appState.groupService.selectedGroup?.rules,
+                        revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
+                        allPicks: appState.pickService.allPicks
                     ) { game in
                         GamePickRowAdaptive(
                             isDense: cardsAreDense,
@@ -845,6 +865,10 @@ private struct PickemsGameList<Row: View>: View {
     var comfortableSpacing: CGFloat = 10
     var comfortableHorizontalPadding: CGFloat = PickemsSpacing.md
     var denseHorizontalPadding: CGFloat = 16
+    var bowlWeek: WeekSummary?
+    var bowlRules: GroupRules?
+    var revealedPicksByGameId: [String: RevealedGamePicks] = [:]
+    var allPicks: [UserPick] = []
     let row: (SlateGame) -> Row
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -853,10 +877,17 @@ private struct PickemsGameList<Row: View>: View {
         isDense && !dynamicTypeSize.isAccessibilitySize
     }
 
+    private var usesBowlChrome: Bool {
+        guard let bowlWeek, let bowlRules else { return false }
+        return BowlPickListChrome.showsPickListChrome(week: bowlWeek, rules: bowlRules)
+    }
+
     var body: some View {
         Group {
-            if usesDense {
-                rows
+            if usesBowlChrome {
+                bowlGroupedList
+            } else if usesDense {
+                flatGameStack(games)
                     .background(PickemsColors.cardBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
@@ -865,16 +896,45 @@ private struct PickemsGameList<Row: View>: View {
                     )
                     .padding(.horizontal, denseHorizontalPadding)
             } else {
-                rows
+                flatGameStack(games)
             }
         }
         .animation(.snappy, value: usesDense)
     }
 
-    private var rows: some View {
+    private var bowlGroupedList: some View {
+        let sections = BowlPickListChrome.kickoffDaySections(games: games)
+        return VStack(spacing: usesDense ? 14 : comfortableSpacing + 4) {
+            ForEach(sections) { section in
+                VStack(spacing: usesDense ? 6 : comfortableSpacing) {
+                    BowlKickoffDayHeader(title: section.title, gameCount: section.games.count)
+                        .padding(.horizontal, usesDense ? denseHorizontalPadding : 0)
+                    if usesDense {
+                        flatGameStack(section.games)
+                            .background(PickemsColors.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(PickemsColors.hairline, lineWidth: 1)
+                            )
+                            .padding(.horizontal, denseHorizontalPadding)
+                    } else {
+                        flatGameStack(section.games)
+                    }
+                }
+            }
+        }
+    }
+
+    private func flatGameStack(_ games: [SlateGame]) -> some View {
         VStack(spacing: usesDense ? 0 : comfortableSpacing) {
             ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
                 VStack(spacing: 0) {
+                    if usesBowlChrome, let week = bowlWeek,
+                       let tally = bowlLiveTally(for: game, week: week) {
+                        BowlLivePickTallyStrip(tally: tally)
+                            .padding(.horizontal, usesDense ? denseHorizontalPadding : 0)
+                    }
                     row(game)
                         .padding(.horizontal, usesDense ? 0 : comfortableHorizontalPadding)
                         .id(focusedGameRowId(game.id))
@@ -884,5 +944,18 @@ private struct PickemsGameList<Row: View>: View {
                 }
             }
         }
+    }
+
+    private func bowlLiveTally(for game: SlateGame, week: WeekSummary) -> BowlPickListChrome.LiveSideTally? {
+        let revealed = revealedPicksByGameId[game.id]
+        guard BowlPickListChrome.shouldShowLiveTally(game: game, week: week, revealed: revealed) else {
+            return nil
+        }
+        return BowlPickListChrome.liveSideTally(
+            game: game,
+            revealed: revealed,
+            allPicks: allPicks,
+            week: week
+        )
     }
 }
