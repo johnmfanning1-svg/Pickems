@@ -57,7 +57,7 @@ set -e
 # CFP playoff card chrome (PlayoffPickAccentTests) adds 11 tests.
 # Playoff seal layout scaling (PlayoffSealLayoutTests) adds 3 tests.
 # Bowl season explainer pop-up adds 18 tests.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1037}"
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1041}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then

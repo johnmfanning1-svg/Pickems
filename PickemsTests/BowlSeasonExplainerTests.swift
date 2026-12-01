@@ -3,12 +3,9 @@ import Testing
 @testable import Pickems
 
 struct BowlSeasonExplainerTests {
-  private let defaultsSuite = "BowlSeasonExplainerTests"
-
   private func isolatedDefaults() -> UserDefaults {
-    let defaults = UserDefaults(suiteName: defaultsSuite)!
-    defaults.removePersistentDomain(forName: defaultsSuite)
-    return defaults
+    let suite = "BowlSeasonExplainerTests.\(UUID().uuidString)"
+    return UserDefaults(suiteName: suite)!
   }
 
   private func bowlWeek(id: String = "2026-BOWL") -> WeekSummary {
@@ -42,7 +39,7 @@ struct BowlSeasonExplainerTests {
   private var catalogOpenDay: Date {
     var eastern = Calendar(identifier: .gregorian)
     eastern.timeZone = TimeZone(identifier: "America/New_York")!
-    return eastern.date(from: DateComponents(year: 2026, month: 12, day: 7))!
+    return eastern.date(from: DateComponents(year: 2026, month: 12, day: 6, hour: 16))!
   }
 
   private var beforeCatalog: Date {
