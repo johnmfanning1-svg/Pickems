@@ -196,7 +196,7 @@ final class AppState {
         }
 
         await notificationService.saveToken(for: userId)
-        let accountCreatedAt = authService.currentUser?.createdAt ?? Date()
+        let accountCreatedAt = authService.currentUser?.createdAt ?? .distantPast
         alertCenterService.start(userId: userId, userCreatedAt: accountCreatedAt)
         LiveActivityController.resume()
         if groupService.hasCompletedInitialGroupLoad {

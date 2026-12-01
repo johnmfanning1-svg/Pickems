@@ -3,17 +3,18 @@ import FirebaseFirestore
 
 /// Live listeners for App Messages and per-user Notification History.
 ///
-/// Soft-fails when Firestore rules are not deployed yet (PR 1 pending): listeners
-/// set `isUnavailable` and the UI shows empty states instead of crashing.
+/// Soft-fails per collection when a listener errors (e.g. rules not deployed).
+/// A failure in one collection does not blank the other section.
 @MainActor
 @Observable
 final class AlertCenterService {
     private(set) var appMessages: [AppMessage] = []
     private(set) var notifications: [InboxNotification] = []
     private(set) var readAppMessageIds: Set<String> = []
-    private(set) var isUnavailable = false
+    private(set) var appMessagesUnavailable = false
+    private(set) var notificationsUnavailable = false
     private(set) var userId: String?
-    private(set) var userCreatedAt = Date()
+    private(set) var userCreatedAt = Date.distantPast
 
     var unreadCount: Int {
         AlertCenterLogic.totalUnreadCount(
@@ -52,21 +53,24 @@ final class AlertCenterService {
         stop()
         self.userId = userId
         self.userCreatedAt = userCreatedAt
-        isUnavailable = false
+        appMessagesUnavailable = false
+        notificationsUnavailable = false
 
         messagesListener = db.appMessages
             .whereField("published", isEqualTo: true)
-            .order(by: "publishedAt", descending: true)
             .limit(to: 50)
             .addSnapshotListener { [weak self] snapshot, error in
                 Task { @MainActor in
                     guard let self, self.userId == userId else { return }
                     if let error {
-                        self.noteListenerError(error, collection: "appMessages")
+                        self.appMessagesUnavailable = true
+                        self.logListenerError(error, collection: "appMessages")
                         return
                     }
                     guard let snapshot else { return }
-                    self.appMessages = snapshot.documents.compactMap { AlertCenterLogic.appMessage(from: $0) }
+                    self.appMessagesUnavailable = false
+                    let parsed = snapshot.documents.compactMap { AlertCenterLogic.appMessage(from: $0) }
+                    self.appMessages = AlertCenterLogic.sortAppMessagesByPublishedAt(parsed)
                 }
             }
 
@@ -77,10 +81,12 @@ final class AlertCenterService {
                 Task { @MainActor in
                     guard let self, self.userId == userId else { return }
                     if let error {
-                        self.noteListenerError(error, collection: "notifications")
+                        self.notificationsUnavailable = true
+                        self.logListenerError(error, collection: "notifications")
                         return
                     }
                     guard let snapshot else { return }
+                    self.notificationsUnavailable = false
                     self.notifications = snapshot.documents.compactMap {
                         AlertCenterLogic.inboxNotification(from: $0)
                     }
@@ -92,7 +98,7 @@ final class AlertCenterService {
                 Task { @MainActor in
                     guard let self, self.userId == userId else { return }
                     if let error {
-                        self.noteListenerError(error, collection: "appMessageReads")
+                        self.logListenerError(error, collection: "appMessageReads")
                         return
                     }
                     guard let snapshot else { return }
@@ -112,7 +118,8 @@ final class AlertCenterService {
         appMessages = []
         notifications = []
         readAppMessageIds = []
-        isUnavailable = false
+        appMessagesUnavailable = false
+        notificationsUnavailable = false
     }
 
     func markNotificationRead(_ notification: InboxNotification) async {
@@ -148,13 +155,27 @@ final class AlertCenterService {
     }
 
     func markAllNotificationsRead() async {
+        guard let userId else { return }
         let unread = visibleNotifications.filter(\.isUnread)
+        guard !unread.isEmpty else { return }
+        let batch = db.batch()
+        let payload = AlertCenterLogic.notificationMarkReadPayload()
         for row in unread {
-            await markNotificationRead(row)
+            let ref = db.userNotifications(userId: userId).document(row.id)
+            batch.updateData(payload, forDocument: ref)
+        }
+        do {
+            try await batch.commit()
+        } catch {
+            AppLog.notice(AppLog.firestore, "mark all notifications read failed", metadata: [
+                "count": "\(unread.count)",
+                "error": AppLog.describe(error),
+            ])
         }
     }
 
     func markAllAppMessagesRead() async {
+        guard let userId else { return }
         let unread = visibleAppMessages.filter {
             AlertCenterLogic.isAppMessageUnread(
                 $0,
@@ -162,14 +183,25 @@ final class AlertCenterService {
                 readMessageIds: readAppMessageIds
             )
         }
+        guard !unread.isEmpty else { return }
+        let batch = db.batch()
+        let payload = AlertCenterLogic.appMessageReadPayload()
         for row in unread {
-            await markAppMessageRead(row)
+            let ref = db.appMessageReads(userId: userId).document(row.id)
+            batch.setData(payload, forDocument: ref, merge: true)
+        }
+        do {
+            try await batch.commit()
+        } catch {
+            AppLog.notice(AppLog.firestore, "mark all app messages read failed", metadata: [
+                "count": "\(unread.count)",
+                "error": AppLog.describe(error),
+            ])
         }
     }
 
-    private func noteListenerError(_ error: Error, collection: String) {
-        isUnavailable = true
-        AppLog.notice(AppLog.firestore, "alert center listener unavailable", metadata: [
+    private func logListenerError(_ error: Error, collection: String) {
+        AppLog.notice(AppLog.firestore, "alert center listener error", metadata: [
             "collection": collection,
             "error": AppLog.describe(error),
         ])

@@ -12,6 +12,7 @@ struct AlertCenterTests {
     private func message(
         id: String = "m1",
         publishedAt: Date = Date(timeIntervalSince1970: 1_800_000_000),
+        sortPublishedAt: Date? = nil,
         minBuild: Int? = nil,
         maxBuild: Int? = nil,
         expiresAt: Date? = nil,
@@ -22,6 +23,7 @@ struct AlertCenterTests {
             title: "What's new",
             body: "Bowl Bonanza is in the app.",
             publishedAt: publishedAt,
+            sortPublishedAt: sortPublishedAt ?? publishedAt,
             minBuild: minBuild,
             maxBuild: maxBuild,
             deepLink: deepLink,
@@ -214,5 +216,52 @@ struct AlertCenterTests {
         ]
         #expect(AlertCenterLogic.visibleNotifications(rows).count == 1)
         #expect(AlertCenterLogic.visibleNotifications(rows).first?.type == "week_scored")
+    }
+
+    @Test func sortAppMessagesByPublishedAtDescending() {
+        let older = message(id: "old", publishedAt: Date(timeIntervalSince1970: 100))
+        let newer = message(id: "new", publishedAt: Date(timeIntervalSince1970: 200))
+        let sorted = AlertCenterLogic.sortAppMessagesByPublishedAt([older, newer])
+        #expect(sorted.map(\.id) == ["new", "old"])
+    }
+
+    @Test func sortPutsMissingPublishedAtLast() {
+        let missing = AppMessage(
+            id: "missing",
+            title: "T",
+            body: "B",
+            publishedAt: Date(timeIntervalSince1970: 999),
+            sortPublishedAt: nil,
+            minBuild: nil,
+            maxBuild: nil,
+            deepLink: nil,
+            expiresAt: nil
+        )
+        let dated = message(id: "dated", publishedAt: Date(timeIntervalSince1970: 100))
+        let sorted = AlertCenterLogic.sortAppMessagesByPublishedAt([missing, dated])
+        #expect(sorted.map(\.id) == ["dated", "missing"])
+    }
+
+    @Test func sectionUnavailableIsPerCollection() {
+        #expect(AlertCenterLogic.sectionUnavailable(
+            .appMessages,
+            appMessagesUnavailable: true,
+            notificationsUnavailable: false
+        ))
+        #expect(!AlertCenterLogic.sectionUnavailable(
+            .notifications,
+            appMessagesUnavailable: true,
+            notificationsUnavailable: false
+        ))
+        #expect(AlertCenterLogic.sectionUnavailable(
+            .notifications,
+            appMessagesUnavailable: false,
+            notificationsUnavailable: true
+        ))
+        #expect(!AlertCenterLogic.sectionUnavailable(
+            .appMessages,
+            appMessagesUnavailable: false,
+            notificationsUnavailable: true
+        ))
     }
 }

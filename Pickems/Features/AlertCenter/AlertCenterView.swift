@@ -21,13 +21,8 @@ struct AlertCenterView: View {
                 .padding(.horizontal)
                 .padding(.vertical, 8)
 
-                if service.isUnavailable {
-                    ContentUnavailableView(
-                        "Alerts unavailable",
-                        systemImage: "bell.slash",
-                        description: Text("The server may still be updating. Try again later.")
-                    )
-                    .frame(maxHeight: .infinity)
+                if isSectionUnavailable {
+                    sectionUnavailableView
                 } else {
                     switch section {
                     case .appMessages:
@@ -61,6 +56,23 @@ struct AlertCenterView: View {
                 }
             }
         }
+    }
+
+    private var isSectionUnavailable: Bool {
+        AlertCenterLogic.sectionUnavailable(
+            section,
+            appMessagesUnavailable: service.appMessagesUnavailable,
+            notificationsUnavailable: service.notificationsUnavailable
+        )
+    }
+
+    private var sectionUnavailableView: some View {
+        ContentUnavailableView(
+            section == .appMessages ? "Announcements unavailable" : "Alerts unavailable",
+            systemImage: "bell.slash",
+            description: Text("This section may still be updating. Try again later, or check the other tab.")
+        )
+        .frame(maxHeight: .infinity)
     }
 
     private var showsMarkAll: Bool {

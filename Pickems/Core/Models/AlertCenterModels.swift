@@ -30,7 +30,10 @@ struct AppMessage: Identifiable, Equatable, Sendable {
     let id: String
     let title: String
     let body: String
+    /// Display timestamp (`publishedAt` from Firestore, else `createdAt`, else distant past).
     let publishedAt: Date
+    /// Raw `publishedAt` from Firestore; nil sorts last in the client.
+    let sortPublishedAt: Date?
     let minBuild: Int?
     let maxBuild: Int?
     let deepLink: String?
@@ -87,6 +90,34 @@ enum AlertCenterLogic {
         return true
     }
 
+    /// Client sort after a query without `orderBy` (nil `publishedAt` last).
+    static func sortAppMessagesByPublishedAt(_ messages: [AppMessage]) -> [AppMessage] {
+        messages.sorted { lhs, rhs in
+            switch (lhs.sortPublishedAt, rhs.sortPublishedAt) {
+            case (nil, nil):
+                return lhs.id < rhs.id
+            case (nil, _):
+                return false
+            case (_, nil):
+                return true
+            case let (l?, r?):
+                if l == r { return lhs.id < rhs.id }
+                return l > r
+            }
+        }
+    }
+
+    static func sectionUnavailable(
+        _ section: AlertCenterSection,
+        appMessagesUnavailable: Bool,
+        notificationsUnavailable: Bool
+    ) -> Bool {
+        switch section {
+        case .appMessages: return appMessagesUnavailable
+        case .notifications: return notificationsUnavailable
+        }
+    }
+
     static func visibleAppMessages(
         _ messages: [AppMessage],
         currentBuild: Int,
@@ -94,9 +125,8 @@ enum AlertCenterLogic {
         readMessageIds: Set<String>,
         now: Date = Date()
     ) -> [AppMessage] {
-        messages
-            .filter { isMessageVisible($0, currentBuild: currentBuild, now: now) }
-            .sorted { $0.publishedAt > $1.publishedAt }
+        let filtered = messages.filter { isMessageVisible($0, currentBuild: currentBuild, now: now) }
+        return sortAppMessagesByPublishedAt(filtered)
     }
 
     static func unreadAppMessageCount(
@@ -189,7 +219,8 @@ enum AlertCenterLogic {
         guard let title = trimmedString(data["title"]),
               let body = trimmedString(data["body"])
         else { return nil }
-        let publishedAt = firestoreDate(data["publishedAt"])
+        let sortPublishedAt = firestoreDate(data["publishedAt"])
+        let publishedAt = sortPublishedAt
             ?? firestoreDate(data["createdAt"])
             ?? Date.distantPast
         return AppMessage(
@@ -197,6 +228,7 @@ enum AlertCenterLogic {
             title: title,
             body: body,
             publishedAt: publishedAt,
+            sortPublishedAt: sortPublishedAt,
             minBuild: positiveInt(data["minBuild"]),
             maxBuild: positiveInt(data["maxBuild"]),
             deepLink: trimmedString(data["deepLink"]),
