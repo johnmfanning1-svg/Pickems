@@ -267,7 +267,9 @@ struct BowlSeasonExplainerTests {
   }
 
   @Test func copyRollingMentionsOtherMembersHiddenPicks() {
-    let body = BowlSeasonExplainer.makeContent(rules: .bowlSeasonOnly(), pickMode: .ats).picksCardBody
+    var rules = GroupRules.bowlSeasonOnly()
+    rules.pickDeadline = .rolling
+    let body = BowlSeasonExplainer.makeContent(rules: rules, pickMode: .ats).picksCardBody
     #expect(body.localizedCaseInsensitiveContains("Other members' picks"))
   }
 
