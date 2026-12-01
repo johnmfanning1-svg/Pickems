@@ -170,16 +170,17 @@ enum AlertCenterLogic {
         return DeepLinkRouter.parse(url: url)
     }
 
-    static func notificationMarkReadPayload(at date: Date = Date()) -> [String: Any] {
+    /// Matches rules: only `read` + `readAt`, with a server timestamp.
+    static func notificationMarkReadPayload() -> [String: Any] {
         [
             "read": true,
-            "readAt": Timestamp(date: date),
+            "readAt": FieldValue.serverTimestamp(),
         ]
     }
 
-    static func appMessageReadPayload(at date: Date = Date()) -> [String: Any] {
+    static func appMessageReadPayload() -> [String: Any] {
         [
-            "readAt": Timestamp(date: date),
+            "readAt": FieldValue.serverTimestamp(),
         ]
     }
 

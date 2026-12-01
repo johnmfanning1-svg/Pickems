@@ -195,20 +195,16 @@ struct AlertCenterTests {
     }
 
     @Test func notificationMarkReadPayloadOnlyTouchesAllowedFields() {
-        let payload = AlertCenterLogic.notificationMarkReadPayload(
-            at: Date(timeIntervalSince1970: 100)
-        )
+        let payload = AlertCenterLogic.notificationMarkReadPayload()
         #expect(Set(payload.keys) == ["read", "readAt"])
         #expect(payload["read"] as? Bool == true)
-        #expect(payload["readAt"] is Timestamp)
+        #expect(payload["readAt"] is FieldValue)
     }
 
     @Test func appMessageReadPayloadOnlyContainsReadAt() {
-        let payload = AlertCenterLogic.appMessageReadPayload(
-            at: Date(timeIntervalSince1970: 100)
-        )
+        let payload = AlertCenterLogic.appMessageReadPayload()
         #expect(Set(payload.keys) == ["readAt"])
-        #expect(payload["readAt"] is Timestamp)
+        #expect(payload["readAt"] is FieldValue)
     }
 
     @Test func denylistedChatRowsDropOutOfVisibleNotifications() {
