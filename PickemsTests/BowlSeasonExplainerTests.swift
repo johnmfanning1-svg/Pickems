@@ -48,6 +48,10 @@ struct BowlSeasonExplainerTests {
     return eastern.date(from: DateComponents(year: 2026, month: 10, day: 1))!
   }
 
+  private var afterBowlSeasonWindow: Date {
+    CFBBowlSeason.Slot.bowlAll.catalogEndExclusive.addingTimeInterval(86_400)
+  }
+
   private func autoContext(
     userId: String? = "u1",
     rules: GroupRules? = .bowlSeasonOnly(),
@@ -222,5 +226,57 @@ struct BowlSeasonExplainerTests {
     for word in forbidden {
       #expect(!corpus.contains(word))
     }
+  }
+
+  @Test func dismissMarksSeenSuppressesAutoPresent() {
+    let defaults = isolatedDefaults()
+    let now = catalogOpenDay
+    BowlSeasonExplainer.markSeenForCurrentSeason(userId: "u1", now: now, defaults: defaults)
+    #expect(BowlSeasonExplainer.isSeen(userId: "u1", seasonYear: CFBBowlSeason.canonicalSeasonYear(containing: now), defaults: defaults))
+    #expect(!BowlSeasonExplainer.shouldAutoPresent(autoContext(now: now), defaults: defaults))
+  }
+
+  @Test func relevanceFalseAfterBowlEducationWindow() {
+    let rules = GroupRules.bowlSeasonOnly()
+    #expect(!BowlSeasonExplainer.isBowlContextRelevant(
+      rules: rules,
+      referenceWeek: nil,
+      currentWeek: nil,
+      now: afterBowlSeasonWindow
+    ))
+    #expect(!BowlSeasonExplainer.showsReopenControl(
+      rules: rules,
+      referenceWeek: nil,
+      currentWeek: nil,
+      now: afterBowlSeasonWindow
+    ))
+  }
+
+  @Test func shouldAutoPresentFalseAfterBowlEducationWindow() {
+    let defaults = isolatedDefaults()
+    let context = autoContext(now: afterBowlSeasonWindow)
+    #expect(!BowlSeasonExplainer.shouldAutoPresent(context, defaults: defaults))
+  }
+
+  @Test func copyFirstKickoffMentionsEarliestKickoff() {
+    var rules = GroupRules.bowlSeasonOnly()
+    rules.pickDeadline = .firstKickoff
+    let body = BowlSeasonExplainer.makeContent(rules: rules, pickMode: .ats).picksCardBody
+    #expect(body.localizedCaseInsensitiveContains("earliest kickoff on the week"))
+    #expect(!body.localizedCaseInsensitiveContains("Other members' picks"))
+  }
+
+  @Test func copyRollingMentionsOtherMembersHiddenPicks() {
+    let body = BowlSeasonExplainer.makeContent(rules: .bowlSeasonOnly(), pickMode: .ats).picksCardBody
+    #expect(body.localizedCaseInsensitiveContains("Other members' picks"))
+  }
+
+  @Test func catalogSelectionShowDayMatchesCatalogOpens() {
+    let now = catalogOpenDay
+    let label = BowlSeasonExplainer.catalogSelectionShowDayLabel(containing: now)
+    let body = BowlSeasonExplainer.makeContent(rules: .bowlSeasonOnly(), pickMode: .ats, now: now)
+      .contestCards[0].body
+    #expect(body.contains(label))
+    #expect(label.localizedCaseInsensitiveContains("December"))
   }
 }

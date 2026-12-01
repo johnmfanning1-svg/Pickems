@@ -47,7 +47,43 @@ enum BowlSeasonExplainer {
         defaults.set(true, forKey: seenKey(userId: userId, seasonYear: seasonYear))
     }
 
-    // MARK: - Presentation policy
+    /// Called when the explainer sheet leaves the screen (buttons, swipe, or interactive dismiss).
+    static func markSeenForCurrentSeason(
+        userId: String,
+        now: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) {
+        let seasonYear = CFBBowlSeason.canonicalSeasonYear(containing: now)
+        markSeen(userId: userId, seasonYear: seasonYear, defaults: defaults)
+    }
+
+    // MARK: - Bowl season window
+
+    static func bowlEducationWindowEnd(settings: CFBBowlSeason.Settings) -> Date {
+        if settings.isModeB {
+            return CFBBowlSeason.Slot.bowlAll.catalogEndExclusive
+        }
+        if settings.includesSecondWeek {
+            return CFBBowlSeason.Slot.bowl2.catalogEndExclusive
+        }
+        return CFBBowlSeason.Slot.bowl1.catalogEndExclusive
+    }
+
+    static func catalogOpens(containing date: Date) -> Date {
+        CFBBowlSeason.catalogOpens(year: CFBBowlSeason.canonicalSeasonYear(containing: date))
+    }
+
+    /// User-facing "December 6" (Eastern) for the CFP selection show catalog open.
+    static func catalogSelectionShowDayLabel(containing date: Date = Date()) -> String {
+        let opens = catalogOpens(containing: date)
+        let formatter = DateFormatter()
+        formatter.timeZone = TimeZone(identifier: "America/New_York")
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.setLocalizedDateFormatFromTemplate("MMMMd")
+        return formatter.string(from: opens)
+    }
+
+  // MARK: - Presentation policy
 
     static func isBowlContextRelevant(
         rules: GroupRules,
@@ -57,10 +93,20 @@ enum BowlSeasonExplainer {
     ) -> Bool {
         let settings = rules.effectiveBowlSeason
         guard settings.isConfigured else { return false }
-        if rules.isBowlSeasonOnly { return true }
+
+        let windowEnd = bowlEducationWindowEnd(settings: settings)
+        guard now < windowEnd else { return false }
+
         let week = referenceWeek ?? currentWeek
-        if let week, CFBBowlSeason.isBowlWeek(week) { return true }
-        return now >= CFBBowlSeason.catalogOpens()
+        if let week, CFBBowlSeason.isBowlWeek(week) {
+            return true
+        }
+
+        if rules.isBowlSeasonOnly {
+            return true
+        }
+
+        return now >= catalogOpens(containing: now)
     }
 
     static func showsReopenControl(
@@ -89,21 +135,12 @@ enum BowlSeasonExplainer {
         let seasonYear = CFBBowlSeason.canonicalSeasonYear(containing: context.now)
         guard !isSeen(userId: userId, seasonYear: seasonYear, defaults: defaults) else { return false }
 
-        guard isBowlContextRelevant(
+        return isBowlContextRelevant(
             rules: rules,
             referenceWeek: context.referenceWeek,
             currentWeek: context.currentWeek,
             now: context.now
-        ) else { return false }
-
-        if !rules.isBowlSeasonOnly {
-            let week = context.referenceWeek ?? context.currentWeek
-            let catalogOpen = context.now >= CFBBowlSeason.catalogOpens()
-            let onBowlWeek = week.map { CFBBowlSeason.isBowlWeek($0) } ?? false
-            if !catalogOpen, !onBowlWeek { return false }
-        }
-
-        return true
+        )
     }
 
     // MARK: - Copy
@@ -111,8 +148,8 @@ enum BowlSeasonExplainer {
     static func makeContent(rules: GroupRules, pickMode: PickMode, now: Date = Date()) -> Content {
         let settings = rules.effectiveBowlSeason
         let intro = introText(rules: rules, settings: settings)
-        let contestCards = contestCards(rules: rules, settings: settings)
-        let picksBody = picksCardBody(rules: rules, pickMode: pickMode)
+        let contestCards = contestCards(rules: rules, settings: settings, now: now)
+        let picksBody = picksCardBody(rules: rules, pickMode: pickMode, settings: settings)
         let standings = standingsLine(rules: rules, settings: settings)
         let armyNavy = rules.isBowlSeasonOnly ? nil : armyNavyLine
 
@@ -138,9 +175,14 @@ enum BowlSeasonExplainer {
         return "This league's postseason is Bowl Bonanza — a commissioner-built slate of bowl games."
     }
 
-    private static func contestCards(rules: GroupRules, settings: CFBBowlSeason.Settings) -> [ContestCard] {
+    private static func contestCards(
+        rules: GroupRules,
+        settings: CFBBowlSeason.Settings,
+        now: Date
+    ) -> [ContestCard] {
+        let catalogDay = catalogSelectionShowDayLabel(containing: now)
         if rules.isBowlSeasonOnly || settings.isModeB {
-            let body = modeBContestBody(settings: settings)
+            let body = modeBContestBody(settings: settings, catalogDay: catalogDay)
             return [
                 ContestCard(
                     id: "bowl-bonanza",
@@ -164,17 +206,18 @@ enum BowlSeasonExplainer {
             ]
         }
 
+        let perGameLock = rules.pickDeadline.isRolling ? "Each Pickem locks at kickoff." : "Pickems lock at the earliest kickoff on the week."
         return [
             ContestCard(
                 id: "bowl-bonanza",
                 title: CFBBowlSeason.userFacingBowlWeekName,
                 body:
-                    "After the December 6 selection show, your commissioner sets the Bowl Bonanza slate. You make Pickems on those games. Each Pickem locks at kickoff."
+                    "After the \(catalogDay) selection show, your commissioner sets the Bowl Bonanza slate. You make Pickems on those games. \(perGameLock)"
             ),
         ]
     }
 
-    private static func modeBContestBody(settings: CFBBowlSeason.Settings) -> String {
+    private static func modeBContestBody(settings: CFBBowlSeason.Settings, catalogDay: String) -> String {
         if hasResolvedPool(settings), let pool = settings.pool {
             var lines = ["Your commissioner chose which bowls appear on Bowl Bonanza."]
             switch pool.playoffInclusion {
@@ -184,12 +227,12 @@ enum BowlSeasonExplainer {
                 lines.append("CFP games are not part of this league's slate.")
             }
             lines.append(
-                "The slate opens after the CFP selection show (December 6). Later CFP matchups show up as they are scheduled — you don't wait for a new week."
+                "The slate opens after the CFP selection show (\(catalogDay)). Later CFP matchups show up as they are scheduled — you don't wait for a new week."
             )
             return lines.joined(separator: " ")
         }
         return """
-            Every FBS bowl and the full CFP bracket live in Bowl Bonanza. The slate opens after the CFP selection show (December 6). Later CFP matchups show up as they are scheduled — you don't wait for a new week.
+            Every FBS bowl and the full CFP bracket live in Bowl Bonanza. The slate opens after the CFP selection show (\(catalogDay)). Later CFP matchups show up as they are scheduled — you don't wait for a new week.
             """
     }
 
@@ -197,9 +240,19 @@ enum BowlSeasonExplainer {
         settings.bowlPoolEnabled && settings.pool != nil
     }
 
-    private static func picksCardBody(rules: GroupRules, pickMode: PickMode) -> String {
-        let lockLead =
-            "Each Pickem locks at that game's kickoff, so you can keep picking later games after earlier ones start. Later picks stay hidden until that game kicks off."
+    private static func picksCardBody(
+        rules: GroupRules,
+        pickMode: PickMode,
+        settings: CFBBowlSeason.Settings
+    ) -> String {
+        let lockLead: String
+        if rules.pickDeadline.isRolling {
+            lockLead =
+                "Each Pickem locks at that game's kickoff, so you can keep picking later games after earlier ones start. Other members' picks on later games stay hidden until those games kick off."
+        } else {
+            lockLead =
+                "Pickems on this slate lock together at the earliest kickoff on the week, so you can still edit until that lock time."
+        }
         let tbd =
             "If a matchup still says 'Teams not set yet,' wait until both teams are official."
         let modeTail: String
@@ -208,12 +261,14 @@ enum BowlSeasonExplainer {
             modeTail =
                 "Pick the side you think covers the posted line. A push is neither a win nor a loss."
         case .straightUp:
-            modeTail = "Pick the outright winner. Spreads stay hidden. A tied game is a push."
+            modeTail = "Pick the outright winner. Spreads stay hidden. A tie counts as a push."
         }
         let splitNote: String
-        let settings = rules.effectiveBowlSeason
         if !rules.isBowlSeasonOnly, !settings.isModeB, settings.includesSecondWeek {
-            splitNote = " Each contest has its own week chip and locks per game at kickoff."
+            let lockPhrase = rules.pickDeadline.isRolling
+                ? "locks per game at kickoff"
+                : "locks at the week's earliest kickoff"
+            splitNote = " Each contest has its own week chip and \(lockPhrase)."
         } else {
             splitNote = ""
         }
@@ -268,6 +323,10 @@ enum BowlSeasonExplainer {
 
         modeA.bowlSeason?.includesSecondWeek = true
         samples.append(makeContent(rules: modeA, pickMode: .straightUp))
+
+        var firstKickoff = GroupRules.bowlSeasonOnly()
+        firstKickoff.pickDeadline = .firstKickoff
+        samples.append(makeContent(rules: firstKickoff, pickMode: .ats))
 
         return samples.flatMap { contentStrings($0) }
     }

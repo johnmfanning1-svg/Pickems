@@ -6,7 +6,7 @@ struct BowlSeasonExplainerButton: View {
 
   var body: some View {
     Button {
-      appState.present(.bowlSeasonExplainer(markSeenOnDismiss: false), policy: .replace)
+      appState.present(.bowlSeasonExplainer(markSeenOnDismiss: true), policy: .replace)
     } label: {
       Label(BowlSeasonExplainer.reopenControlTitle, systemImage: "info.circle")
         .font(.subheadline.weight(.semibold))

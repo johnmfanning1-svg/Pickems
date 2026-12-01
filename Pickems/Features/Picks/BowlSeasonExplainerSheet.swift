@@ -5,6 +5,7 @@ struct BowlSeasonExplainerSheet: View {
   @Environment(AppState.self) private var appState
   @Environment(\.dismiss) private var dismiss
   @Environment(\.themePalette) private var theme
+  @State private var didRecordSeen = false
 
   private var content: BowlSeasonExplainer.Content {
     let rules = appState.groupService.selectedGroup?.rules ?? .default
@@ -48,7 +49,7 @@ struct BowlSeasonExplainerSheet: View {
           }
 
           PrimaryButton(title: content.ctaTitle) {
-            completeDismiss()
+            dismiss()
           }
           .padding(.top, PickemsSpacing.sm)
         }
@@ -59,11 +60,14 @@ struct BowlSeasonExplainerSheet: View {
       .navigationTitle(BowlSeasonExplainer.sheetNavigationTitle)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close") { completeDismiss() }
+          Button("Close") { dismiss() }
         }
       }
     }
     .presentationDetents([.medium, .large])
+    .onDisappear {
+      recordSeenIfNeeded()
+    }
   }
 
   private func explainerCard(title: String, body: String) -> some View {
@@ -87,11 +91,9 @@ struct BowlSeasonExplainerSheet: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func completeDismiss() {
-    if markSeenOnDismiss, let userId = appState.currentUserId {
-      let seasonYear = CFBBowlSeason.canonicalSeasonYear()
-      BowlSeasonExplainer.markSeen(userId: userId, seasonYear: seasonYear)
-    }
-    dismiss()
+  private func recordSeenIfNeeded() {
+    guard markSeenOnDismiss, !didRecordSeen, let userId = appState.currentUserId else { return }
+    didRecordSeen = true
+    BowlSeasonExplainer.markSeenForCurrentSeason(userId: userId)
   }
 }
