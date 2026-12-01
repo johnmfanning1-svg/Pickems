@@ -761,6 +761,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
           && request.resource.data.read is bool
           && request.resource.data.read == true
+          && request.resource.data.readAt is timestamp
           && request.resource.data.type == resource.data.type
           && request.resource.data.prefType == resource.data.prefType
           && request.resource.data.title == resource.data.title

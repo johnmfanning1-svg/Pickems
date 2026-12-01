@@ -4,6 +4,7 @@ import { logger } from "firebase-functions";
 import { shouldSendDeadlinePush, type DeadlinePushType, type MemberPushPrefFields } from "./deadlinePushPrefs";
 import { buildPushMessage, type PushPresentation } from "./pushAlert";
 import {
+  deliverPushAndRecordHistory,
   recordNotificationHistory,
   shouldRecordNotificationHistory,
 } from "./notificationHistory";
@@ -40,30 +41,31 @@ export async function sendToUser(
       return true;
     }
 
-    if (shouldRecordNotificationHistory(type, userData, memberPrefs)) {
-      await recordNotificationHistory({
-        userId,
-        title,
-        body,
-        prefType: type,
-        extra,
-        presentation,
-      });
-    }
+    const historyInput = shouldRecordNotificationHistory(type, userData, memberPrefs)
+      ? { userId, title, body, prefType: type, extra, presentation }
+      : null;
 
     if (decision.action === "skip") {
+      if (historyInput) {
+        await recordNotificationHistory(historyInput);
+      }
       logger.info("push skipped", { userId, type, reason: decision.reason, groupId: extra.groupId });
       return true;
     }
 
-    await getMessaging().send(
-      buildPushMessage({
-        token: decision.token,
-        title,
-        body,
-        data: { ...extra, type: presentation?.payloadType ?? type },
-        presentation,
-      })
+    await deliverPushAndRecordHistory(
+      async () => {
+        await getMessaging().send(
+          buildPushMessage({
+            token: decision.token,
+            title,
+            body,
+            data: { ...extra, type: presentation?.payloadType ?? type },
+            presentation,
+          })
+        );
+      },
+      historyInput ? () => recordNotificationHistory(historyInput) : null
     );
     return true;
   } catch (err) {

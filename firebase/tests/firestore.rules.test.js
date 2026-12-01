@@ -362,6 +362,12 @@ describe("alert center", () => {
     );
     await assertFails(
       updateDoc(doc(ownerDb, "users", MEMBER, "notifications", "n1"), {
+        read: true,
+        readAt: "not-a-timestamp",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(ownerDb, "users", MEMBER, "notifications", "n1"), {
         title: "tampered",
       })
     );

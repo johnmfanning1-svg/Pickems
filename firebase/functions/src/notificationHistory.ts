@@ -134,3 +134,18 @@ export async function recordNotificationHistory(input: NotificationHistoryInput)
     });
   }
 }
+
+/** Run FCM send and history write in parallel so a slow history write never blocks push. */
+export async function deliverPushAndRecordHistory(
+  sendPush: () => Promise<void>,
+  recordHistory: (() => Promise<void>) | null
+): Promise<void> {
+  if (!recordHistory) {
+    await sendPush();
+    return;
+  }
+  const results = await Promise.allSettled([sendPush(), recordHistory()]);
+  if (results[0].status === "rejected") {
+    throw results[0].reason;
+  }
+}

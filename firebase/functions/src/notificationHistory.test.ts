@@ -3,6 +3,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import {
   NOTIFICATION_HISTORY_RETENTION_DAYS,
   buildNotificationHistoryPayload,
+  deliverPushAndRecordHistory,
   isNotificationHistoryDenied,
   notificationExpireAt,
   sanitizeNotificationDocId,
@@ -111,5 +112,48 @@ describe("notification history helpers", () => {
     });
     expect((data.title as string).length).toBeLessThanOrEqual(200);
     expect((data.body as string).length).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("deliverPushAndRecordHistory", () => {
+  it("starts push without waiting for a slow history write to finish", async () => {
+    let pushFinished = false;
+    let releaseHistory: (() => void) | undefined;
+    const historyBlocked = new Promise<void>((resolve) => {
+      releaseHistory = resolve;
+    });
+
+    const sendPush = async () => {
+      pushFinished = true;
+    };
+    const recordHistory = async () => {
+      await historyBlocked;
+    };
+
+    const deliverPromise = deliverPushAndRecordHistory(sendPush, recordHistory);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(pushFinished).toBe(true);
+
+    releaseHistory!();
+    await deliverPromise;
+  });
+
+  it("still throws when push fails even if history succeeds", async () => {
+    await expect(
+      deliverPushAndRecordHistory(
+        async () => {
+          throw new Error("fcm down");
+        },
+        async () => undefined
+      )
+    ).rejects.toThrow("fcm down");
+  });
+
+  it("skips history when recordHistory is null", async () => {
+    let sent = false;
+    await deliverPushAndRecordHistory(async () => {
+      sent = true;
+    }, null);
+    expect(sent).toBe(true);
   });
 });
