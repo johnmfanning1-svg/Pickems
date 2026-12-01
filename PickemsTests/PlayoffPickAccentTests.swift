@@ -9,9 +9,12 @@ struct PlayoffPickAccentTests {
     private func hexClose(_ actual: String, _ expected: String, tolerance: Int = 1) -> Bool {
         let a = ColorContrast.RGB.from(hex: actual)
         let e = ColorContrast.RGB.from(hex: expected)
-        let ar = (Int(a.r * 255), Int(a.g * 255), Int(a.b * 255))
-        let er = (Int(e.r * 255), Int(e.g * 255), Int(e.b * 255))
-        return zip(ar, er).allSatisfy { abs($0 - $1) <= tolerance }
+        let channels = [
+            (Int(a.r * 255), Int(e.r * 255)),
+            (Int(a.g * 255), Int(e.g * 255)),
+            (Int(a.b * 255), Int(e.b * 255))
+        ]
+        return channels.allSatisfy { abs($0.0 - $0.1) <= tolerance }
     }
 
     @Test func oregonResolvesLightenedGreenNotYellow() {
