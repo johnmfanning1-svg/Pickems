@@ -751,6 +751,53 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
       allow create, update, delete: if isSignedIn() && request.auth.uid == userId;
+
+      // Per-user notification inbox (written by Cloud Functions only).
+      match /notifications/{notificationId} {
+        allow read: if isSignedIn() && request.auth.uid == userId;
+        allow create, delete: if false;
+        allow update: if isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+          && request.resource.data.read is bool
+          && request.resource.data.read == true
+          && request.resource.data.readAt is timestamp
+          && request.resource.data.type == resource.data.type
+          && request.resource.data.prefType == resource.data.prefType
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.body == resource.data.body
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (!resource.data.keys().hasAny(['subtitle'])
+              || request.resource.data.subtitle == resource.data.subtitle)
+          && (!resource.data.keys().hasAny(['groupId'])
+              || request.resource.data.groupId == resource.data.groupId)
+          && (!resource.data.keys().hasAny(['weekId'])
+              || request.resource.data.weekId == resource.data.weekId)
+          && (!resource.data.keys().hasAny(['gameId'])
+              || request.resource.data.gameId == resource.data.gameId)
+          && (!resource.data.keys().hasAny(['deepLink'])
+              || request.resource.data.deepLink == resource.data.deepLink)
+          && (!resource.data.keys().hasAny(['result'])
+              || request.resource.data.result == resource.data.result)
+          && (!resource.data.keys().hasAny(['expireAt'])
+              || request.resource.data.expireAt == resource.data.expireAt);
+      }
+
+      match /appMessageReads/{messageId} {
+        allow read: if isSignedIn() && request.auth.uid == userId;
+        allow create, update: if isSignedIn()
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['readAt'])
+          && request.resource.data.readAt is timestamp;
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    // Admin-authored in-app announcements (not appConfig/live).
+    match /appMessages/{messageId} {
+      allow read: if isSignedIn()
+        && resource.data.published == true;
+      allow write: if isSuperAdmin();
     }
 
     // Unique nickname / handle reservations (doc id = lowercase normalized display name).
