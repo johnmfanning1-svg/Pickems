@@ -59,49 +59,21 @@ struct GamePickRow: View {
         return result != .pending
     }
 
+    private var isPlayoffGame: Bool {
+        game.isPlayoff == true
+    }
+
     var body: some View {
-        PickemsCard(
-            padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
-        ) {
-            VStack(spacing: PickemsSpacing.xs) {
-                HStack {
-                    teamButton(
-                        teamId: game.awayTeamId,
-                        name: game.awayTeamAbbreviation,
-                        logo: game.awayTeamLogoURL,
-                        rank: resolvedAwayRank,
-                        caption: "Away"
-                    )
-                    centerColumn
-                    teamButton(
-                        teamId: game.homeTeamId,
-                        name: game.homeTeamAbbreviation,
-                        logo: game.homeTeamLogoURL,
-                        rank: resolvedHomeRank,
-                        caption: "Home"
-                    )
+        Group {
+            if isPlayoffGame {
+                PlayoffCardChrome(eventNote: game.eventNote) {
+                    pickRowContent
                 }
-
-                metaRow
-
-                if showConfidenceToggle {
-                    Button {
-                        onConfidenceToggle?()
-                    } label: {
-                        Label(
-                            isConfidence ? "Confidence pick (2x)" : "Make confidence pick",
-                            systemImage: isConfidence ? "bolt.circle.fill" : "bolt.circle"
-                        )
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(isConfidence ? theme.accent : PickemsColors.textSecondary)
-                    }
-                    .disabled(isDisabled)
-                }
-
-                if let lockedCaption {
-                    Label(lockedCaption, systemImage: "lock.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(PickemsColors.textSecondary)
+            } else {
+                PickemsCard(
+                    padding: EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
+                ) {
+                    pickRowContent
                 }
             }
         }
@@ -118,6 +90,50 @@ struct GamePickRow: View {
         }
         .onChange(of: watch) { old, new in
             celebrateIfNeeded(from: old, to: new)
+        }
+    }
+
+    private var pickRowContent: some View {
+        VStack(spacing: PickemsSpacing.xs) {
+            HStack {
+                teamButton(
+                    teamId: game.awayTeamId,
+                    name: game.awayTeamAbbreviation,
+                    logo: game.awayTeamLogoURL,
+                    rank: resolvedAwayRank,
+                    caption: "Away"
+                )
+                centerColumn
+                teamButton(
+                    teamId: game.homeTeamId,
+                    name: game.homeTeamAbbreviation,
+                    logo: game.homeTeamLogoURL,
+                    rank: resolvedHomeRank,
+                    caption: "Home"
+                )
+            }
+
+            metaRow
+
+            if showConfidenceToggle {
+                Button {
+                    onConfidenceToggle?()
+                } label: {
+                    Label(
+                        isConfidence ? "Confidence pick (2x)" : "Make confidence pick",
+                        systemImage: isConfidence ? "bolt.circle.fill" : "bolt.circle"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isConfidence ? theme.accent : PickemsColors.textSecondary)
+                }
+                .disabled(isDisabled)
+            }
+
+            if let lockedCaption {
+                Label(lockedCaption, systemImage: "lock.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PickemsColors.textSecondary)
+            }
         }
     }
 
@@ -227,6 +243,29 @@ struct GamePickRow: View {
         GamePickRowPresentation.resolvedSelectedTeamId(selectedTeamId)
     }
 
+    private func pickAccent(for teamId: String) -> Color {
+        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+    }
+
+    private func checkmarkFill(for teamId: String) -> Color {
+        guard isPlayoffGame else { return theme.accent }
+        let rgb = PlayoffPickAccent.resolvedRGB(forTeamId: teamId)
+        return ColorContrast.onAccent(for: rgb).color
+    }
+
+    @ViewBuilder
+    private func checkmarkIcon(teamId: String, accent: Color) -> some View {
+        let icon = Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 14, weight: .semibold))
+        if isPlayoffGame {
+            icon
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(checkmarkFill(for: teamId), accent)
+        } else {
+            icon.foregroundStyle(theme.accent)
+        }
+    }
+
     private func teamButton(
         teamId: String,
         name: String,
@@ -235,6 +274,7 @@ struct GamePickRow: View {
         caption: String
     ) -> some View {
         let isSelected = resolvedSelectedTeamId == teamId
+        let accent = pickAccent(for: teamId)
         let access = GamePickRowPresentation.teamAccessibility(
             caption: caption,
             abbreviation: name,
@@ -267,17 +307,19 @@ struct GamePickRow: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .background {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? theme.accent.opacity(0.22) : Color.clear)
+                    .fill(
+                        isSelected
+                            ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)
+                            : Color.clear
+                    )
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? theme.accent : Color.clear, lineWidth: 1.5)
+                    .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
             }
             .overlay(alignment: .topTrailing) {
                 if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(theme.accent)
+                    checkmarkIcon(teamId: teamId, accent: accent)
                         .padding(PickemsSpacing.xxs)
                         .accessibilityHidden(true)
                 }

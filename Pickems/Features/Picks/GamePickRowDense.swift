@@ -114,15 +114,19 @@ struct GamePickRowDense: View {
         GamePickRowPresentation.favoriteTeamId(game: game, showsSpread: showsSpread)
     }
 
+    private var isPlayoffGame: Bool {
+        game.isPlayoff == true
+    }
+
     var body: some View {
         Group {
             if dynamicTypeSize >= .xxxLarge {
                 ViewThatFits(in: .horizontal) {
-                    singleLine
-                    stacked
+                    denseRowContent(singleLine)
+                    denseRowContent(stacked)
                 }
             } else {
-                singleLine
+                denseRowContent(singleLine)
             }
         }
         .accessibilityElement(children: .contain)
@@ -183,6 +187,17 @@ struct GamePickRowDense: View {
         }
     }
 
+    @ViewBuilder
+    private func denseRowContent<Row: View>(_ row: Row) -> some View {
+        HStack(spacing: 0) {
+            if isPlayoffGame {
+                PlayoffDenseLeadingBar()
+            }
+            row
+        }
+        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame))
+    }
+
     private var singleLine: some View {
         HStack(spacing: 4) {
             matchup
@@ -231,6 +246,10 @@ struct GamePickRowDense: View {
             if favoriteTeamId != game.awayTeamId {
                 lineInfo
             }
+            if isPlayoffGame {
+                PlayoffSeal(size: 16)
+                    .layoutPriority(-1)
+            }
         }
     }
 
@@ -241,6 +260,28 @@ struct GamePickRowDense: View {
         }
     }
 
+    private func pickAccent(for teamId: String) -> Color {
+        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+    }
+
+    private func checkmarkFill(for teamId: String) -> Color {
+        guard isPlayoffGame else { return theme.accent }
+        return ColorContrast.onAccent(for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId)).color
+    }
+
+    @ViewBuilder
+    private func denseCheckmarkIcon(teamId: String, accent: Color) -> some View {
+        let icon = Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 12, weight: .semibold))
+        if isPlayoffGame {
+            icon
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(checkmarkFill(for: teamId), accent)
+        } else {
+            icon.foregroundStyle(theme.accent)
+        }
+    }
+
     private func teamPill(
         teamId: String,
         abbreviation: String,
@@ -248,6 +289,7 @@ struct GamePickRowDense: View {
         caption: String
     ) -> some View {
         let isSelected = resolvedSelectedTeamId == teamId
+        let accent = pickAccent(for: teamId)
         let access = GamePickRowPresentation.teamAccessibility(
             caption: caption,
             abbreviation: abbreviation,
@@ -290,18 +332,21 @@ struct GamePickRowDense: View {
                 .frame(minHeight: 44)
                 .foregroundStyle(PickemsColors.textPrimary)
                 .background(
-                    isSelected ? theme.accent.opacity(0.22) : Color.clear,
+                    isSelected
+                        ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)
+                        : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(isSelected ? theme.accent : PickemsColors.hairlineStrong, lineWidth: isSelected ? 1.5 : 1)
+                        .strokeBorder(
+                            isSelected ? accent : PickemsColors.hairlineStrong,
+                            lineWidth: isSelected ? 1.5 : 1
+                        )
                 )
                 .overlay(alignment: .topTrailing) {
                     if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(theme.accent)
+                        denseCheckmarkIcon(teamId: teamId, accent: accent)
                             .padding(.top, 1)
                             .padding(.trailing, 1)
                             .accessibilityHidden(true)
@@ -449,6 +494,81 @@ struct GamePickRowDense: View {
     ScrollView {
         DenseSlatePreview()
             .padding()
+    }
+    .pickemsScreenBackground()
+}
+
+#Preview("Playoff comfortable") {
+    let kickoff = Calendar.current.date(byAdding: .hour, value: 3, to: Date()) ?? Date()
+    let game = SlateGame(
+        id: "cfp-qf",
+        espnEventId: "cfp-qf",
+        homeTeamId: "333",
+        homeTeamName: "Alabama",
+        homeTeamAbbreviation: "ALA",
+        homeTeamLogoURL: nil,
+        awayTeamId: "2483",
+        awayTeamName: "Oregon",
+        awayTeamAbbreviation: "ORE",
+        awayTeamLogoURL: nil,
+        spread: 3.5,
+        spreadTeamId: "333",
+        kickoff: kickoff,
+        status: .scheduled,
+        homeScore: nil,
+        awayScore: nil,
+        winnerTeamId: nil,
+        isNeutralSite: true,
+        isPlayoff: true,
+        playoffRound: "quarterfinal",
+        eventNote: "CFP Quarterfinal · Rose Bowl"
+    )
+    return ScrollView {
+        GamePickRow(
+            game: game,
+            selectedTeamId: "2483",
+            showsSpread: true,
+            onSelect: { _ in }
+        )
+        .padding()
+    }
+    .pickemsScreenBackground()
+}
+
+#Preview("Playoff dense") {
+    let kickoff = Calendar.current.date(byAdding: .hour, value: 3, to: Date()) ?? Date()
+    let game = SlateGame(
+        id: "cfp-sf",
+        espnEventId: "cfp-sf",
+        homeTeamId: "213",
+        homeTeamName: "Penn State",
+        homeTeamAbbreviation: "PSU",
+        homeTeamLogoURL: nil,
+        awayTeamId: "333",
+        awayTeamName: "Alabama",
+        awayTeamAbbreviation: "ALA",
+        awayTeamLogoURL: nil,
+        spread: 1.5,
+        spreadTeamId: "333",
+        kickoff: kickoff,
+        status: .scheduled,
+        homeScore: nil,
+        awayScore: nil,
+        winnerTeamId: nil,
+        isNeutralSite: true,
+        isPlayoff: true,
+        eventNote: "CFP Semifinal"
+    )
+    return ScrollView {
+        DensePreviewContainer {
+            GamePickRowDense(
+                game: game,
+                selectedTeamId: "213",
+                showsSpread: true,
+                onSelect: { _ in }
+            )
+        }
+        .padding()
     }
     .pickemsScreenBackground()
 }
