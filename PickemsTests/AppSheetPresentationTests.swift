@@ -54,6 +54,33 @@ struct AppSheetPresentationTests {
         #expect(presented == .stayOnTime)
     }
 
+    @Test func bowlSeasonExplainerIdlePolicyKeepsAnOpenSheet() {
+        let kept = AppSheetRouting.nextPresented(
+            current: .stayOnTime,
+            incoming: .bowlSeasonExplainer(markSeenOnDismiss: true),
+            policy: .ifIdle
+        )
+        #expect(kept == .stayOnTime)
+    }
+
+    @Test func bowlSeasonExplainerIdlePolicyPresentsWhenIdle() {
+        let presented = AppSheetRouting.nextPresented(
+            current: nil,
+            incoming: .bowlSeasonExplainer(markSeenOnDismiss: true),
+            policy: .ifIdle
+        )
+        #expect(presented == .bowlSeasonExplainer(markSeenOnDismiss: true))
+    }
+
+    @Test func bowlSeasonExplainerReplacePolicySwapsSheet() {
+        let next = AppSheetRouting.nextPresented(
+            current: .joinGroup,
+            incoming: .bowlSeasonExplainer(markSeenOnDismiss: false),
+            policy: .replace
+        )
+        #expect(next == .bowlSeasonExplainer(markSeenOnDismiss: false))
+    }
+
     @Test func takenIdsIncludeSlateAndNominations() {
         let ids = GameBrowseTakenIds.make(
             nominationEventIds: ["e1", "e2"],

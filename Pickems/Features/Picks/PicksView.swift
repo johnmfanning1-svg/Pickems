@@ -99,6 +99,10 @@ struct PicksView: View {
             picksExpanded = appState.focusedGameId != nil
             reobservePicks(weekId: newWeekId)
             viewModel.refreshNominationSubmissionState(appState: appState)
+            appState.scheduleBowlSeasonExplainer()
+        }
+        .onAppear {
+            appState.scheduleBowlSeasonExplainer()
         }
         .onChange(of: appState.focusedGameId) { _, gameId in
             if gameId != nil { picksExpanded = true }
@@ -126,6 +130,11 @@ struct PicksView: View {
                 ) { week in
                     selectWeek(week)
                 }
+            }
+
+            if kind == .pickems, showsBowlSeasonExplainerLink {
+                BowlSeasonExplainerButton()
+                    .padding(.horizontal)
             }
 
             if let week = workspaceWeek {
@@ -251,6 +260,15 @@ struct PicksView: View {
             return weeks.filter { !appState.groupService.isFutureWeek($0) }
         }
         return weeks
+    }
+
+    private var showsBowlSeasonExplainerLink: Bool {
+        guard let rules = appState.groupService.selectedGroup?.rules else { return false }
+        return BowlSeasonExplainer.showsReopenControl(
+            rules: rules,
+            referenceWeek: workspaceWeek,
+            currentWeek: appState.groupService.currentWeek
+        )
     }
 
     private var workspaceWeek: WeekSummary? {

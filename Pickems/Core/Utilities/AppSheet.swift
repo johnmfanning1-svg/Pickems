@@ -20,6 +20,7 @@ enum AppSheet: Identifiable, Equatable {
     case notificationSettings
     case deleteAccount
     case stayOnTime
+    case bowlSeasonExplainer(markSeenOnDismiss: Bool)
     case coverMoment(gameLabel: String, resultTitle: String, recordText: String, rankText: String)
     /// One slate game opened from a game-final or single no-pick notification.
     case gameDetail(gameId: String)
@@ -36,6 +37,8 @@ enum AppSheet: Identifiable, Equatable {
         case .notificationSettings: return "notificationSettings"
         case .deleteAccount: return "deleteAccount"
         case .stayOnTime: return "stayOnTime"
+        case .bowlSeasonExplainer(let markSeen):
+            return "bowlSeasonExplainer.\(markSeen)"
         case .coverMoment(let game, let result, _, _):
             return "coverMoment.\(game).\(result)"
         case .gameDetail(let gameId):

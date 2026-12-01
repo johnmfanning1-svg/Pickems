@@ -89,6 +89,8 @@ struct AppSheetHostModifier: ViewModifier {
             DeleteAccountConfirmSheet()
         case .stayOnTime:
             StayOnTimeSheet()
+        case .bowlSeasonExplainer(let markSeenOnDismiss):
+            BowlSeasonExplainerSheet(markSeenOnDismiss: markSeenOnDismiss)
         case .coverMoment(let gameLabel, let resultTitle, let recordText, let rankText):
             CoverMomentView(
                 gameLabel: gameLabel,

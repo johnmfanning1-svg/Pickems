@@ -184,6 +184,7 @@ final class AppState {
         // Defer so RootView can leave onboarding and any auth sheets can dismiss first.
         scheduleFavoriteTeamPrompt()
         scheduleNotificationOnboarding()
+        scheduleBowlSeasonExplainer()
 
         guard generation == authReadyGeneration else {
             AppLog.info(AppLog.session, "onAuthStateReady superseded after notifications", metadata: [
