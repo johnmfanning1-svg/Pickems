@@ -46,7 +46,15 @@ struct HomeView: View {
                 ToolbarItem(placement: .principal) {
                     groupTitleMenu
                 }
-                HelpToolbarItem(topic: homeHelpTopic)
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 12) {
+                        AlertCenterToolbarButton(unreadCount: appState.alertCenterService.unreadCount) {
+                            appState.present(.alertCenter)
+                        }
+                        HelpToolbarButton(topic: homeHelpTopic)
+                    }
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
             .pickemsRefreshable(isRefreshing: $isRefreshing) {
                 await viewModel.refresh(appState: appState, showLoading: viewModel.liveGames.isEmpty, forceRefresh: true)

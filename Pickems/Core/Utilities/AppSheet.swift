@@ -24,6 +24,7 @@ enum AppSheet: Identifiable, Equatable {
     case coverMoment(gameLabel: String, resultTitle: String, recordText: String, rankText: String)
     /// One slate game opened from a game-final or single no-pick notification.
     case gameDetail(gameId: String)
+    case alertCenter
 
     var id: String {
         switch self {
@@ -43,6 +44,8 @@ enum AppSheet: Identifiable, Equatable {
             return "coverMoment.\(game).\(result)"
         case .gameDetail(let gameId):
             return "gameDetail.\(gameId)"
+        case .alertCenter:
+            return "alertCenter"
         }
     }
 }

@@ -1,0 +1,260 @@
+import Foundation
+import FirebaseFirestore
+
+/// In-app Alert Center sections: admin announcements vs push history.
+enum AlertCenterSection: String, CaseIterable, Identifiable, Sendable {
+    case appMessages = "App Messages"
+    case notifications = "Notifications"
+
+    var id: String { rawValue }
+
+    var emptyTitle: String {
+        switch self {
+        case .appMessages: return "No announcements yet"
+        case .notifications: return "No alerts yet"
+        }
+    }
+
+    var emptyMessage: String {
+        switch self {
+        case .appMessages:
+            return "Product updates and news from the Pickems team will appear here."
+        case .notifications:
+            return "Deadline reminders, game results, and lead alerts you were eligible for show up here."
+        }
+    }
+}
+
+/// Broadcast announcement from `appMessages/{id}`.
+struct AppMessage: Identifiable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let body: String
+    let publishedAt: Date
+    let minBuild: Int?
+    let maxBuild: Int?
+    let deepLink: String?
+    let expiresAt: Date?
+}
+
+/// Server-written push log at `users/{uid}/notifications/{id}`.
+struct InboxNotification: Identifiable, Equatable, Sendable {
+    let id: String
+    let type: String
+    let prefType: String?
+    let title: String
+    let body: String
+    let subtitle: String?
+    let groupId: String?
+    let weekId: String?
+    let gameId: String?
+    let deepLink: String?
+    let result: String?
+    let createdAt: Date
+    let read: Bool
+
+    var isUnread: Bool { !read }
+}
+
+enum AlertCenterLogic {
+    /// v1: league chat pushes are not inbox rows (chat is the thread).
+    static let notificationDenylist: Set<String> = ["chat_message"]
+
+    static func isNotificationVisible(_ type: String) -> Bool {
+        !notificationDenylist.contains(type)
+    }
+
+    /// Hides outside optional build window and after `expiresAt`.
+    static func isMessageVisible(
+        _ message: AppMessage,
+        currentBuild: Int,
+        now: Date = Date()
+    ) -> Bool {
+        if let expiresAt = message.expiresAt, expiresAt < now { return false }
+        if let min = message.minBuild, currentBuild < min { return false }
+        if let max = message.maxBuild, currentBuild > max { return false }
+        return true
+    }
+
+    /// Brand-new accounts should not see a backlog as unread.
+    static func isAppMessageUnread(
+        _ message: AppMessage,
+        userCreatedAt: Date,
+        readMessageIds: Set<String>
+    ) -> Bool {
+        if readMessageIds.contains(message.id) { return false }
+        if message.publishedAt < userCreatedAt { return false }
+        return true
+    }
+
+    static func visibleAppMessages(
+        _ messages: [AppMessage],
+        currentBuild: Int,
+        userCreatedAt: Date,
+        readMessageIds: Set<String>,
+        now: Date = Date()
+    ) -> [AppMessage] {
+        messages
+            .filter { isMessageVisible($0, currentBuild: currentBuild, now: now) }
+            .sorted { $0.publishedAt > $1.publishedAt }
+    }
+
+    static func unreadAppMessageCount(
+        messages: [AppMessage],
+        currentBuild: Int,
+        userCreatedAt: Date,
+        readMessageIds: Set<String>,
+        now: Date = Date()
+    ) -> Int {
+        messages
+            .filter { isMessageVisible($0, currentBuild: currentBuild, now: now) }
+            .filter { isAppMessageUnread($0, userCreatedAt: userCreatedAt, readMessageIds: readMessageIds) }
+            .count
+    }
+
+    static func visibleNotifications(_ notifications: [InboxNotification]) -> [InboxNotification] {
+        notifications
+            .filter { isNotificationVisible($0.type) }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    static func unreadNotificationCount(_ notifications: [InboxNotification]) -> Int {
+        notifications
+            .filter { isNotificationVisible($0.type) }
+            .filter(\.isUnread)
+            .count
+    }
+
+    static func totalUnreadCount(
+        messages: [AppMessage],
+        notifications: [InboxNotification],
+        currentBuild: Int,
+        userCreatedAt: Date,
+        readMessageIds: Set<String>,
+        now: Date = Date()
+    ) -> Int {
+        unreadAppMessageCount(
+            messages: messages,
+            currentBuild: currentBuild,
+            userCreatedAt: userCreatedAt,
+            readMessageIds: readMessageIds,
+            now: now
+        ) + unreadNotificationCount(notifications)
+    }
+
+    /// FCM-shaped payload for `DeepLinkRouter.parseNotification`.
+    static func userInfo(for notification: InboxNotification) -> [AnyHashable: Any] {
+        var info: [AnyHashable: Any] = [
+            "type": notification.type,
+            "title": notification.title,
+            "body": notification.body,
+        ]
+        if let pref = notification.prefType { info["prefType"] = pref }
+        if let groupId = notification.groupId { info["groupId"] = groupId }
+        if let weekId = notification.weekId { info["weekId"] = weekId }
+        if let gameId = notification.gameId { info["gameId"] = gameId }
+        if let deepLink = notification.deepLink { info["deepLink"] = deepLink }
+        if let result = notification.result { info["result"] = result }
+        return info
+    }
+
+    static func deepLinkAction(for notification: InboxNotification) -> DeepLinkAction? {
+        DeepLinkRouter.parseNotification(userInfo: userInfo(for: notification))
+    }
+
+    static func deepLinkAction(deepLinkString: String?) -> DeepLinkAction? {
+        guard let link = deepLinkString?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !link.isEmpty,
+              let url = URL(string: link)
+        else { return nil }
+        return DeepLinkRouter.parse(url: url)
+    }
+
+    static func notificationMarkReadPayload(at date: Date = Date()) -> [String: Any] {
+        [
+            "read": true,
+            "readAt": Timestamp(date: date),
+        ]
+    }
+
+    static func appMessageReadPayload(at date: Date = Date()) -> [String: Any] {
+        [
+            "readAt": Timestamp(date: date),
+        ]
+    }
+
+    static func appMessage(from snapshot: DocumentSnapshot) -> AppMessage? {
+        let data = snapshot.data() ?? [:]
+        guard let title = trimmedString(data["title"]),
+              let body = trimmedString(data["body"])
+        else { return nil }
+        let publishedAt = firestoreDate(data["publishedAt"])
+            ?? firestoreDate(data["createdAt"])
+            ?? Date.distantPast
+        return AppMessage(
+            id: snapshot.documentID,
+            title: title,
+            body: body,
+            publishedAt: publishedAt,
+            minBuild: positiveInt(data["minBuild"]),
+            maxBuild: positiveInt(data["maxBuild"]),
+            deepLink: trimmedString(data["deepLink"]),
+            expiresAt: firestoreDate(data["expiresAt"])
+        )
+    }
+
+    static func inboxNotification(from snapshot: DocumentSnapshot) -> InboxNotification? {
+        let data = snapshot.data() ?? [:]
+        guard let type = trimmedString(data["type"]),
+              let title = trimmedString(data["title"]),
+              let body = trimmedString(data["body"])
+        else { return nil }
+        let read = data["read"] as? Bool ?? false
+        let createdAt = firestoreDate(data["createdAt"]) ?? Date.distantPast
+        return InboxNotification(
+            id: snapshot.documentID,
+            type: type,
+            prefType: trimmedString(data["prefType"]),
+            title: title,
+            body: body,
+            subtitle: trimmedString(data["subtitle"]),
+            groupId: trimmedString(data["groupId"]),
+            weekId: trimmedString(data["weekId"]),
+            gameId: trimmedString(data["gameId"]),
+            deepLink: trimmedString(data["deepLink"]),
+            result: trimmedString(data["result"]),
+            createdAt: createdAt,
+            read: read
+        )
+    }
+
+    private static func trimmedString(_ value: Any?) -> String? {
+        switch value {
+        case let s as String:
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.isEmpty ? nil : t
+        default:
+            return nil
+        }
+    }
+
+    private static func positiveInt(_ value: Any?) -> Int? {
+        switch value {
+        case let n as Int where n > 0: return n
+        case let n as Int64 where n > 0: return Int(n)
+        case let n as Double where n > 0: return Int(n)
+        case let n as NSNumber where n.intValue > 0: return n.intValue
+        default:
+            return ForceUpdatePolicy.parseMinimumBuild(value)
+        }
+    }
+
+    private static func firestoreDate(_ value: Any?) -> Date? {
+        switch value {
+        case let ts as Timestamp: return ts.dateValue()
+        case let date as Date: return date
+        default:
+            return nil
+        }
+    }
+}
