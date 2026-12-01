@@ -3,6 +3,10 @@ import { getMessaging } from "firebase-admin/messaging";
 import { logger } from "firebase-functions";
 import { shouldSendDeadlinePush, type DeadlinePushType, type MemberPushPrefFields } from "./deadlinePushPrefs";
 import { buildPushMessage, type PushPresentation } from "./pushAlert";
+import {
+  recordNotificationHistory,
+  shouldRecordNotificationHistory,
+} from "./notificationHistory";
 import { isUnregisteredFcmTokenError, resolvePushDelivery } from "./pushDelivery";
 
 export type PushType = DeadlinePushType;
@@ -29,7 +33,24 @@ export async function sendToUser(
         .get();
       memberPrefs = memberSnap.data() as MemberPushPrefFields | undefined;
     }
-    const decision = resolvePushDelivery(snap.data(), type, memberPrefs);
+    const userData = snap.data();
+    const decision = resolvePushDelivery(userData, type, memberPrefs);
+    if (decision.action === "skip" && decision.reason === "pref_disabled") {
+      logger.info("push skipped", { userId, type, reason: decision.reason, groupId: extra.groupId });
+      return true;
+    }
+
+    if (shouldRecordNotificationHistory(type, userData, memberPrefs)) {
+      await recordNotificationHistory({
+        userId,
+        title,
+        body,
+        prefType: type,
+        extra,
+        presentation,
+      });
+    }
+
     if (decision.action === "skip") {
       logger.info("push skipped", { userId, type, reason: decision.reason, groupId: extra.groupId });
       return true;

@@ -283,6 +283,159 @@ describe("appConfig and adminAudit", () => {
   });
 });
 
+describe("alert center", () => {
+  it("exposes published app messages to signed-in clients only", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "appMessages", "pub1"), {
+        title: "Shipped",
+        body: "Alert Center is live.",
+        published: true,
+        createdAt: new Date(),
+        publishedAt: new Date(),
+      });
+      await setDoc(doc(db, "appMessages", "draft1"), {
+        title: "Draft",
+        body: "Not yet",
+        published: false,
+        createdAt: new Date(),
+      });
+    });
+
+    const memberDb = testEnv.authenticatedContext(MEMBER).firestore();
+    await assertSucceeds(getDoc(doc(memberDb, "appMessages", "pub1")));
+    await assertFails(getDoc(doc(memberDb, "appMessages", "draft1")));
+    await assertFails(
+      setDoc(doc(memberDb, "appMessages", "spam"), {
+        title: "nope",
+        body: "nope",
+        published: true,
+      })
+    );
+    await assertFails(deleteDoc(doc(memberDb, "appMessages", "pub1")));
+
+    const adminDb = adminCtx().firestore();
+    await assertSucceeds(
+      setDoc(doc(adminDb, "appMessages", "admin1"), {
+        title: "From ops",
+        body: "Hello",
+        published: true,
+        createdAt: serverTimestamp(),
+        publishedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(adminDb, "appMessages", "draft2"), {
+        title: "Draft",
+        body: "Hidden",
+        published: false,
+        createdAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it("keeps notification history server-written and limits client updates to read state", async () => {
+    const createdAt = new Date("2026-03-01T12:00:00.000Z");
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "users", MEMBER, "notifications", "n1"), {
+        type: "deadline_reminder",
+        prefType: "deadline_reminder",
+        title: "Locks soon",
+        body: "Pick before kickoff",
+        createdAt,
+        expireAt: new Date("2026-06-01T12:00:00.000Z"),
+        read: false,
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext(MEMBER).firestore();
+    await assertSucceeds(getDoc(doc(ownerDb, "users", MEMBER, "notifications", "n1")));
+    await assertSucceeds(
+      getDocs(collection(ownerDb, "users", MEMBER, "notifications"))
+    );
+    await assertSucceeds(
+      updateDoc(doc(ownerDb, "users", MEMBER, "notifications", "n1"), {
+        read: true,
+        readAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(ownerDb, "users", MEMBER, "notifications", "n1"), {
+        title: "tampered",
+      })
+    );
+    await assertFails(
+      setDoc(doc(ownerDb, "users", MEMBER, "notifications", "forged"), {
+        type: "game_final",
+        prefType: "game_final",
+        title: "Fake",
+        body: "Fake",
+        createdAt,
+        read: false,
+      })
+    );
+    await assertFails(deleteDoc(doc(ownerDb, "users", MEMBER, "notifications", "n1")));
+
+    const otherDb = testEnv.authenticatedContext(OTHER_MEMBER).firestore();
+    await assertFails(getDoc(doc(otherDb, "users", MEMBER, "notifications", "n1")));
+  });
+
+  it("lets owners manage only their appMessageReads receipts", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "appMessages", "m1"), {
+        title: "Hello",
+        body: "World",
+        published: true,
+        publishedAt: new Date(),
+        createdAt: new Date(),
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext(MEMBER).firestore();
+    await assertSucceeds(
+      setDoc(doc(ownerDb, "users", MEMBER, "appMessageReads", "m1"), {
+        readAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(ownerDb, "users", MEMBER, "appMessageReads", "m1"), {
+        readAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(ownerDb, "users", MEMBER, "appMessageReads", "m1")));
+    await assertFails(
+      setDoc(doc(ownerDb, "users", MEMBER, "appMessageReads", "m1"), {
+        readAt: serverTimestamp(),
+        extra: "nope",
+      })
+    );
+
+    const otherDb = testEnv.authenticatedContext(OTHER_MEMBER).firestore();
+    await assertFails(
+      setDoc(doc(otherDb, "users", MEMBER, "appMessageReads", "m1"), {
+        readAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it("denies unauthenticated access to alert center collections", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "appMessages", "pub2"), {
+        title: "Hi",
+        body: "There",
+        published: true,
+        publishedAt: new Date(),
+        createdAt: new Date(),
+      });
+    });
+
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anonDb, "appMessages", "pub2")));
+    await assertFails(getDoc(doc(anonDb, "users", MEMBER, "notifications", "n1")));
+  });
+});
+
 describe("support inbox", () => {
   it("keeps the public support inbox admin-only and function-written", async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
