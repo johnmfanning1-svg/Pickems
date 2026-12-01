@@ -7,6 +7,8 @@ import SwiftUI
 struct TeamMark: View {
     let logoURL: String?
     let abbreviation: String
+    /// Used for the standard ESPN NCAA logo CDN when `logoURL` is nil.
+    var teamId: String? = nil
     var rank: Int? = nil
     var size: CGFloat = 32
     /// When true and logo is missing, show abbreviation as the mark (live scoreboard style).
@@ -53,13 +55,22 @@ struct TeamMark: View {
         return abbreviation
     }
 
+    private var resolvedLogoURL: String? {
+        TeamDisplay.resolvedEspnTeamLogoURL(logoURL: logoURL, teamId: teamId)
+    }
+
     @ViewBuilder
     private var logoContent: some View {
-        if let logoURL, let url = URL(string: logoURL) {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                fallbackMark
+        if let resolvedLogoURL, let url = URL(string: resolvedLogoURL) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFit()
+                case .failure:
+                    fallbackMark
+                default:
+                    fallbackMark
+                }
             }
         } else if showsAbbreviationFallback {
             fallbackMark

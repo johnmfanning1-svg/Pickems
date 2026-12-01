@@ -254,6 +254,7 @@ struct GamePickRow: View {
                 TeamMark(
                     logoURL: logo,
                     abbreviation: name,
+                    teamId: teamId,
                     rank: rank,
                     size: 28,
                     showsAbbreviationFallback: false

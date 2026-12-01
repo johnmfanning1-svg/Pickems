@@ -83,4 +83,49 @@ describe("materializePickAllEligibleGames", () => {
     expect(payload.homeScore).toBeNull();
     expect(weekSet).toHaveBeenCalled();
   });
+
+  it("writes ESPN team logo URLs when present", async () => {
+    const withLogos: EspnEvent = {
+      ...sampleEvent("g2", 3_600_000),
+      competitions: [
+        {
+          competitors: [
+            {
+              id: "1",
+              homeAway: "home",
+              team: {
+                id: "1",
+                displayName: "Army",
+                abbreviation: "ARMY",
+                logo: "https://cdn.example/army.png",
+              },
+            },
+            {
+              id: "2",
+              homeAway: "away",
+              team: {
+                id: "2",
+                displayName: "Navy",
+                abbreviation: "NAVY",
+                logo: "https://cdn.example/navy.png",
+              },
+            },
+          ],
+          status: { type: { state: "pre" } },
+          odds: [{ spread: 0, homeTeamOdds: { favorite: true } }],
+        },
+      ],
+    };
+    await materializePickAllEligibleGames("g", "2026-W15", [withLogos], now);
+    const payload = gameSet.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.homeTeamLogoURL).toBe("https://cdn.example/army.png");
+    expect(payload.awayTeamLogoURL).toBe("https://cdn.example/navy.png");
+  });
+
+  it("falls back to ESPN NCAA CDN when logo missing", async () => {
+    await materializePickAllEligibleGames("g", "2026-W15", [sampleEvent("g3", 3_600_000)], now);
+    const payload = gameSet.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.homeTeamLogoURL).toBe("https://a.espncdn.com/i/teamlogos/ncaa/500/1.png");
+    expect(payload.awayTeamLogoURL).toBe("https://a.espncdn.com/i/teamlogos/ncaa/500/2.png");
+  });
 });

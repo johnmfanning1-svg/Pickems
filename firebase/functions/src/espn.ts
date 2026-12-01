@@ -209,3 +209,22 @@ export function slateGameNeedsWrite(
   if (parsed.awayScore != null && game.awayScore !== parsed.awayScore) return true;
   return false;
 }
+
+const ESPN_NCAA_TEAM_LOGO_BASE = "https://a.espncdn.com/i/teamlogos/ncaa/500";
+
+/** True when `id` is a positive base-10 integer (excludes bowl TBD placeholders like -1). */
+function isPositiveNumericTeamId(id: string): boolean {
+  if (!/^\d+$/.test(id)) return false;
+  const n = Number(id);
+  return Number.isSafeInteger(n) && n > 0;
+}
+
+/** ESPN logo href when present; otherwise the standard NCAA CDN URL for a positive numeric `team.id`.
+ * Keep in sync with `TeamDisplay.resolvedEspnTeamLogoURL` in iOS `TeamRankLookup.swift`. */
+export function resolveEspnTeamLogoUrl(team: { id: string; logo?: string }): string | null {
+  const logo = typeof team.logo === "string" ? team.logo.trim() : "";
+  if (logo) return logo;
+  const id = typeof team.id === "string" ? team.id.trim() : "";
+  if (isPositiveNumericTeamId(id)) return `${ESPN_NCAA_TEAM_LOGO_BASE}/${id}.png`;
+  return null;
+}

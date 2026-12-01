@@ -513,6 +513,7 @@ struct ScrimmageScoreCard: View {
             TeamMark(
                 logoURL: logo,
                 abbreviation: abbreviation,
+                teamId: teamId,
                 rank: nil,
                 size: 28,
                 showsAbbreviationFallback: false

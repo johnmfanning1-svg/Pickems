@@ -24,6 +24,30 @@ struct TeamRankLookupTests {
         #expect(merged.rank(for: "mich") == 12)
     }
 
+    @Test func resolvedEspnTeamLogoURLUsesExplicitHref() {
+        let url = TeamDisplay.resolvedEspnTeamLogoURL(
+            logoURL: "https://cdn.example/usc.png",
+            teamId: "30"
+        )
+        #expect(url == "https://cdn.example/usc.png")
+    }
+
+    @Test func resolvedEspnTeamLogoURLBuildsCdnForPositiveId() {
+        let url = TeamDisplay.resolvedEspnTeamLogoURL(logoURL: nil, teamId: "333")
+        #expect(url == "https://a.espncdn.com/i/teamlogos/ncaa/500/333.png")
+    }
+
+    @Test func resolvedEspnTeamLogoURLRejectsTbdPlaceholderIds() {
+        #expect(TeamDisplay.resolvedEspnTeamLogoURL(logoURL: nil, teamId: "-1") == nil)
+        #expect(TeamDisplay.resolvedEspnTeamLogoURL(logoURL: nil, teamId: "-2") == nil)
+    }
+
+    @Test func resolvedEspnTeamLogoURLRejectsNonNumericAndZero() {
+        #expect(TeamDisplay.resolvedEspnTeamLogoURL(logoURL: nil, teamId: "TBD") == nil)
+        #expect(TeamDisplay.resolvedEspnTeamLogoURL(logoURL: nil, teamId: nil) == nil)
+        #expect(TeamDisplay.resolvedEspnTeamLogoURL(logoURL: nil, teamId: "0") == nil)
+    }
+
     @Test func buildsFromLiveCards() {
         let card = ESPNLiveGameCard(
             id: "1",

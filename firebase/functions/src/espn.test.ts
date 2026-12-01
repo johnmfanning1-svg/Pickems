@@ -8,6 +8,7 @@ import {
   scoreboardURL,
   resolveSpreadTeamId,
   competitionEventNote,
+  resolveEspnTeamLogoUrl,
   type EspnEvent,
 } from "./espn";
 
@@ -230,5 +231,30 @@ describe("resolveSpreadTeamId", () => {
         spread: 7.5,
       })
     ).toBe("away");
+  });
+});
+
+describe("resolveEspnTeamLogoUrl", () => {
+  it("prefers ESPN logo href when set", () => {
+    expect(resolveEspnTeamLogoUrl({ id: "333", logo: "https://cdn.example/usc.png" })).toBe(
+      "https://cdn.example/usc.png"
+    );
+  });
+
+  it("builds NCAA CDN URL for positive numeric team ids", () => {
+    expect(resolveEspnTeamLogoUrl({ id: "333" })).toBe(
+      "https://a.espncdn.com/i/teamlogos/ncaa/500/333.png"
+    );
+  });
+
+  it("returns null for bowl TBD placeholder ids", () => {
+    expect(resolveEspnTeamLogoUrl({ id: "-1" })).toBeNull();
+    expect(resolveEspnTeamLogoUrl({ id: "-2" })).toBeNull();
+  });
+
+  it("returns null for non-numeric and empty ids", () => {
+    expect(resolveEspnTeamLogoUrl({ id: "TBD" })).toBeNull();
+    expect(resolveEspnTeamLogoUrl({ id: "" })).toBeNull();
+    expect(resolveEspnTeamLogoUrl({ id: "0" })).toBeNull();
   });
 });
