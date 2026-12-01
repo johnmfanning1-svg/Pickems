@@ -82,8 +82,10 @@ struct BowlSeasonExplainerTests {
 
   @Test func shouldAutoPresentFalseWhenSeen() {
     let defaults = isolatedDefaults()
-    BowlSeasonExplainer.markSeen(userId: "u1", seasonYear: 2026, defaults: defaults)
-    #expect(!BowlSeasonExplainer.shouldAutoPresent(autoContext(), defaults: defaults))
+    let now = catalogOpenDay
+    let seasonYear = CFBBowlSeason.canonicalSeasonYear(containing: now)
+    BowlSeasonExplainer.markSeen(userId: "u1", seasonYear: seasonYear, defaults: defaults)
+    #expect(!BowlSeasonExplainer.shouldAutoPresent(autoContext(now: now), defaults: defaults))
   }
 
   @Test func shouldAutoPresentFalseWithoutUserOrGroup() {

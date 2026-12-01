@@ -130,9 +130,6 @@ enum BowlSeasonExplainer {
 
     private static func introText(rules: GroupRules, settings: CFBBowlSeason.Settings) -> String {
         if rules.isBowlSeasonOnly || settings.isModeB {
-            if hasResolvedPool(settings) {
-                return "This league's postseason is one contest: Bowl Bonanza. You pick the bowl games on the slate, including the College Football Playoff as those games are added."
-            }
             return "This league's postseason is one contest: Bowl Bonanza. You pick the bowl games on the slate, including the College Football Playoff as those games are added."
         }
         if settings.includesSecondWeek {
