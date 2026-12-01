@@ -27,7 +27,8 @@ struct PlayoffSeal: View {
             }
             .stroke(Color(red: 0.91, green: 0.82, blue: 0.48), style: StrokeStyle(lineWidth: 2.85 * scale, lineCap: .round))
 
-            ForEach(stitchLines, id: \.self) { line in
+            ForEach(0..<stitchLines.count, id: \.self) { index in
+                let line = stitchLines[index]
                 Path { path in
                     path.move(to: line.start)
                     path.addLine(to: line.end)
