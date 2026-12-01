@@ -185,7 +185,12 @@ struct GroupRules: Codable, Equatable {
 
     /// Commissioner `bowlSeason` with bowl-only leagues forced to Mode B.
     var effectiveBowlSeason: CFBBowlSeason.Settings {
-        if isBowlSeasonOnly { return .modeBEveryBowlGame }
+        if isBowlSeasonOnly {
+            var settings = bowlSeason ?? .modeBEveryBowlGame
+            settings.mode = .modeB
+            settings.isEnabled = true
+            return settings
+        }
         return bowlSeason ?? .default
     }
 

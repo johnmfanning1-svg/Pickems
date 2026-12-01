@@ -85,7 +85,11 @@ enum CommissionerRulesSave {
         if dirty.latePickPenaltyWins { merged.latePickPenaltyWins = draftRules.latePickPenaltyWins }
         if dirty.tieBreaker { merged.tieBreaker = draftRules.tieBreaker }
         if dirty.allowConfidencePick { merged.allowConfidencePick = draftRules.allowConfidencePick }
-        if dirty.bowlSeason { merged.bowlSeason = draftRules.bowlSeason }
+        if dirty.bowlSeason {
+            merged.bowlSeason = CommissionerBowlPoolSupport.bowlSeasonForRulesWrite(
+                draftRules.effectiveBowlSeason
+            )
+        }
         if dirty.seasonScope {
             merged = CommissionerSeasonFormatSupport.rulesApplyingSeasonScopeChange(
                 from: liveRules.seasonScope,

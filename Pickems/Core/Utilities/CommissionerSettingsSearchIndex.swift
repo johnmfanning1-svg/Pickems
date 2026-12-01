@@ -35,6 +35,9 @@ enum CommissionerSettingsSearchIndex {
         case membersCoordinators
 
         case bowlSeason
+        case bowlPoolScope
+        case bowlPlayoff
+        case bowlPoolBowls
 
         case dangerCloseSeason
     }
@@ -291,6 +294,30 @@ enum CommissionerSettingsSearchIndex {
             destination: .category(.bowlSeason),
             visibleToCoordinator: false,
             terms: ["bowl", "bonanza", "cfp", "new year", "standings", "format", "mode"]
+        ),
+        CatalogEntry(
+            title: "Bowl Bonanza slate",
+            breadcrumb: "Bowl Season › Bowl Bonanza slate",
+            rowID: .bowlPoolScope,
+            destination: .category(.bowlSeason),
+            visibleToCoordinator: false,
+            terms: ["pool", "slate", "choose", "bowls", "every", "custom", "bonanza"]
+        ),
+        CatalogEntry(
+            title: "Playoff games",
+            breadcrumb: "Bowl Season › Playoff games",
+            rowID: .bowlPlayoff,
+            destination: .category(.bowlSeason),
+            visibleToCoordinator: false,
+            terms: ["playoff", "cfp", "championship", "semifinal", "quarterfinal", "all", "none"]
+        ),
+        CatalogEntry(
+            title: "Bowls in pool",
+            breadcrumb: "Bowl Season › Bowls in pool",
+            rowID: .bowlPoolBowls,
+            destination: .category(.bowlSeason),
+            visibleToCoordinator: false,
+            terms: ["bowls", "selected", "catalog", "boca", "frisco", "classic"]
         ),
 
         // Danger

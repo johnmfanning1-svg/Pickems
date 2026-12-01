@@ -476,6 +476,9 @@ struct CommissionerSettingsView: View {
                     rules: $rules,
                     canEditMode: appState.isCommissioner,
                     leagueWeeks: appState.groupService.commissionerAvailableWeeks,
+                    bowlSlateGames: bowlPoolSlateGames,
+                    anyMemberPickOnBowlWeek: anyMemberPickOnBowlWeek,
+                    bowlWeekDataObserved: bowlPoolWeekDataObserved,
                     highlightedSearchRow: searchHighlightRow
                 )
             }
@@ -1429,6 +1432,32 @@ struct CommissionerSettingsView: View {
         return "The whole slate locks at the earliest kickoff. Applies when the next week opens."
     }
 
+    private var bowlPoolSeasonYear: Int {
+        CommissionerBowlPoolSupport.inferredSeasonYear(
+            in: appState.groupService.commissionerAvailableWeeks,
+            fallback: seasonYearToClose
+        )
+    }
+
+    private var bowlPoolWeekDataObserved: Bool {
+        guard let bowlWeek = CommissionerBowlPoolSupport.resolveBowlAllWeek(
+            in: appState.groupService.commissionerAvailableWeeks,
+            seasonYear: bowlPoolSeasonYear
+        ) else { return true }
+        return appState.groupService.currentWeek?.id == bowlWeek.id
+            && appState.pickService.observedWeekId == bowlWeek.id
+    }
+
+    private var bowlPoolSlateGames: [SlateGame] {
+        guard bowlPoolWeekDataObserved else { return [] }
+        return appState.pickService.slateGames
+    }
+
+    private var anyMemberPickOnBowlWeek: Bool {
+        guard bowlPoolWeekDataObserved else { return false }
+        return appState.pickService.allPicks.contains { !$0.picks.isEmpty }
+    }
+
     /// Weeks to check for one in progress — the commissioner may be browsing another week.
     private var rollingCandidateWeeks: [WeekSummary] {
         let service = appState.groupService
@@ -1534,6 +1563,15 @@ struct CommissionerSettingsView: View {
 
     private func save() {
         let weeks = appState.groupService.availableWeeks
+        let dirty = CommissionerRulesSave.dirty(baseline: rulesBaseline, draft: currentDraftSnapshot)
+        if dirty.bowlSeason,
+           let poolError = CommissionerBowlPoolSupport.customPoolSaveError(
+               settings: rules.effectiveBowlSeason
+           ) {
+            identityError = poolError
+            PickemsHaptics.warning()
+            return
+        }
         let scopeGate = CommissionerSeasonFormatSupport.seasonScopeSwitchGate(
             live: rulesBaseline.rules.seasonScope,
             draft: rules.seasonScope,

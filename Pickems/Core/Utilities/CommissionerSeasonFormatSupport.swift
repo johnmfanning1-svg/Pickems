@@ -54,6 +54,9 @@ enum CommissionerSeasonFormatSupport {
         }
         let settings = rules.effectiveBowlSeason
         guard settings.isConfigured else { return "Off" }
+        if let poolLine = CommissionerBowlPoolSupport.hubPoolFragment(settings: settings) {
+            return "\(CFBBowlSeason.userFacingBowlWeekName) · \(poolLine)"
+        }
         let mode = settings.mode.commissionerLabel
         if settings.mode == .modeA, settings.includesSecondWeek {
             return "\(mode) · \(CFBBowlSeason.userFacingBowl2WeekName)"
@@ -65,9 +68,12 @@ enum CommissionerSeasonFormatSupport {
     static func normalizedRulesForSave(_ rules: GroupRules) -> GroupRules {
         guard rules.isBowlSeasonOnly else { return rules }
         var normalized = GroupRules.bowlSeasonOnly(base: rules)
-        var bowl = normalized.bowlSeason ?? .modeBEveryBowlGame
+        var bowl = rules.bowlSeason ?? .modeBEveryBowlGame
+        bowl.mode = .modeB
+        bowl.isEnabled = true
         bowl.countsTowardSeasonStandings = rules.bowlSeason?.countsTowardSeasonStandings
             ?? rules.effectiveBowlSeason.countsTowardSeasonStandings
+        bowl = CommissionerBowlPoolSupport.bowlSeasonForRulesWrite(bowl)
         normalized.bowlSeason = bowl
         return normalized
     }
