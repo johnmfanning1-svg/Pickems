@@ -1,5 +1,5 @@
 import { getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
-import type { EspnEvent } from "./espn";
+import { resolveEspnTeamLogoUrl, type EspnEvent } from "./espn";
 import { isEligibleEspnSelectionEvent } from "./shortSlate";
 import { PICK_ALL_ELIGIBLE_SLATE_SOURCE } from "./regularSeasonSpecialWeek";
 
@@ -66,11 +66,11 @@ export async function materializePickAllEligibleGames(
       homeTeamId: home.team.id,
       homeTeamName: home.team.displayName ?? "",
       homeTeamAbbreviation: home.team.abbreviation ?? "",
-      homeTeamLogoURL: null,
+      homeTeamLogoURL: resolveEspnTeamLogoUrl(home.team),
       awayTeamId: away.team.id,
       awayTeamName: away.team.displayName ?? "",
       awayTeamAbbreviation: away.team.abbreviation ?? "",
-      awayTeamLogoURL: null,
+      awayTeamLogoURL: resolveEspnTeamLogoUrl(away.team),
       spread: line.spread,
       spreadTeamId: line.spreadTeamId,
       kickoff: Timestamp.fromMillis(kickoffMs),

@@ -209,3 +209,14 @@ export function slateGameNeedsWrite(
   if (parsed.awayScore != null && game.awayScore !== parsed.awayScore) return true;
   return false;
 }
+
+const ESPN_NCAA_TEAM_LOGO_BASE = "https://a.espncdn.com/i/teamlogos/ncaa/500";
+
+/** ESPN logo href when present; otherwise the standard NCAA CDN URL for `team.id`. */
+export function resolveEspnTeamLogoUrl(team: { id: string; logo?: string }): string | null {
+  const logo = typeof team.logo === "string" ? team.logo.trim() : "";
+  if (logo) return logo;
+  const id = typeof team.id === "string" ? team.id.trim() : "";
+  if (id) return `${ESPN_NCAA_TEAM_LOGO_BASE}/${id}.png`;
+  return null;
+}
