@@ -62,7 +62,7 @@ struct AlertCenterTests {
 
     @Test func maxBuildHidesNewerBinaries() {
         let msg = message(maxBuild: 500)
-        #expect(AlertCenterLogic.isMessageVisible(msg, currentBuild: 501))
+        #expect(!AlertCenterLogic.isMessageVisible(msg, currentBuild: 501))
         #expect(AlertCenterLogic.isMessageVisible(msg, currentBuild: 500))
     }
 
