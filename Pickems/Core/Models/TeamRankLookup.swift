@@ -104,4 +104,19 @@ enum TeamDisplay {
     private static func marked(_ label: String, favored: Bool) -> String {
         favored ? "\(label)*" : label
     }
+
+    /// ESPN `logo` href when present; otherwise the NCAA CDN URL for a positive numeric team id.
+    /// Keep in sync with `resolveEspnTeamLogoUrl` in `firebase/functions/src/espn.ts`.
+    static func resolvedEspnTeamLogoURL(logoURL: String?, teamId: String?) -> String? {
+        if let logoURL, !logoURL.isEmpty {
+            return logoURL
+        }
+        guard let raw = teamId?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        guard let value = Int(raw), value > 0 else {
+            return nil
+        }
+        return "https://a.espncdn.com/i/teamlogos/ncaa/500/\(raw).png"
+    }
 }

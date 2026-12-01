@@ -56,27 +56,30 @@ struct TeamMark: View {
     }
 
     private var resolvedLogoURL: String? {
-        if let logoURL, !logoURL.isEmpty {
-            return logoURL
-        }
-        if let teamId, !teamId.isEmpty {
-            return "https://a.espncdn.com/i/teamlogos/ncaa/500/\(teamId).png"
-        }
-        return nil
+        TeamDisplay.resolvedEspnTeamLogoURL(logoURL: logoURL, teamId: teamId)
     }
 
     @ViewBuilder
     private var logoContent: some View {
         if let resolvedLogoURL, let url = URL(string: resolvedLogoURL) {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                fallbackMark
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFit()
+                case .failure:
+                    fallbackMark
+                default:
+                    fallbackMark
+                }
             }
         } else if showsAbbreviationFallback {
             fallbackMark
         } else {
-            fallbackMark
+            Image(systemName: "football.fill")
+                .resizable()
+                .scaledToFit()
+                .padding(size * 0.15)
+                .foregroundStyle(PickemsColors.textSecondary)
         }
     }
 
