@@ -105,10 +105,9 @@ enum CommissionerBowlPoolSupport {
     }
 
     static func hubPoolFragment(settings: CFBBowlSeason.Settings) -> String? {
-        guard settings.bowlPoolEnabled, settings.pool != nil else { return nil }
-        let count = CFBBowlPlayoff.resolveBowlPool(settings: settings)?.nonPlayoffEventIds.count ?? 0
-        let playoff = settings.pool?.playoffInclusion == .none ? "No CFP" : "CFP"
-        return "\(count) bowls · \(playoff)"
+        guard let pool = CFBBowlPlayoff.resolveBowlPool(settings: settings) else { return nil }
+        let playoff = pool.playoffInclusion == .none ? "No CFP" : "CFP"
+        return "\(pool.nonPlayoffEventIds.count) bowls · \(playoff)"
     }
 
     static func resolveBowlAllWeek(in weeks: [WeekSummary], seasonYear: Int = 2026) -> WeekSummary? {
