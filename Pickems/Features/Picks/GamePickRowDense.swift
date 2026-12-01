@@ -195,6 +195,7 @@ struct GamePickRowDense: View {
             }
             row
         }
+        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame))
     }
 
     private var singleLine: some View {

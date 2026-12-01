@@ -1,13 +1,5 @@
 import SwiftUI
 
-/// Shared playoff card color tokens (glass ink, gold stops).
-enum PlayoffChrome {
-    static let glassInk = ColorContrast.RGB.from(hex: "#0B0B0D")
-    static let goldHighlight = Color(red: 0.91, green: 0.82, blue: 0.48) // #E8D07A
-    static let goldMuted = Color(red: 0.65, green: 0.65, blue: 0.65) // #A6A6A6
-    static let pickFillOpacity = 0.25
-}
-
 enum PlayoffPickAccent {
     /// Glass card ink — contrast target for playoff pick strokes and checks.
     static let glassInk = PlayoffChrome.glassInk
@@ -40,9 +32,11 @@ enum PlayoffPickAccent {
             }
             if primary.luminance < nearBlackLuminance,
                let secondary,
-               isChromatic(secondary),
-               ColorContrast.contrastRatio(secondary, glassInk) >= ColorContrast.minimumAccentContrast {
-                return secondary
+               isChromatic(secondary) {
+                if ColorContrast.contrastRatio(secondary, glassInk) >= ColorContrast.minimumAccentContrast {
+                    return secondary
+                }
+                return lightenedUntilReadable(secondary, against: glassInk)
             }
             return lightenedUntilReadable(primary, against: glassInk)
         }

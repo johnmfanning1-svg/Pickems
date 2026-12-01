@@ -57,9 +57,11 @@ struct PlayoffPickAccentTests {
         #expect(resolved == PickemsSurfaces.dark.accent)
     }
 
-    @Test func primaryOnlyReadableReturnsPrimary() {
+    @Test func primaryOnlyUnreadableLightensPrimary() {
         let crimson = ColorContrast.RGB.from(hex: "#9E1B32")
+        #expect(ColorContrast.contrastRatio(crimson, glassInk) < ColorContrast.minimumAccentContrast)
         let lightened = PlayoffPickAccent.resolvedRGB(primary: crimson, secondary: nil)
+        #expect(lightened != crimson)
         #expect(ColorContrast.contrastRatio(lightened, glassInk) >= ColorContrast.minimumAccentContrast)
     }
 

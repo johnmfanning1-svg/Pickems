@@ -1,10 +1,22 @@
 import SwiftUI
 
+/// Maps the 64×64 playoff seal artwork into any square layout size.
+enum PlayoffSealLayout {
+    static let viewBox: CGFloat = 64
+    static let laceAxisX: CGFloat = 32
+    static let laceMidY: CGFloat = 32
+
+    static func map(x: CGFloat, y: CGFloat, size: CGFloat) -> CGPoint {
+        let scale = size / viewBox
+        return CGPoint(x: x * scale, y: y * scale)
+    }
+}
+
 /// Original V2 playoff mark: upright football with laces inside a gold ring (not an official CFP asset).
 struct PlayoffSeal: View {
     var size: CGFloat = 34
 
-    private var scale: CGFloat { size / 64 }
+    private var scale: CGFloat { size / PlayoffSealLayout.viewBox }
 
     var body: some View {
         ZStack {
@@ -21,25 +33,20 @@ struct PlayoffSeal: View {
                     style: StrokeStyle(lineWidth: 3.15 * scale, lineJoin: .round)
                 )
 
-            Path { path in
-                path.move(to: CGPoint(x: 32, y: 21.5))
-                path.addLine(to: CGPoint(x: 32, y: 42.5))
-            }
-            .stroke(Color(red: 0.91, green: 0.82, blue: 0.48), style: StrokeStyle(lineWidth: 2.85 * scale, lineCap: .round))
+            PlayoffSealLace()
+                .stroke(
+                    Color(red: 0.91, green: 0.82, blue: 0.48),
+                    style: StrokeStyle(lineWidth: 2.85 * scale, lineCap: .round)
+                )
 
-            ForEach(0..<stitchLines.count, id: \.self) { index in
-                let line = stitchLines[index]
-                Path { path in
-                    path.move(to: line.start)
-                    path.addLine(to: line.end)
-                }
+            PlayoffSealStitches()
                 .stroke(
                     Color(red: 0.91, green: 0.82, blue: 0.48),
                     style: StrokeStyle(lineWidth: 2.7 * scale, lineCap: .round)
                 )
-            }
         }
-        .frame(width: 64 * scale, height: 64 * scale)
+        .aspectRatio(1, contentMode: .fit)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
@@ -54,26 +61,22 @@ struct PlayoffSeal: View {
             endPoint: .bottomTrailing
         )
     }
+}
 
-    private var stitchLines: [(start: CGPoint, end: CGPoint)] {
-        [
-            (CGPoint(x: 27.4, y: 25.5), CGPoint(x: 36.6, y: 25.5)),
-            (CGPoint(x: 26.8, y: 32), CGPoint(x: 37.2, y: 32)),
-            (CGPoint(x: 27.4, y: 38.5), CGPoint(x: 36.6, y: 38.5))
-        ]
+private enum PlayoffSealPath {
+    static func point(x: CGFloat, y: CGFloat, in rect: CGRect) -> CGPoint {
+        let side = min(rect.width, rect.height)
+        let origin = CGPoint(x: rect.midX - side / 2, y: rect.midY - side / 2)
+        let mapped = PlayoffSealLayout.map(x: x, y: y, size: side)
+        return CGPoint(x: origin.x + mapped.x, y: origin.y + mapped.y)
     }
 }
 
 private struct PlayoffSealFootball: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let w = rect.width
-        let h = rect.height
-        let sx = w / 64
-        let sy = h / 64
-
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: x * sx, y: y * sy)
+            PlayoffSealPath.point(x: x, y: y, in: rect)
         }
 
         path.move(to: pt(32, 11.2))
@@ -82,6 +85,31 @@ private struct PlayoffSealFootball: Shape {
         path.addCurve(to: pt(12.6, 32), control1: pt(17.8, 47.8), control2: pt(12.6, 40.2))
         path.addCurve(to: pt(32, 11.2), control1: pt(12.6, 23.8), control2: pt(17.8, 16.2))
         path.closeSubpath()
+        return path
+    }
+}
+
+private struct PlayoffSealLace: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: PlayoffSealPath.point(x: 32, y: 21.5, in: rect))
+        path.addLine(to: PlayoffSealPath.point(x: 32, y: 42.5, in: rect))
+        return path
+    }
+}
+
+private struct PlayoffSealStitches: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            PlayoffSealPath.point(x: x, y: y, in: rect)
+        }
+        path.move(to: pt(27.4, 25.5))
+        path.addLine(to: pt(36.6, 25.5))
+        path.move(to: pt(26.8, 32))
+        path.addLine(to: pt(37.2, 32))
+        path.move(to: pt(27.4, 38.5))
+        path.addLine(to: pt(36.6, 38.5))
         return path
     }
 }
