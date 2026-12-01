@@ -8,11 +8,13 @@ struct CommissionerBowlSeasonSection: View {
     let leagueWeeks: [WeekSummary]
     let bowlSlateGames: [SlateGame]
     let anyMemberPickOnBowlWeek: Bool
+    let bowlWeekDataObserved: Bool
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
     @State private var pickCount: Int
     @State private var catalogRows: [CommissionerBowlPoolSupport.CatalogRow] = []
     @State private var catalogLoading = false
+    @State private var catalogError: String?
 
     init(
         group: PickemGroup,
@@ -21,6 +23,7 @@ struct CommissionerBowlSeasonSection: View {
         leagueWeeks: [WeekSummary] = [],
         bowlSlateGames: [SlateGame] = [],
         anyMemberPickOnBowlWeek: Bool = false,
+        bowlWeekDataObserved: Bool = true,
         highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil
     ) {
         self.group = group
@@ -29,6 +32,7 @@ struct CommissionerBowlSeasonSection: View {
         self.leagueWeeks = leagueWeeks
         self.bowlSlateGames = bowlSlateGames
         self.anyMemberPickOnBowlWeek = anyMemberPickOnBowlWeek
+        self.bowlWeekDataObserved = bowlWeekDataObserved
         self.highlightedSearchRow = highlightedSearchRow
         let settings = rules.wrappedValue.effectiveBowlSeason
         _pickCount = State(initialValue: settings.resolvedPickCount(rules: rules.wrappedValue))
@@ -57,28 +61,40 @@ struct CommissionerBowlSeasonSection: View {
         )
     }
 
+    private var catalogSeasonYear: Int {
+        CommissionerBowlPoolSupport.inferredSeasonYear(in: leagueWeeks)
+    }
+
     private func refreshPoolCatalogIfNeeded() async {
         guard showsPoolConfiguration else {
             catalogRows = []
+            catalogError = nil
             return
         }
         catalogLoading = true
+        catalogError = nil
         defer { catalogLoading = false }
         let syntheticWeek = CFBBowlSeason.makeWeekSummary(
-            id: CFBBowlSeason.weekId(seasonYear: 2026, slot: .bowlAll),
+            id: CFBBowlSeason.weekId(seasonYear: catalogSeasonYear, slot: .bowlAll),
             slot: .bowlAll,
             rules: rules,
             memberCount: group.memberCount
         )
         do {
-            let games = try await ESPNService.shared.fetchScoreboard(for: syntheticWeek)
-            let playoffIds = try await ESPNService.shared.playoffEventIds()
+            async let scoreboard = ESPNService.shared.fetchScoreboard(for: syntheticWeek)
+            async let playoffIds = ESPNService.shared.playoffEventIds()
+            let games = try await scoreboard
+            let ids = try await playoffIds
             catalogRows = CommissionerBowlPoolSupport.catalogRows(
                 games: games,
-                playoffEventIds: playoffIds
+                playoffEventIds: ids
             )
+            if catalogRows.isEmpty {
+                catalogError = nil
+            }
         } catch {
             catalogRows = []
+            catalogError = "Couldn't load the bowl schedule. Pull to refresh or try again."
         }
     }
 
@@ -86,11 +102,13 @@ struct CommissionerBowlSeasonSection: View {
         CommissionerBowlPoolSupport.editGate(
             weeks: leagueWeeks,
             slateGames: bowlSlateGames,
-            anyMemberPickOnBowlWeek: anyMemberPickOnBowlWeek
+            anyMemberPickOnBowlWeek: anyMemberPickOnBowlWeek,
+            bowlWeekDataObserved: bowlWeekDataObserved,
+            seasonYear: catalogSeasonYear
         )
     }
 
-  var body: some View {
+    var body: some View {
         Group {
             Section {
                 if isBowlSeasonOnly {
@@ -115,6 +133,7 @@ struct CommissionerBowlSeasonSection: View {
                                 editGate: poolEditGate,
                                 catalogRows: catalogRows,
                                 catalogLoading: catalogLoading,
+                                catalogError: catalogError,
                                 highlightedSearchRow: highlightedSearchRow
                             )
                         }
@@ -158,6 +177,7 @@ struct CommissionerBowlSeasonSection: View {
                 editGate: poolEditGate,
                 catalogRows: catalogRows,
                 catalogLoading: catalogLoading,
+                catalogError: catalogError,
                 highlightedSearchRow: highlightedSearchRow
             )
             seasonStandingsToggle

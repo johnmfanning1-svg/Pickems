@@ -120,6 +120,7 @@ struct CommissionerBowlPoolSupportTests {
             weeks: [week],
             slateGames: [kicked],
             anyMemberPickOnBowlWeek: false,
+            bowlWeekDataObserved: true,
             now: Date(timeIntervalSince1970: 10)
         )
         #expect(gate == .lockedAfterFirstKickoff)
@@ -137,9 +138,62 @@ struct CommissionerBowlPoolSupportTests {
         let gate = CommissionerBowlPoolSupport.editGate(
             weeks: [w],
             slateGames: [],
-            anyMemberPickOnBowlWeek: true
+            anyMemberPickOnBowlWeek: true,
+            bowlWeekDataObserved: true
         )
         #expect(gate == .lockedMemberPicksExist)
+    }
+
+    @Test func editGateFailsClosedWhenBowlWeekNotObserved() {
+        let week = CFBBowlSeason.makeWeekSummary(
+            id: "2026-BOWL",
+            slot: .bowlAll,
+            rules: .default,
+            memberCount: 4
+        )
+        var picking = week
+        picking.status = .picking
+        let gate = CommissionerBowlPoolSupport.editGate(
+            weeks: [picking],
+            slateGames: [],
+            anyMemberPickOnBowlWeek: false,
+            bowlWeekDataObserved: false
+        )
+        #expect(gate == .lockedBowlWeekNotObserved)
+        #expect(CommissionerBowlPoolSupport.editLockFooter(gate)?.contains("Open Bowl Bonanza") == true)
+    }
+
+    @Test func poolControlsEditableBeforeBowlWeekExists() {
+        let gate = CommissionerBowlPoolSupport.editGate(
+            weeks: [],
+            slateGames: [],
+            anyMemberPickOnBowlWeek: false,
+            bowlWeekDataObserved: true
+        )
+        #expect(gate == .lockedNoBowlWeekYet)
+        #expect(CommissionerBowlPoolSupport.poolControlsEditable(editGate: gate, canEdit: true))
+        #expect(CommissionerBowlPoolSupport.editLockFooter(gate) != nil)
+    }
+
+    @Test func customPoolSaveRejectsEmptyContest() {
+        var settings = CFBBowlSeason.Settings.modeBEveryBowlGame
+        settings.bowlPoolEnabled = true
+        settings.pool = CFBBowlPlayoff.PoolRules(nonPlayoffEventIds: [], playoffInclusion: .none)
+        #expect(CommissionerBowlPoolSupport.customPoolSaveError(settings: settings) != nil)
+        settings.pool?.playoffInclusion = .all
+        #expect(CommissionerBowlPoolSupport.customPoolSaveError(settings: settings) == nil)
+        settings.pool = CFBBowlPlayoff.PoolRules(nonPlayoffEventIds: ["boca"], playoffInclusion: .none)
+        #expect(CommissionerBowlPoolSupport.customPoolSaveError(settings: settings) == nil)
+    }
+
+    @Test func inferredSeasonYearUsesBowlWeek() {
+        let week = CFBBowlSeason.makeWeekSummary(
+            id: "2026-BOWL",
+            slot: .bowlAll,
+            rules: .default,
+            memberCount: 2
+        )
+        #expect(CommissionerBowlPoolSupport.inferredSeasonYear(in: [week]) == week.seasonYear)
     }
 
     @Test func hubPoolFragmentWhenCustom() {

@@ -7,6 +7,7 @@ struct CommissionerBowlPoolRows: View {
     let editGate: CommissionerBowlPoolSupport.EditGate
     let catalogRows: [CommissionerBowlPoolSupport.CatalogRow]
     let catalogLoading: Bool
+    var catalogError: String?
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
 
     private var poolBinding: Binding<CFBBowlPlayoff.PoolRules> {
@@ -25,7 +26,7 @@ struct CommissionerBowlPoolRows: View {
     }
 
     private var poolEditable: Bool {
-        canEdit && editGate == .editable
+        CommissionerBowlPoolSupport.poolControlsEditable(editGate: editGate, canEdit: canEdit)
     }
 
     var body: some View {
@@ -89,7 +90,7 @@ struct CommissionerBowlPoolRows: View {
         )
     }
 
-  @ViewBuilder
+    @ViewBuilder
     private var catalogHeader: some View {
         let count = selectedIds.count
         HStack {
@@ -102,12 +103,17 @@ struct CommissionerBowlPoolRows: View {
             }
         }
         .padding(.top, 12)
-        .commissionerSearchHighlight(.bowlPoolBows, active: highlightedSearchRow)
+        .commissionerSearchHighlight(.bowlPoolBowls, active: highlightedSearchRow)
     }
 
     @ViewBuilder
     private var catalogBody: some View {
-        if catalogLoading, catalogRows.isEmpty {
+        if let catalogError {
+            Text(catalogError)
+                .font(.caption)
+                .foregroundStyle(PickemsColors.warning)
+                .padding(.top, 6)
+        } else if catalogLoading, catalogRows.isEmpty {
             Text("Loading bowl schedule…")
                 .font(.caption)
                 .foregroundStyle(PickemsColors.textSecondary)

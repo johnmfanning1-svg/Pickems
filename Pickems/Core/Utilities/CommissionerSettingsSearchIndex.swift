@@ -37,7 +37,7 @@ enum CommissionerSettingsSearchIndex {
         case bowlSeason
         case bowlPoolScope
         case bowlPlayoff
-        case bowlPoolBows
+        case bowlPoolBowls
 
         case dangerCloseSeason
     }
@@ -314,7 +314,7 @@ enum CommissionerSettingsSearchIndex {
         CatalogEntry(
             title: "Bowls in pool",
             breadcrumb: "Bowl Season › Bowls in pool",
-            rowID: .bowlPoolBows,
+            rowID: .bowlPoolBowls,
             destination: .category(.bowlSeason),
             visibleToCoordinator: false,
             terms: ["bowls", "selected", "catalog", "boca", "frisco", "classic"]

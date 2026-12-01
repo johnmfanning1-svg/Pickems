@@ -5,6 +5,7 @@ enum CommissionerBowlPoolSupport {
     enum EditGate: Equatable {
         case editable
         case lockedNoBowlWeekYet
+        case lockedBowlWeekNotObserved
         case lockedMemberPicksExist
         case lockedAfterFirstKickoff
         case lockedWeekNotOpen
@@ -110,7 +111,17 @@ enum CommissionerBowlPoolSupport {
         return "\(pool.nonPlayoffEventIds.count) bowls · \(playoff)"
     }
 
-    static func resolveBowlAllWeek(in weeks: [WeekSummary], seasonYear: Int = 2026) -> WeekSummary? {
+    static func inferredSeasonYear(
+        in weeks: [WeekSummary],
+        fallback: Int = CFBBowlSeason.canonicalSeasonYear()
+    ) -> Int {
+        resolveBowlAllWeek(in: weeks, seasonYear: fallback)?.seasonYear ?? fallback
+    }
+
+    static func resolveBowlAllWeek(
+        in weeks: [WeekSummary],
+        seasonYear: Int = CFBBowlSeason.canonicalSeasonYear()
+    ) -> WeekSummary? {
         let targetId = CFBBowlSeason.weekId(seasonYear: seasonYear, slot: .bowlAll)
         if let week = weeks.first(where: { $0.id == targetId }) { return week }
         return weeks.first { CFBBowlSeason.slot(for: $0) == .bowlAll }
@@ -120,14 +131,21 @@ enum CommissionerBowlPoolSupport {
         weeks: [WeekSummary],
         slateGames: [SlateGame],
         anyMemberPickOnBowlWeek: Bool,
-        now: Date = Date()
+        bowlWeekDataObserved: Bool,
+        now: Date = Date(),
+        seasonYear: Int = CFBBowlSeason.canonicalSeasonYear()
     ) -> EditGate {
-        guard let bowlWeek = resolveBowlAllWeek(in: weeks) else { return .lockedNoBowlWeekYet }
+        guard let bowlWeek = resolveBowlAllWeek(in: weeks, seasonYear: seasonYear) else {
+            return .lockedNoBowlWeekYet
+        }
         switch bowlWeek.status {
         case .locked, .scored:
             return .lockedWeekNotOpen
         case .selection, .picking:
             break
+        }
+        if !bowlWeekDataObserved {
+            return .lockedBowlWeekNotObserved
         }
         if anyMemberPickOnBowlWeek { return .lockedMemberPicksExist }
         if slateGames.contains(where: { SelectionKickoffGate.hasKickedOff($0, now: now) }) {
@@ -136,10 +154,35 @@ enum CommissionerBowlPoolSupport {
         return .editable
     }
 
+    static func poolControlsEditable(editGate: EditGate, canEdit: Bool) -> Bool {
+        guard canEdit else { return false }
+        switch editGate {
+        case .editable, .lockedNoBowlWeekYet:
+            return true
+        case .lockedBowlWeekNotObserved, .lockedMemberPicksExist,
+             .lockedAfterFirstKickoff, .lockedWeekNotOpen:
+            return false
+        }
+    }
+
+    /// Reject saving a custom pool that would include no playable games.
+    static func customPoolSaveError(settings: CFBBowlSeason.Settings) -> String? {
+        guard settings.bowlPoolEnabled,
+              let pool = CFBBowlPlayoff.resolveBowlPool(settings: settings) else { return nil }
+        if pool.nonPlayoffEventIds.isEmpty, pool.playoffInclusion == .none {
+            return "Choose at least one bowl or set Playoff games to All before saving."
+        }
+        return nil
+    }
+
     static func editLockFooter(_ gate: EditGate) -> String? {
         switch gate {
-        case .editable, .lockedNoBowlWeekYet:
+        case .editable:
             return nil
+        case .lockedNoBowlWeekYet:
+            return "You can choose bowls and playoff options now. They apply once Bowl Bonanza appears on the schedule."
+        case .lockedBowlWeekNotObserved:
+            return "Open Bowl Bonanza to edit the pool."
         case .lockedMemberPicksExist:
             return "Someone has already picked in Bowl Bonanza — the pool can't change."
         case .lockedAfterFirstKickoff:
