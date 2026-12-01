@@ -54,7 +54,8 @@ set -e
 # Bowl pool PR B: CFP/pool helper + settings encode tests (+10).
 # Bowl pool PR C: client seed, TBD pick guard (+5); rules-safe spread patches (+3).
 # Bowl pool PR D: commissioner pool UI support + search (+10); review follow-ups (+4).
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1005}"
+# CFP playoff card chrome (PlayoffPickAccentTests) adds 11 tests.
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1016}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
