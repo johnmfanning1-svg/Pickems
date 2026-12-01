@@ -172,6 +172,7 @@ extension AppState {
         CrashReport.setValue("false", forKey: "needs_onboarding")
         scheduleFavoriteTeamPrompt()
         scheduleNotificationOnboarding()
+        scheduleBowlSeasonExplainer()
     }
 
     func presentFavoriteTeamPromptIfNeeded() {
@@ -191,6 +192,42 @@ extension AppState {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: delayNanoseconds)
             presentFavoriteTeamPromptIfNeeded()
+        }
+    }
+
+    func bowlExplainerReferenceWeek() -> WeekSummary? {
+        PicksDisplayedWeek.resolve(
+            current: groupService.currentWeek,
+            hideFuture: true,
+            available: groupService.availableWeeks,
+            activeWeekId: groupService.activeWeekId() ?? groupService.currentWeek?.id,
+            isFuture: { groupService.isFutureWeek($0) }
+        )
+    }
+
+    func bowlSeasonExplainerAutoPresentContext(now: Date = Date()) -> BowlSeasonExplainer.AutoPresentContext {
+        BowlSeasonExplainer.AutoPresentContext(
+            userId: currentUserId,
+            needsOnboarding: needsOnboarding,
+            groupsLoaded: groupService.hasCompletedInitialGroupLoad,
+            rules: groupService.selectedGroup?.rules,
+            referenceWeek: bowlExplainerReferenceWeek(),
+            currentWeek: groupService.currentWeek,
+            now: now
+        )
+    }
+
+    func presentBowlSeasonExplainerIfNeeded() {
+        guard presentedSheet == nil else { return }
+        guard BowlSeasonExplainer.shouldAutoPresent(bowlSeasonExplainerAutoPresentContext()) else { return }
+        present(.bowlSeasonExplainer(markSeenOnDismiss: true), policy: .ifIdle)
+    }
+
+    /// Deferred auto-present for the one-time Bowl Season explainer (`.ifIdle`).
+    func scheduleBowlSeasonExplainer(delayNanoseconds: UInt64 = 500_000_000) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delayNanoseconds)
+            presentBowlSeasonExplainerIfNeeded()
         }
     }
 

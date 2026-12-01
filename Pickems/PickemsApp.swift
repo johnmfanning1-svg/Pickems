@@ -47,10 +47,12 @@ struct PickemsApp: App {
                                 appState.flushPendingNotificationRoute()
                                 appState.flushPendingSharedLeagueLink()
                                 appState.migrateWidgetFollowIfNeeded()
+                                appState.scheduleBowlSeasonExplainer()
                             }
                         }
                         .onChange(of: appState.groupService.selectedGroup?.id) { _, _ in
                             appState.migrateWidgetFollowIfNeeded()
+                            appState.scheduleBowlSeasonExplainer()
                         }
                         .onChange(of: appState.groupService.groups.map(\.id)) { _, _ in
                             appState.flushPendingNotificationRoute()

@@ -56,6 +56,7 @@ struct HomeView: View {
                 await appState.syncSelectedWeek()
                 updateLivePolling()
                 appState.publishSurfaces()
+                appState.scheduleBowlSeasonExplainer()
             }
             .onChange(of: appState.groupService.selectedGroup?.id) { _, _ in
                 syncBowlLateJoinBannerDismissed()
@@ -66,6 +67,7 @@ struct HomeView: View {
             .onAppear {
                 syncBowlLateJoinBannerDismissed()
                 updateLivePolling()
+                appState.scheduleBowlSeasonExplainer()
                 coverMoment.observe(
                     appState: appState,
                     isForeground: scenePhase == .active,
@@ -146,6 +148,11 @@ struct HomeView: View {
 
             if showsBowlLateJoinBanner, let groupId = appState.groupService.selectedGroup?.id {
                 bowlLateJoinBanner(groupId: groupId)
+            }
+
+            if showsBowlSeasonExplainerLink {
+                BowlSeasonExplainerButton()
+                    .padding(.horizontal)
             }
 
             if appState.authService.currentUser?.favoriteTeam == nil {
@@ -388,6 +395,15 @@ struct HomeView: View {
             week: appState.groupService.currentWeek,
             isCommissioner: appState.isCommissioner,
             memberJoinedAt: viewerMemberJoinedAt
+        )
+    }
+
+    private var showsBowlSeasonExplainerLink: Bool {
+        guard let rules = appState.groupService.selectedGroup?.rules else { return false }
+        return BowlSeasonExplainer.showsReopenControl(
+            rules: rules,
+            referenceWeek: appState.bowlExplainerReferenceWeek(),
+            currentWeek: appState.groupService.currentWeek
         )
     }
 
