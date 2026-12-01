@@ -1,4 +1,4 @@
-import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { shouldSendDeadlinePush, type MemberPushPrefFields } from "./deadlinePushPrefs";
 import type { PushPresentation } from "./pushAlert";
