@@ -33,3 +33,6 @@ firebase/functions/.env.*
 !firebase/functions/.env.example
 __pycache__/
 *.pyc
+
+# Agent handoffs live in the Project store / Mac-local paths — not in git
+handoffs/
