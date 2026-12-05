@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.themePalette) private var theme
+    @Environment(\.helpPresenter) private var helpPresenter
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = HomeViewModel()
     @State private var coverMoment = CoverMomentPresenter()
@@ -47,11 +48,8 @@ struct HomeView: View {
                     groupTitleMenu
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 12) {
-                        AlertCenterToolbarButton(unreadCount: appState.alertCenterService.unreadCount) {
-                            appState.present(.alertCenter)
-                        }
-                        HelpToolbarButton(topic: homeHelpTopic)
+                    AlertCenterToolbarButton(unreadCount: appState.alertCenterService.unreadCount) {
+                        appState.present(.alertCenter)
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)
@@ -332,6 +330,14 @@ struct HomeView: View {
                     appState.present(.createLeague)
                 } label: {
                     Label("Create league", systemImage: "plus.circle")
+                }
+            }
+            Section {
+                Button {
+                    PickemsHaptics.lightImpact()
+                    helpPresenter?.topic = homeHelpTopic
+                } label: {
+                    Label(homeHelpTopic.title, systemImage: "info.circle")
                 }
             }
         } label: {

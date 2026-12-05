@@ -158,6 +158,8 @@ final class AlertCenterService {
         guard let userId else { return }
         let unread = visibleNotifications.filter(\.isUnread)
         guard !unread.isEmpty else { return }
+        let unreadIds = Set(unread.map(\.id))
+        applyNotificationsReadLocally(ids: unreadIds)
         let batch = db.batch()
         let payload = AlertCenterLogic.notificationMarkReadPayload()
         for row in unread {
@@ -184,6 +186,8 @@ final class AlertCenterService {
             )
         }
         guard !unread.isEmpty else { return }
+        let unreadIds = Set(unread.map(\.id))
+        readAppMessageIds.formUnion(unreadIds)
         let batch = db.batch()
         let payload = AlertCenterLogic.appMessageReadPayload()
         for row in unread {
@@ -197,6 +201,13 @@ final class AlertCenterService {
                 "count": "\(unread.count)",
                 "error": AppLog.describe(error),
             ])
+        }
+    }
+
+    private func applyNotificationsReadLocally(ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        notifications = notifications.map { row in
+            ids.contains(row.id) ? row.markedRead() : row
         }
     }
 

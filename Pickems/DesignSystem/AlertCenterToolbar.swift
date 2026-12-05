@@ -1,8 +1,19 @@
 import SwiftUI
 
+/// League header alert bell: matches search hit target, centered-title balance.
+enum AlertCenterToolbarLayout {
+    static let accessoryHitSizePoints = 44
+    static let accessoryHitSize = CGFloat(accessoryHitSizePoints)
+    static let bellPointSize = CGFloat(23)
+    static let badgeFontSize = CGFloat(10)
+    static let badgeMinWidth = CGFloat(18)
+}
+
 struct AlertCenterToolbarButton: View {
     var unreadCount: Int
     var present: () -> Void
+
+    @Environment(\.themePalette) private var theme
 
     var body: some View {
         Button {
@@ -10,32 +21,33 @@ struct AlertCenterToolbarButton: View {
             PickemsPresentation.afterTap(present)
         } label: {
             ZStack(alignment: .topTrailing) {
-                Image(systemName: unreadCount > 0 ? "bell.badge.fill" : "bell")
-                    .font(.subheadline)
-                    .imageScale(.small)
+                Image(systemName: "bell")
+                    .font(.system(size: AlertCenterToolbarLayout.bellPointSize, weight: .medium))
                     .foregroundStyle(PickemsColors.textSecondary)
                     .symbolRenderingMode(.hierarchical)
-                if unreadCount > 0 {
-                    Text(unreadBadgeText)
-                        .font(.system(size: 9, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .background(PickemsColors.warning)
-                        .clipShape(Capsule())
-                        .offset(x: 6, y: -5)
+                    .frame(
+                        width: AlertCenterToolbarLayout.accessoryHitSize,
+                        height: AlertCenterToolbarLayout.accessoryHitSize
+                    )
+                if let badgeText = AlertCenterLogic.toolbarUnreadBadgeText(for: unreadCount) {
+                    Text(badgeText)
+                        .font(.system(size: AlertCenterToolbarLayout.badgeFontSize, weight: .bold).monospacedDigit())
+                        .foregroundStyle(theme.onAccent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 5)
+                        .frame(minWidth: AlertCenterToolbarLayout.badgeMinWidth)
+                        .padding(.vertical, 2)
+                        .background(theme.accent)
+                        .clipShape(Capsule(style: .continuous))
+                        .offset(x: 10, y: 2)
                         .accessibilityHidden(true)
                 }
             }
         }
         .buttonStyle(.borderless)
-        .controlSize(.mini)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint("Opens the in-app alert center")
-    }
-
-    private var unreadBadgeText: String {
-        unreadCount > 99 ? "99+" : "\(unreadCount)"
     }
 
     private var accessibilityLabel: String {
