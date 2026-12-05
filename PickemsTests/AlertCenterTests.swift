@@ -242,6 +242,12 @@ struct AlertCenterTests {
         #expect(sorted.map(\.id) == ["dated", "missing"])
     }
 
+    @Test func toolbarHitSizeMatchesLeagueHeaderAccessories() {
+        #expect(AlertCenterToolbarLayout.accessoryHitSizePoints == 44)
+        #expect(AlertCenterToolbarLayout.bellPointSize >= 22)
+        #expect(AlertCenterToolbarLayout.bellPointSize <= 24)
+    }
+
     @Test func toolbarUnreadBadgeTextFormatsCounts() {
         #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 0) == nil)
         #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 1) == "1")
@@ -295,7 +301,7 @@ struct AlertCenterTests {
             now: Date(timeIntervalSince1970: 1_900_000_000)
         )
         #expect(before == 2)
-        notes = notes.map(\.markedRead)
+        notes = notes.map { $0.markedRead() }
         let after = AlertCenterLogic.totalUnreadCount(
             messages: msgs,
             notifications: notes,
