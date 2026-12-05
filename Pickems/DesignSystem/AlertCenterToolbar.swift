@@ -4,7 +4,8 @@ import SwiftUI
 enum AlertCenterToolbarLayout {
     static let accessoryHitSizePoints = 44
     static let accessoryHitSize = CGFloat(accessoryHitSizePoints)
-    static let bellPointSize = CGFloat(23)
+    static let bellPointSizePoints = 23
+    static let bellPointSize = CGFloat(bellPointSizePoints)
     static let badgeFontSize = CGFloat(10)
     static let badgeMinWidth = CGFloat(18)
 }

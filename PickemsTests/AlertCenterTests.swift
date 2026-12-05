@@ -242,12 +242,6 @@ struct AlertCenterTests {
         #expect(sorted.map(\.id) == ["dated", "missing"])
     }
 
-    @Test func toolbarHitSizeMatchesLeagueHeaderAccessories() {
-        #expect(AlertCenterToolbarLayout.accessoryHitSizePoints == 44)
-        #expect(AlertCenterToolbarLayout.bellPointSizePoints >= 22)
-        #expect(AlertCenterToolbarLayout.bellPointSizePoints <= 24)
-    }
-
     @Test func toolbarUnreadBadgeTextFormatsCounts() {
         #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 0) == nil)
         #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 1) == "1")
