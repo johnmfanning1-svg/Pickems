@@ -78,15 +78,14 @@ struct AlertCenterView: View {
     private var showsMarkAll: Bool {
         switch section {
         case .appMessages:
-            return service.visibleAppMessages.contains {
-                AlertCenterLogic.isAppMessageUnread(
-                    $0,
-                    userCreatedAt: service.userCreatedAt,
-                    readMessageIds: service.readAppMessageIds
-                )
-            }
+            return AlertCenterLogic.appMessagesSectionShowsMarkAll(
+                messages: service.appMessages,
+                currentBuild: ForceUpdatePolicy.currentBuildNumber,
+                userCreatedAt: service.userCreatedAt,
+                readMessageIds: service.readAppMessageIds
+            )
         case .notifications:
-            return service.visibleNotifications.contains(where: \.isUnread)
+            return AlertCenterLogic.notificationsSectionShowsMarkAll(service.notifications)
         }
     }
 

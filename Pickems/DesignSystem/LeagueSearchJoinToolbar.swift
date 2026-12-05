@@ -23,10 +23,13 @@ struct LeagueSearchJoinToolbarButton: View {
             }
         } label: {
             Image(systemName: LeagueSearchJoin.systemImage)
-                .font(.subheadline)
-                .imageScale(.small)
+                .font(.system(size: AlertCenterToolbarLayout.bellPointSize, weight: .medium))
                 .foregroundStyle(PickemsColors.textSecondary)
                 .symbolRenderingMode(.hierarchical)
+                .frame(
+                    width: AlertCenterToolbarLayout.accessoryHitSize,
+                    height: AlertCenterToolbarLayout.accessoryHitSize
+                )
         }
         .buttonStyle(.borderless)
         .controlSize(.mini)

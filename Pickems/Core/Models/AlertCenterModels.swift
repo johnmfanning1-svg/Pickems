@@ -57,6 +57,24 @@ struct InboxNotification: Identifiable, Equatable, Sendable {
     let read: Bool
 
     var isUnread: Bool { !read }
+
+    func markedRead() -> InboxNotification {
+        InboxNotification(
+            id: id,
+            type: type,
+            prefType: prefType,
+            title: title,
+            body: body,
+            subtitle: subtitle,
+            groupId: groupId,
+            weekId: weekId,
+            gameId: gameId,
+            deepLink: deepLink,
+            result: result,
+            createdAt: createdAt,
+            read: true
+        )
+    }
 }
 
 enum AlertCenterLogic {
@@ -170,6 +188,35 @@ enum AlertCenterLogic {
             readMessageIds: readMessageIds,
             now: now
         ) + unreadNotificationCount(notifications)
+    }
+
+    /// Toolbar badge label; nil when there is nothing to show.
+    static func toolbarUnreadBadgeText(for unreadCount: Int) -> String? {
+        guard unreadCount > 0 else { return nil }
+        return unreadCount > 99 ? "99+" : "\(unreadCount)"
+    }
+
+    static func notificationsSectionShowsMarkAll(_ notifications: [InboxNotification]) -> Bool {
+        visibleNotifications(notifications).contains(where: \.isUnread)
+    }
+
+    static func appMessagesSectionShowsMarkAll(
+        messages: [AppMessage],
+        currentBuild: Int,
+        userCreatedAt: Date,
+        readMessageIds: Set<String>,
+        now: Date = Date()
+    ) -> Bool {
+        visibleAppMessages(
+            messages,
+            currentBuild: currentBuild,
+            userCreatedAt: userCreatedAt,
+            readMessageIds: readMessageIds,
+            now: now
+        )
+        .contains {
+            isAppMessageUnread($0, userCreatedAt: userCreatedAt, readMessageIds: readMessageIds)
+        }
     }
 
     /// FCM-shaped payload for `DeepLinkRouter.parseNotification`.

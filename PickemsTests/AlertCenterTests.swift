@@ -242,6 +242,72 @@ struct AlertCenterTests {
         #expect(sorted.map(\.id) == ["dated", "missing"])
     }
 
+    @Test func toolbarUnreadBadgeTextFormatsCounts() {
+        #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 0) == nil)
+        #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 1) == "1")
+        #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 29) == "29")
+        #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 99) == "99")
+        #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: 100) == "99+")
+    }
+
+    @Test func notificationsSectionMarkAllFollowsUnreadState() {
+        let unreadRows = [
+            notification(type: "week_scored", read: false),
+            notification(type: "game_final", read: true),
+        ]
+        #expect(AlertCenterLogic.notificationsSectionShowsMarkAll(unreadRows))
+        let readRows = [notification(type: "game_final", read: true)]
+        #expect(!AlertCenterLogic.notificationsSectionShowsMarkAll(readRows))
+    }
+
+    @Test func appMessagesSectionMarkAllFollowsUnreadState() {
+        let msg = message()
+        let readIds: Set<String> = []
+        #expect(
+            AlertCenterLogic.appMessagesSectionShowsMarkAll(
+                messages: [msg],
+                currentBuild: 10_000,
+                userCreatedAt: accountCreated,
+                readMessageIds: readIds,
+                now: Date(timeIntervalSince1970: 1_900_000_000)
+            )
+        )
+        #expect(
+            !AlertCenterLogic.appMessagesSectionShowsMarkAll(
+                messages: [msg],
+                currentBuild: 10_000,
+                userCreatedAt: accountCreated,
+                readMessageIds: ["m1"],
+                now: Date(timeIntervalSince1970: 1_900_000_000)
+            )
+        )
+    }
+
+    @Test func markAllReadClearsToolbarBadgeCount() {
+        let msgs = [message()]
+        var notes = [notification(type: "week_scored", read: false)]
+        let before = AlertCenterLogic.totalUnreadCount(
+            messages: msgs,
+            notifications: notes,
+            currentBuild: 10_000,
+            userCreatedAt: accountCreated,
+            readMessageIds: [],
+            now: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+        #expect(before == 2)
+        notes = notes.map { $0.markedRead() }
+        let after = AlertCenterLogic.totalUnreadCount(
+            messages: msgs,
+            notifications: notes,
+            currentBuild: 10_000,
+            userCreatedAt: accountCreated,
+            readMessageIds: ["m1"],
+            now: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+        #expect(after == 0)
+        #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: after) == nil)
+    }
+
     @Test func sectionUnavailableIsPerCollection() {
         #expect(AlertCenterLogic.sectionUnavailable(
             .appMessages,
