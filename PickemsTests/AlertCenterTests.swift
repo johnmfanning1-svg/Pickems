@@ -244,8 +244,8 @@ struct AlertCenterTests {
 
     @Test func toolbarHitSizeMatchesLeagueHeaderAccessories() {
         #expect(AlertCenterToolbarLayout.accessoryHitSizePoints == 44)
-        #expect(AlertCenterToolbarLayout.bellPointSize >= 22)
-        #expect(AlertCenterToolbarLayout.bellPointSize <= 24)
+        #expect(AlertCenterToolbarLayout.bellPointSizePoints >= 22)
+        #expect(AlertCenterToolbarLayout.bellPointSizePoints <= 24)
     }
 
     @Test func toolbarUnreadBadgeTextFormatsCounts() {
