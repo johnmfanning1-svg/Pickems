@@ -8,4 +8,9 @@ struct AlertCenterToolbarLayoutTests {
         #expect(AlertCenterToolbarLayout.bellPointSize >= 22)
         #expect(AlertCenterToolbarLayout.bellPointSize <= 24)
     }
+
+    @Test func profileTeamThemeToolbarMatchesAccessoryMetrics() {
+        #expect(AlertCenterToolbarLayout.bellPointSizePoints == 23)
+        #expect(AlertCenterToolbarLayout.accessoryHitSize == CGFloat(44))
+    }
 }

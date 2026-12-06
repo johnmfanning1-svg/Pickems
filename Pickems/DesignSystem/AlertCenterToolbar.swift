@@ -58,3 +58,16 @@ struct AlertCenterToolbarButton: View {
         return "Alerts"
     }
 }
+
+/// Trailing nav-bar alert bell. Same placement and chrome as `HelpToolbarItem`.
+struct AlertCenterToolbarItem: ToolbarContent {
+    var unreadCount: Int
+    var present: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            AlertCenterToolbarButton(unreadCount: unreadCount, present: present)
+        }
+        .sharedBackgroundVisibility(.hidden)
+    }
+}

@@ -64,7 +64,9 @@ struct PicksView: View {
         .navigationTitle(kind == .selections ? "Selections" : "Pickems")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            HelpToolbarItem(topic: toolbarHelpTopic)
+            AlertCenterToolbarItem(unreadCount: appState.alertCenterService.unreadCount) {
+                appState.present(.alertCenter)
+            }
         }
         .pickemsRefreshable(isRefreshing: $isRefreshing) {
             await reloadPicks()
@@ -162,10 +164,6 @@ struct PicksView: View {
         workspaceWeek?.isRollingLock == true
             ? "You can still edit until each game kicks off."
             : "You can still edit your Pickems until the lock time shown on this week."
-    }
-
-    private var toolbarHelpTopic: HelpTopic {
-        kind == .selections ? PickemsHelp.nominations : picksHelpTopic
     }
 
     private func handleSelectedTabChange(from oldTab: AppTab, to tab: AppTab) {

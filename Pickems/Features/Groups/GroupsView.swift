@@ -37,7 +37,9 @@ struct GroupsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 LeagueSearchJoinToolbarItem { appState.present($0) }
-                HelpToolbarItem(topic: groupsHelpTopic)
+                AlertCenterToolbarItem(unreadCount: appState.alertCenterService.unreadCount) {
+                    appState.present(.alertCenter)
+                }
             }
             .pickemsRefreshable(isRefreshing: $isRefreshing) {
                 await appState.refreshLeagueData()
@@ -219,11 +221,6 @@ struct GroupsView: View {
             seasonBoard: seasonBoard.map { heroMember($0, weeklyScope: false) },
             seasonScopeLabel: seasonLabel
         )
-    }
-
-    private var groupsHelpTopic: HelpTopic {
-        let rules = appState.groupService.selectedGroup?.rules ?? .default
-        return BowlSeasonLeagueExperience.groupsOverview(rules: rules)
     }
 
     private func heroMember(_ entry: StandingEntry, weeklyScope: Bool) -> LeagueHeroRankCopy.Member {
@@ -1103,7 +1100,9 @@ struct FullLeaderboardView: View {
                     }
                 }
             }
-            HelpToolbarItem(topic: PickemsHelp.leaderboard(for: appState.selectedPickMode))
+            AlertCenterToolbarItem(unreadCount: appState.alertCenterService.unreadCount) {
+                appState.present(.alertCenter)
+            }
         }
     }
 

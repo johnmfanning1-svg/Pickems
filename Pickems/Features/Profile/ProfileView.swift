@@ -45,21 +45,15 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 12) {
-                        Button {
-                            appState.present(.favoriteTeam(isOnboardingPrompt: false))
-                        } label: {
-                            teamThemeToolbarLabel
-                        }
-                        .accessibilityLabel("Team Theme")
-                        .accessibilityHint("Opens favorite team picker to theme the app")
-
-                        HelpInfoButton(
-                            topic: PickemsHelp.profileOverview,
-                            alignment: .center,
-                            isToolbar: true
-                        )
+                    Button {
+                        appState.present(.favoriteTeam(isOnboardingPrompt: false))
+                    } label: {
+                        teamThemeToolbarLabel
                     }
+                    .buttonStyle(.borderless)
+                    .controlSize(.mini)
+                    .accessibilityLabel("Team Theme")
+                    .accessibilityHint("Opens favorite team picker to theme the app")
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -165,7 +159,14 @@ struct ProfileView: View {
                 .accessibilityHint("Opens a sheet to edit your first name, last name, and username")
             }
         } header: {
-            Text("Account")
+            HStack {
+                Text("Account")
+                Spacer()
+                HelpInfoButton(
+                    topic: PickemsHelp.profileOverview,
+                    size: .callout
+                )
+            }
         } footer: {
             Text("First and last name are for your account. Username is unique and shown in leagues.")
         }
@@ -213,19 +214,24 @@ struct ProfileView: View {
                         image.resizable().scaledToFit()
                     default:
                         Image(systemName: "shield.lefthalf.filled")
-                            .font(.callout)
+                            .font(.system(size: AlertCenterToolbarLayout.bellPointSize, weight: .medium))
                             .foregroundStyle(theme.accent)
                     }
                 }
             } else {
                 Image(systemName: "shield.lefthalf.filled")
-                    .font(.callout)
+                    .font(.system(size: AlertCenterToolbarLayout.bellPointSize, weight: .medium))
                     .foregroundStyle(theme.accent)
             }
         }
-        .frame(width: 22, height: 22)
-        .frame(width: 30, height: 30)
-        .contentShape(Rectangle().inset(by: -7))
+        .frame(
+            width: AlertCenterToolbarLayout.bellPointSize,
+            height: AlertCenterToolbarLayout.bellPointSize
+        )
+        .frame(
+            width: AlertCenterToolbarLayout.accessoryHitSize,
+            height: AlertCenterToolbarLayout.accessoryHitSize
+        )
         .accessibilityHidden(true)
     }
 

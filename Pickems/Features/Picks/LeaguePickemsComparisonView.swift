@@ -131,7 +131,9 @@ struct LeaguePickemsComparisonView: View {
         .navigationTitle("You vs \(opponentShortName)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            HelpToolbarItem(topic: PickemsHelp.leaguePickems(for: appState.pickMode(for: selectedWeek)))
+            AlertCenterToolbarItem(unreadCount: appState.alertCenterService.unreadCount) {
+                appState.present(.alertCenter)
+            }
         }
         .task {
             await loadWeeks()
