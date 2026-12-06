@@ -607,7 +607,7 @@ actor ESPNService {
 
         let eventNote = Self.competitionEventNote(from: competition.notes)
 
-        return ESPNGame(
+        var parsedGame = ESPNGame(
             id: event.id,
             espnEventId: event.id,
             competitionId: competition.id,
@@ -625,7 +625,6 @@ actor ESPNService {
             status: status,
             homeScore: homeScore,
             awayScore: awayScore,
-            teamScoreById: teamScoreById.isEmpty ? nil : teamScoreById,
             homeCuratedRank: Self.normalizedCuratedRank(home.curatedRank),
             awayCuratedRank: Self.normalizedCuratedRank(away.curatedRank),
             homeConferenceId: home.team.conferenceId,
@@ -647,6 +646,10 @@ actor ESPNService {
             statusLabel: resolved.label,
             competitionEventNote: eventNote
         )
+        if !teamScoreById.isEmpty {
+            parsedGame.teamScoreById = teamScoreById
+        }
+        return parsedGame
     }
 
     /// Primary postseason headline (bowl title or CFP round) — keep in sync with `espn.ts` `competitionEventNote`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EspnEvent } from "./espn";
-import { removedRealTeamIds } from "./bowlCatalogSync";
+import { removedRealTeamIds, teamFieldsRefreshPatch } from "./bowlCatalogSync";
 import { isBowlFullSlateWeek } from "./bowlWeek";
 
 describe("bowlCatalogSync guards", () => {
@@ -32,6 +32,60 @@ describe("bowlCatalogSync guards", () => {
         { homeTeamId: "new", homeTeamName: "New", awayTeamId: "a", awayTeamName: "Away" }
       )
     ).toEqual(new Set(["old"]));
+  });
+
+  it("teamFieldsRefreshPatch skips home/away swap when scores are already recorded", () => {
+    const stored = {
+      homeTeamId: "26",
+      homeTeamName: "UCLA",
+      awayTeamId: "84",
+      awayTeamName: "Indiana",
+      homeScore: 24,
+      awayScore: 31,
+    };
+    const payload = {
+      homeTeamId: "84",
+      homeTeamName: "Indiana",
+      homeTeamAbbreviation: "IU",
+      homeTeamLogoURL: null,
+      awayTeamId: "26",
+      awayTeamName: "UCLA",
+      awayTeamAbbreviation: "UCLA",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: true,
+      playoffRound: "championship",
+      eventNote: "B1G",
+    };
+    const patch = teamFieldsRefreshPatch(stored, payload, true);
+    expect(patch?.homeTeamId).toBeUndefined();
+    expect(patch?.awayTeamId).toBeUndefined();
+    expect(patch?.eventNote).toBe("B1G");
+  });
+
+  it("teamFieldsRefreshPatch can still update metadata without scores", () => {
+    const stored = {
+      homeTeamId: "26",
+      awayTeamId: "84",
+      eventNote: "Old",
+    };
+    const payload = {
+      homeTeamId: "84",
+      homeTeamName: "Indiana",
+      homeTeamAbbreviation: "IU",
+      homeTeamLogoURL: null,
+      awayTeamId: "26",
+      awayTeamName: "UCLA",
+      awayTeamAbbreviation: "UCLA",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: true,
+      playoffRound: "championship",
+      eventNote: "B1G",
+    };
+    const patch = teamFieldsRefreshPatch(stored, payload, true);
+    expect(patch?.eventNote).toBe("B1G");
+    expect(patch?.homeTeamId).toBe("84");
   });
 
   it("espn events carry kickoff for mirror merge", () => {

@@ -19,7 +19,7 @@ struct ESPNGame: Identifiable, Equatable {
     let homeScore: Int?
     let awayScore: Int?
     /// Competitor scores keyed by ESPN `team.id` for slate-oriented live display.
-    let teamScoreById: [String: Int]? = nil
+    var teamScoreById: [String: Int]? = nil
     /// nil when unranked; ESPN sends 99 for unranked → map to nil
     let homeCuratedRank: Int?
     let awayCuratedRank: Int?

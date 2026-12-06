@@ -205,7 +205,7 @@ const TEAM_ORIENTATION_KEYS = [
   "awayTeamLogoURL",
 ] as const;
 
-function teamFieldsRefreshPatch(
+export function teamFieldsRefreshPatch(
   stored: Record<string, unknown>,
   payload: Record<string, unknown>,
   openForTeamUpdate: boolean

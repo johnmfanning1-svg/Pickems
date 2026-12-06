@@ -5,12 +5,14 @@ import {
   parseSlateEventScores,
   parseLineScoreList,
   nextGameStatus,
+  nextLockAndScoreStatus,
   slateGameNeedsWrite,
   scoreboardURL,
   resolveSpreadTeamId,
   competitionEventNote,
   resolveEspnTeamLogoUrl,
   type EspnEvent,
+  type ParsedEventScores,
 } from "./espn";
 
 function event(overrides: {
@@ -198,6 +200,43 @@ describe("parseSlateEventScores", () => {
     expect(parsed?.awayScore).toBeNull();
     expect(parsed?.inProgress).toBe(true);
     expect(slateGameNeedsWrite({ status: "scheduled" }, "inProgress", parsed!)).toBe(false);
+  });
+});
+
+describe("nextLockAndScoreStatus", () => {
+  it("does not advance to final without scoredParsed (id mismatch or bowl gate)", () => {
+    const mismatch: ParsedEventScores = {
+      homeScore: null,
+      awayScore: null,
+      homeTeamId: "26",
+      awayTeamId: "84",
+      completed: true,
+      inProgress: false,
+      teamIdsMatched: false,
+    };
+    expect(nextLockAndScoreStatus("scheduled", mismatch, null)).toBe("scheduled");
+    expect(nextLockAndScoreStatus("inProgress", mismatch, null)).toBe("inProgress");
+
+    const completed = parseSlateEventScores(
+      event({ homeScore: "31", awayScore: "24", completed: true, state: "post" }),
+      "home",
+      "away"
+    );
+    expect(nextLockAndScoreStatus("scheduled", completed, null)).toBe("scheduled");
+    expect(nextLockAndScoreStatus("scheduled", completed, completed)).toBe("final");
+  });
+
+  it("allows scheduled to inProgress for locking when scores are not writable", () => {
+    const liveMismatch: ParsedEventScores = {
+      homeScore: null,
+      awayScore: null,
+      homeTeamId: "26",
+      awayTeamId: "84",
+      completed: false,
+      inProgress: true,
+      teamIdsMatched: false,
+    };
+    expect(nextLockAndScoreStatus("scheduled", liveMismatch, null)).toBe("inProgress");
   });
 });
 

@@ -261,13 +261,27 @@ export function nextGameStatus(
   return current;
 }
 
+/**
+ * `lockAndScoreWeeks` status — never mark `final` unless scores are being written
+ * (`scoredParsed`). Without matched scores at most `scheduled` → `inProgress`.
+ */
+export function nextLockAndScoreStatus(
+  current: "scheduled" | "inProgress" | "final",
+  parsed: ParsedEventScores | null,
+  scoredParsed: ParsedEventScores | null
+): "scheduled" | "inProgress" | "final" {
+  if (current === "final") return "final";
+  if (scoredParsed) return nextGameStatus(current, scoredParsed);
+  if (!parsed) return current;
+  if (parsed.inProgress && current === "scheduled") return "inProgress";
+  return current;
+}
+
 export function slateGameNeedsWrite(
   game: {
     status: string;
     homeScore?: number | null;
     awayScore?: number | null;
-    homeTeamId?: string;
-    awayTeamId?: string;
   },
   nextStatus: string,
   parsed: ParsedEventScores

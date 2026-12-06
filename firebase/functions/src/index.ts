@@ -13,7 +13,7 @@ import {
   fetchScoreboard,
   parseSlateEventScores,
   liveSpreadFromEvent,
-  nextGameStatus,
+  nextLockAndScoreStatus,
   slateGameNeedsWrite,
   type EspnEvent,
 } from "./espn";
@@ -905,7 +905,7 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
           !isBowlFullSlateWeek(week, weekId) || bowlGameAllowsEspnScoreUpdate(game, now);
         const scoredParsed =
           parsed && parsed.teamIdsMatched !== false && allowBowlScore ? parsed : null;
-        const nextStatus = parsed ? nextGameStatus(game.status, parsed) : game.status;
+        const nextStatus = nextLockAndScoreStatus(game.status, parsed, scoredParsed);
         const locked = gameEffectivelyLocked(
           weekForLock,
           { id: game.id, kickoff: game.kickoff, status: nextStatus },

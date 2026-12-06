@@ -13,6 +13,17 @@ const SLATE_TEAM_ORIENTATION_FIELDS = [
   "awayTeamLogoURL",
 ] as const;
 
+/** Drop home/away identity fields when live scores are already on the stored game. */
+export function omitSlateOrientationWhenScored<T extends Record<string, unknown>>(
+  payload: T,
+  stored: Record<string, unknown>
+): T {
+  if (!gameHasRecordedScores(stored)) return payload;
+  const next = { ...payload };
+  for (const field of SLATE_TEAM_ORIENTATION_FIELDS) delete next[field];
+  return next;
+}
+
 /** Line captured before a started game is rewritten or recreated. */
 export interface PreservedGameLine {
   kickoff?: unknown;
@@ -192,7 +203,7 @@ export async function materializeNominations(
       nominationSpreadTeamId,
       existing: prior,
     });
-    const payload: Record<string, unknown> = {
+    let payload: Record<string, unknown> = {
       id: espnEventId,
       espnEventId,
       homeTeamId: n.homeTeamId ?? "home",
@@ -218,9 +229,7 @@ export async function materializeNominations(
 
     if (stored) {
       for (const field of SCORING_OWNED_FIELDS) delete payload[field];
-      if (gameHasRecordedScores(stored)) {
-        for (const field of SLATE_TEAM_ORIENTATION_FIELDS) delete payload[field];
-      }
+      payload = omitSlateOrientationWhenScored(payload, stored);
       if (locked) delete payload.kickoff;
       if (line.clearLockedSpread) {
         payload.lockedSpread = FieldValue.delete();
