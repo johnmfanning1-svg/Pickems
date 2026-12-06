@@ -81,6 +81,24 @@ enum AlertCenterLogic {
     /// v1: league chat pushes are not inbox rows (chat is the thread).
     static let notificationDenylist: Set<String> = ["chat_message"]
 
+    /// Pinned App Messages row; not an `AppMessage` and never counted as unread.
+    static let bowlExplainerEntrySubtitle = "Your league's bowl pool rules"
+
+    static func showsBowlExplainerEntry(
+        rules: GroupRules?,
+        referenceWeek: WeekSummary?,
+        currentWeek: WeekSummary?,
+        now: Date = Date()
+    ) -> Bool {
+        guard let rules else { return false }
+        return BowlSeasonExplainer.showsReopenControl(
+            rules: rules,
+            referenceWeek: referenceWeek,
+            currentWeek: currentWeek,
+            now: now
+        )
+    }
+
     static func isNotificationVisible(_ type: String) -> Bool {
         !notificationDenylist.contains(type)
     }

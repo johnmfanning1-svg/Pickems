@@ -89,13 +89,35 @@ struct AlertCenterView: View {
         }
     }
 
+    private var showsBowlExplainerEntry: Bool {
+        AlertCenterLogic.showsBowlExplainerEntry(
+            rules: appState.groupService.selectedGroup?.rules,
+            referenceWeek: appState.bowlExplainerReferenceWeek(),
+            currentWeek: appState.groupService.currentWeek
+        )
+    }
+
     private var appMessagesList: some View {
         let rows = service.visibleAppMessages
         return Group {
-            if rows.isEmpty {
+            if rows.isEmpty && !showsBowlExplainerEntry {
                 emptySection(.appMessages)
             } else {
                 List {
+                    if showsBowlExplainerEntry {
+                        AlertCenterBowlExplainerRow()
+                            .listRowBackground(PickemsColors.cardBackground)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                dismiss()
+                                PickemsPresentation.afterTap {
+                                    appState.present(
+                                        .bowlSeasonExplainer(markSeenOnDismiss: false),
+                                        policy: .replace
+                                    )
+                                }
+                            }
+                    }
                     ForEach(rows) { message in
                         AlertCenterAppMessageRow(
                             message: message,
@@ -162,6 +184,33 @@ struct AlertCenterView: View {
         )
         .frame(maxHeight: .infinity)
         .padding()
+    }
+}
+
+private struct AlertCenterBowlExplainerRow: View {
+    @Environment(\.themePalette) private var theme
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(theme.accent)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(BowlSeasonExplainer.reopenControlTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(PickemsColors.textPrimary)
+                Text(AlertCenterLogic.bowlExplainerEntrySubtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(BowlSeasonExplainer.reopenControlTitle). \(AlertCenterLogic.bowlExplainerEntrySubtitle)")
+        .accessibilityHint("Opens Bowl Season rules for your league.")
     }
 }
 
