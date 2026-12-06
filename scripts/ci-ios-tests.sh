@@ -61,7 +61,8 @@ set -e
 # Alert Center review follow-ups (client sort + per-section unavailable) add 3 tests.
 # Bowl pick list chrome (kickoff day headers + live tallies) adds 8 tests.
 # iOS 4.0.1 league header polish (toolbar badge + mark-all-read state) adds 5 tests.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1079}"
+# Alert Center Bowl Season explainer pinned row adds 4 tests.
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1083}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
