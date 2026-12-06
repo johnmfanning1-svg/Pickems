@@ -308,6 +308,91 @@ struct AlertCenterTests {
         #expect(AlertCenterLogic.toolbarUnreadBadgeText(for: after) == nil)
     }
 
+    private var bowlCatalogOpenDay: Date {
+        var eastern = Calendar(identifier: .gregorian)
+        eastern.timeZone = TimeZone(identifier: "America/New_York")!
+        return eastern.date(from: DateComponents(year: 2026, month: 12, day: 6, hour: 16))!
+    }
+
+    private var beforeBowlCatalog: Date {
+        var eastern = Calendar(identifier: .gregorian)
+        eastern.timeZone = TimeZone(identifier: "America/New_York")!
+        return eastern.date(from: DateComponents(year: 2026, month: 10, day: 1))!
+    }
+
+    @Test func showsBowlExplainerEntryInBowlContext() {
+        let rules = GroupRules.bowlSeasonOnly()
+        #expect(
+            AlertCenterLogic.showsBowlExplainerEntry(
+                rules: rules,
+                referenceWeek: nil,
+                currentWeek: nil,
+                now: bowlCatalogOpenDay
+            )
+        )
+    }
+
+    @Test func showsBowlExplainerEntryHiddenOutsideBowlContext() {
+        let rules = GroupRules.default
+        #expect(
+            !AlertCenterLogic.showsBowlExplainerEntry(
+                rules: rules,
+                referenceWeek: nil,
+                currentWeek: nil,
+                now: beforeBowlCatalog
+            )
+        )
+        #expect(
+            !AlertCenterLogic.showsBowlExplainerEntry(
+                rules: nil,
+                referenceWeek: nil,
+                currentWeek: nil,
+                now: bowlCatalogOpenDay
+            )
+        )
+    }
+
+    @Test func bowlExplainerEntryDoesNotIncreaseUnreadCounts() {
+        let rules = GroupRules.bowlSeasonOnly()
+        let shows = AlertCenterLogic.showsBowlExplainerEntry(
+            rules: rules,
+            referenceWeek: nil,
+            currentWeek: nil,
+            now: bowlCatalogOpenDay
+        )
+        #expect(shows)
+        let unread = AlertCenterLogic.totalUnreadCount(
+            messages: [],
+            notifications: [],
+            currentBuild: 10_000,
+            userCreatedAt: accountCreated,
+            readMessageIds: [],
+            now: bowlCatalogOpenDay
+        )
+        #expect(unread == 0)
+    }
+
+    @Test func appMessagesMarkAllHiddenWhenOnlyBowlExplainerShows() {
+        let rules = GroupRules.bowlSeasonOnly()
+        #expect(
+            AlertCenterLogic.showsBowlExplainerEntry(
+                rules: rules,
+                referenceWeek: nil,
+                currentWeek: nil,
+                now: bowlCatalogOpenDay
+            )
+        )
+        #expect(
+            !AlertCenterLogic.appMessagesSectionShowsMarkAll(
+                messages: [],
+                currentBuild: 10_000,
+                userCreatedAt: accountCreated,
+                readMessageIds: [],
+                now: bowlCatalogOpenDay
+            )
+        )
+    }
+
     @Test func sectionUnavailableIsPerCollection() {
         #expect(AlertCenterLogic.sectionUnavailable(
             .appMessages,
