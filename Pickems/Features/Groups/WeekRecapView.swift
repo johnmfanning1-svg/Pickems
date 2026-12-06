@@ -140,7 +140,9 @@ struct WeekRecapView: View {
         .navigationTitle("Week Recap")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            HelpToolbarItem(topic: PickemsHelp.weekRecap)
+            AlertCenterToolbarItem(unreadCount: appState.alertCenterService.unreadCount) {
+                appState.present(.alertCenter)
+            }
         }
         .task {
             await loadWeeks()

@@ -22,7 +22,9 @@ struct LeaguePickemsEntryView: View {
             }
         }
         .toolbar {
-            HelpToolbarItem(topic: PickemsHelp.leaguePickems(for: appState.selectedPickMode))
+            AlertCenterToolbarItem(unreadCount: appState.alertCenterService.unreadCount) {
+                appState.present(.alertCenter)
+            }
         }
     }
 
