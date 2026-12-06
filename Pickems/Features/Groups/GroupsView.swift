@@ -177,13 +177,14 @@ struct GroupsView: View {
 
     // MARK: - Context bar
 
+    private var leaguesOverviewHelp: HelpTopic {
+        let rules = appState.groupService.selectedGroup?.rules ?? .default
+        return BowlSeasonLeagueExperience.groupsOverview(rules: rules)
+    }
+
     private var groupPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Your Leagues")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PickemsColors.textSecondary)
-                .padding(.horizontal)
-                .accessibilityAddTraits(.isHeader)
+            PickemsSectionHeader(title: "Your Leagues", help: leaguesOverviewHelp)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {

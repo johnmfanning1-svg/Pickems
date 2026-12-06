@@ -2,6 +2,7 @@ import CoreGraphics
 import Testing
 @testable import Pickems
 
+/// Layout constants for the alert bell; badge copy/count formatting lives in `AlertCenterTests`.
 struct AlertCenterToolbarLayoutTests {
     @Test func accessoryHitSizeMatchesSearchControl() {
         #expect(AlertCenterToolbarLayout.accessoryHitSizePoints == 44)

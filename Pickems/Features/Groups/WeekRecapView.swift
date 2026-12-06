@@ -117,6 +117,11 @@ struct WeekRecapView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                PickemsSectionHeader(
+                    title: "Week",
+                    subtitle: "Recap, awards, and share",
+                    help: PickemsHelp.weekRecap
+                )
                 weekSelector
 
                 if let error = loadError, weeks.isEmpty {
@@ -170,7 +175,8 @@ struct WeekRecapView: View {
                 selectedWeekId: selectedWeekId,
                 activeWeekId: liveWeekId,
                 dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) },
-                accessibilityHint: "Show this week's recap"
+                accessibilityHint: "Show this week's recap",
+                showsCaption: false
             ) { week in
                 PickemsHaptics.selection()
                 selectedWeekId = week.id
