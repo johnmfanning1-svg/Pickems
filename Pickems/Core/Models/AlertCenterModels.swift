@@ -265,6 +265,38 @@ enum AlertCenterLogic {
         return DeepLinkRouter.parse(url: url)
     }
 
+    /// Primary CTA on the App Message detail screen when `deepLink` resolves.
+    static func appMessageDeepLinkButtonTitle(for action: DeepLinkAction) -> String {
+        switch action {
+        case .joinGroup:
+            return "Join league"
+        case .openPickems, .openWeekPickems:
+            return "Open Pickems"
+        case .openSelections:
+            return "Open Selections"
+        case .openLeagues:
+            return "Open Leagues"
+        case .openSharedLeague:
+            return "Open league"
+        case .openHome:
+            return "Open Home"
+        case .openDiscover:
+            return "Open Discover"
+        case .openLiveSlate:
+            return "Open live slate"
+        case .openSelectionDeadline:
+            return "Open deadline"
+        case .openGame:
+            return "Open game"
+        case .openLeaderboard:
+            return "Open leaderboard"
+        }
+    }
+
+    static func appMessageDetailDateText(_ publishedAt: Date) -> String {
+        publishedAt.formatted(date: .abbreviated, time: .shortened)
+    }
+
     /// Matches rules: only `read` + `readAt`, with a server timestamp.
     static func notificationMarkReadPayload() -> [String: Any] {
         [

@@ -119,27 +119,27 @@ struct AlertCenterView: View {
                             }
                     }
                     ForEach(rows) { message in
-                        AlertCenterAppMessageRow(
-                            message: message,
-                            isUnread: AlertCenterLogic.isAppMessageUnread(
-                                message,
-                                userCreatedAt: service.userCreatedAt,
-                                readMessageIds: service.readAppMessageIds
-                            )
-                        )
-                        .listRowBackground(PickemsColors.cardBackground)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            Task {
-                                await service.markAppMessageRead(message)
-                                if let action = AlertCenterLogic.deepLinkAction(deepLinkString: message.deepLink) {
+                        NavigationLink {
+                            AlertCenterAppMessageDetailView(
+                                message: message,
+                                onDeepLink: { action in
                                     dismiss()
                                     PickemsPresentation.afterTap {
                                         appState.handleDeepLink(action)
                                     }
                                 }
-                            }
+                            )
+                        } label: {
+                            AlertCenterAppMessageRow(
+                                message: message,
+                                isUnread: AlertCenterLogic.isAppMessageUnread(
+                                    message,
+                                    userCreatedAt: service.userCreatedAt,
+                                    readMessageIds: service.readAppMessageIds
+                                )
+                            )
                         }
+                        .listRowBackground(PickemsColors.cardBackground)
                     }
                 }
                 .scrollContentBackground(.hidden)
@@ -246,6 +246,55 @@ private struct AlertCenterAppMessageRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(message.title). \(message.body)")
         .accessibilityValue(isUnread ? "Unread" : "Read")
+        .accessibilityHint("Opens the full announcement.")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct AlertCenterAppMessageDetailView: View {
+    let message: AppMessage
+    let onDeepLink: (DeepLinkAction) -> Void
+
+    @Environment(AppState.self) private var appState
+
+    private var deepLinkAction: DeepLinkAction? {
+        AlertCenterLogic.deepLinkAction(deepLinkString: message.deepLink)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: PickemsSpacing.md) {
+                Text(message.title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(PickemsColors.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(AlertCenterLogic.appMessageDetailDateText(message.publishedAt))
+                    .font(.subheadline)
+                    .foregroundStyle(PickemsColors.textSecondary)
+
+                Text(message.body)
+                    .font(.body)
+                    .foregroundStyle(PickemsColors.textPrimary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let action = deepLinkAction {
+                    PrimaryButton(title: AlertCenterLogic.appMessageDeepLinkButtonTitle(for: action)) {
+                        onDeepLink(action)
+                    }
+                    .padding(.top, PickemsSpacing.sm)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(PickemsSpacing.md)
+        }
+        .pickemsScreenBackground()
+        .navigationTitle("Announcement")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await appState.alertCenterService.markAppMessageRead(message)
+        }
     }
 }
 

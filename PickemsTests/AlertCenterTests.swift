@@ -166,6 +166,31 @@ struct AlertCenterTests {
         #expect(action == .openGame(groupId: groupId, weekId: weekId, gameId: gameId))
     }
 
+    @Test func appMessageDeepLinkButtonTitleForGameRoute() {
+        let action = DeepLinkAction.openGame(groupId: groupId, weekId: weekId, gameId: gameId)
+        #expect(AlertCenterLogic.appMessageDeepLinkButtonTitle(for: action) == "Open game")
+    }
+
+    @Test func appMessageDeepLinkButtonTitleForLeaderboardRoute() {
+        let action = DeepLinkAction.openLeaderboard(groupId: groupId, weekId: weekId)
+        #expect(AlertCenterLogic.appMessageDeepLinkButtonTitle(for: action) == "Open leaderboard")
+    }
+
+    @Test func appMessageDetailDateTextUsesAbbreviatedDateAndShortTime() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(from: DateComponents(
+            year: 2026,
+            month: 3,
+            day: 15,
+            hour: 14,
+            minute: 30
+        ))!
+        let formatted = AlertCenterLogic.appMessageDetailDateText(date)
+        #expect(formatted.contains("2026"))
+        #expect(formatted.contains("15"))
+    }
+
     @Test func unreadBadgeCountsBothSections() {
         let msgs = [message(), message(id: "m2")]
         let notes = [
