@@ -123,14 +123,20 @@ struct PicksView: View {
             }
 
             if !displayedWeeks.isEmpty {
-                WeekChipBar(
-                    weeks: displayedWeeks,
-                    selectedWeekId: workspaceWeek?.id,
-                    activeWeekId: activeESPNWeekId,
-                    dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) },
-                    sectionCaption: weekChipSectionCaption
-                ) { week in
-                    selectWeek(week)
+                VStack(alignment: .leading, spacing: 8) {
+                    PickemsSectionHeader(
+                        title: weekChipSectionCaption,
+                        help: workspaceOverviewHelp
+                    )
+                    WeekChipBar(
+                        weeks: displayedWeeks,
+                        selectedWeekId: workspaceWeek?.id,
+                        activeWeekId: activeESPNWeekId,
+                        dateRangeLabel: { appState.groupService.dateRangeLabel(for: $0.id) },
+                        showsCaption: false
+                    ) { week in
+                        selectWeek(week)
+                    }
                 }
             }
 
@@ -190,7 +196,7 @@ struct PicksView: View {
         )
     }
 
-    private var picksHelpTopic: HelpTopic {
+    private var workspaceOverviewHelp: HelpTopic {
         if kind == .selections { return PickemsHelp.nominations }
         let rules = appState.groupService.selectedGroup?.rules ?? .default
         return BowlSeasonLeagueExperience.picksOverview(
