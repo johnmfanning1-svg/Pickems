@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseCompetitorScore,
   parseEventScores,
+  parseSlateEventScores,
   parseLineScoreList,
   nextGameStatus,
   slateGameNeedsWrite,
@@ -155,6 +156,48 @@ describe("parseLineScoreList", () => {
     const missing = parseEventScores(event({ homeScore: "28", awayScore: "17", completed: true, state: "post" }));
     expect(missing?.homeLineScores).toBeNull();
     expect(missing?.awayLineScores).toBeNull();
+  });
+});
+
+describe("parseSlateEventScores", () => {
+  it("maps scores by stored slate team id when ESPN home/away is swapped", () => {
+    const swapped: EspnEvent = {
+      id: "401869534",
+      competitions: [
+        {
+          competitors: [
+            {
+              id: "h",
+              homeAway: "home",
+              score: "31",
+              team: { id: "84", displayName: "Indiana", abbreviation: "IU" },
+            },
+            {
+              id: "a",
+              homeAway: "away",
+              score: "24",
+              team: { id: "26", displayName: "UCLA", abbreviation: "UCLA" },
+            },
+          ],
+          status: { type: { completed: true, state: "post" } },
+        },
+      ],
+    };
+    const parsed = parseSlateEventScores(swapped, "26", "84");
+    expect(parsed?.teamIdsMatched).toBe(true);
+    expect(parsed?.homeScore).toBe(24);
+    expect(parsed?.awayScore).toBe(31);
+    expect(nextGameStatus("inProgress", parsed)).toBe("final");
+  });
+
+  it("leaves scores null when slate team ids are not both on the feed", () => {
+    const feed = event({ homeScore: "21", awayScore: "14", completed: false, state: "in" });
+    const parsed = parseSlateEventScores(feed, "26", "99");
+    expect(parsed?.teamIdsMatched).toBe(false);
+    expect(parsed?.homeScore).toBeNull();
+    expect(parsed?.awayScore).toBeNull();
+    expect(parsed?.inProgress).toBe(true);
+    expect(slateGameNeedsWrite({ status: "scheduled" }, "inProgress", parsed!)).toBe(false);
   });
 });
 

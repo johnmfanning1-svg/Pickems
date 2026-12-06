@@ -49,6 +49,16 @@ export interface ParsedEventScores {
   /** Per-period points. Null when ESPN omitted linescores or any entry was unusable. */
   homeLineScores?: number[] | null;
   awayLineScores?: number[] | null;
+  /** False when slate team ids could not both be matched on the ESPN competitors. */
+  teamIdsMatched?: boolean;
+}
+
+/** True when either side already has a score on the stored slate game. */
+export function gameHasRecordedScores(game: {
+  homeScore?: unknown;
+  awayScore?: unknown;
+}): boolean {
+  return game.homeScore != null || game.awayScore != null;
 }
 
 const SCOREBOARD_BASE =
@@ -162,6 +172,61 @@ export function liveSpreadFromEvent(
   };
 }
 
+function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>[0]): {
+  completed: boolean;
+  inProgress: boolean;
+} {
+  const state = competition.status?.type?.state ?? "";
+  return {
+    completed: competition.status?.type?.completed === true || state === "post",
+    inProgress: state === "in",
+  };
+}
+
+/**
+ * Map ESPN competitor scores onto a stored slate's home/away team ids.
+ * Never falls back to positional `homeAway` matching. When either id is missing,
+ * scores and line scores are left null and `teamIdsMatched` is false.
+ */
+export function parseSlateEventScores(
+  event: EspnEvent,
+  slateHomeTeamId: string,
+  slateAwayTeamId: string
+): ParsedEventScores | null {
+  const competition = event.competitions?.[0];
+  if (!competition?.competitors || competition.competitors.length < 2) {
+    return null;
+  }
+  const { completed, inProgress } = competitionProgress(competition);
+  const homeComp = competition.competitors.find((c) => c.team.id === slateHomeTeamId);
+  const awayComp = competition.competitors.find((c) => c.team.id === slateAwayTeamId);
+  if (!homeComp || !awayComp) {
+    return {
+      homeScore: null,
+      awayScore: null,
+      homeTeamId: slateHomeTeamId,
+      awayTeamId: slateAwayTeamId,
+      completed,
+      inProgress,
+      homeLineScores: null,
+      awayLineScores: null,
+      teamIdsMatched: false,
+    };
+  }
+  return {
+    homeScore: parseCompetitorScore(homeComp.score),
+    awayScore: parseCompetitorScore(awayComp.score),
+    homeTeamId: slateHomeTeamId,
+    awayTeamId: slateAwayTeamId,
+    completed,
+    inProgress,
+    homeLineScores: parseLineScoreList(homeComp.linescores),
+    awayLineScores: parseLineScoreList(awayComp.linescores),
+    teamIdsMatched: true,
+  };
+}
+
+/** ESPN `homeAway` orientation — for tests and non-slate consumers only. */
 export function parseEventScores(event: EspnEvent): ParsedEventScores | null {
   const competition = event.competitions?.[0];
   if (!competition?.competitors || competition.competitors.length < 2) {
@@ -170,16 +235,17 @@ export function parseEventScores(event: EspnEvent): ParsedEventScores | null {
   const home = competition.competitors.find((c) => c.homeAway === "home");
   const away = competition.competitors.find((c) => c.homeAway === "away");
   if (!home || !away) return null;
-  const state = competition.status?.type?.state ?? "";
+  const { completed, inProgress } = competitionProgress(competition);
   return {
     homeScore: parseCompetitorScore(home.score),
     awayScore: parseCompetitorScore(away.score),
     homeTeamId: home.team.id,
     awayTeamId: away.team.id,
-    completed: competition.status?.type?.completed === true || state === "post",
-    inProgress: state === "in",
+    completed,
+    inProgress,
     homeLineScores: parseLineScoreList(home.linescores),
     awayLineScores: parseLineScoreList(away.linescores),
+    teamIdsMatched: true,
   };
 }
 
@@ -200,10 +266,13 @@ export function slateGameNeedsWrite(
     status: string;
     homeScore?: number | null;
     awayScore?: number | null;
+    homeTeamId?: string;
+    awayTeamId?: string;
   },
   nextStatus: string,
   parsed: ParsedEventScores
 ): boolean {
+  if (parsed.teamIdsMatched === false) return false;
   if (game.status !== nextStatus) return true;
   if (parsed.homeScore != null && game.homeScore !== parsed.homeScore) return true;
   if (parsed.awayScore != null && game.awayScore !== parsed.awayScore) return true;

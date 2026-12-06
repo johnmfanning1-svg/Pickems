@@ -1,5 +1,17 @@
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { gameHasRecordedScores } from "./espn";
 import { gameEffectivelyLocked, hasLockedSpread, type WeekLockInput } from "./spreadLock";
+
+const SLATE_TEAM_ORIENTATION_FIELDS = [
+  "homeTeamId",
+  "homeTeamName",
+  "homeTeamAbbreviation",
+  "homeTeamLogoURL",
+  "awayTeamId",
+  "awayTeamName",
+  "awayTeamAbbreviation",
+  "awayTeamLogoURL",
+] as const;
 
 /** Line captured before a started game is rewritten or recreated. */
 export interface PreservedGameLine {
@@ -206,6 +218,9 @@ export async function materializeNominations(
 
     if (stored) {
       for (const field of SCORING_OWNED_FIELDS) delete payload[field];
+      if (gameHasRecordedScores(stored)) {
+        for (const field of SLATE_TEAM_ORIENTATION_FIELDS) delete payload[field];
+      }
       if (locked) delete payload.kickoff;
       if (line.clearLockedSpread) {
         payload.lockedSpread = FieldValue.delete();

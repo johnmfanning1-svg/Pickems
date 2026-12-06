@@ -318,6 +318,19 @@ struct ESPNServiceTests {
         )
     }
 
+    @Test func scoresForSlateTeamsUsesTeamIdNotHomeAway() {
+        let byTeam: [String: Int] = ["26": 24, "84": 31]
+        let mapped = ESPNService.scoresForSlateTeams(
+            teamScoreById: byTeam,
+            slateHomeTeamId: "26",
+            slateAwayTeamId: "84",
+            fallbackHome: 31,
+            fallbackAway: 24
+        )
+        #expect(mapped.home == 24)
+        #expect(mapped.away == 31)
+    }
+
     @Test func resolvedSpreadLabelPrefersSlateOverLiveESPN() {
         let espn = ESPNGame(
             id: "401864219",

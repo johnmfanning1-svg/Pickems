@@ -258,6 +258,16 @@ actor ESPNService {
         var cards = espnGames.map { game in
             let slateGame = slateByEventId[game.espnEventId]
             let isSlate = slateIds.contains(game.espnEventId) || slateGame != nil
+            let slateScores: (home: Int?, away: Int?) = {
+                guard let slateGame else { return (game.homeScore, game.awayScore) }
+                return Self.scoresForSlateTeams(
+                    teamScoreById: game.teamScoreById,
+                    slateHomeTeamId: slateGame.homeTeamId,
+                    slateAwayTeamId: slateGame.awayTeamId,
+                    fallbackHome: game.homeScore,
+                    fallbackAway: game.awayScore
+                )
+            }()
             let pickedTeamId = Self.resolvedPickedTeamId(
                 espnEventId: game.espnEventId,
                 espnGameId: game.id,
@@ -282,22 +292,35 @@ actor ESPNService {
             )
             let hideSpread = isSlate && !pickMode.showsSpreads
 
+            let displayAwayTeamId = slateGame?.awayTeamId ?? game.awayTeamId
+            let displayAwayTeamName = slateGame?.awayTeamName ?? game.awayTeamName
+            let displayAwayTeamAbbreviation = slateGame?.awayTeamAbbreviation ?? game.awayTeamAbbreviation
+            let displayAwayTeamLogoURL = slateGame?.awayTeamLogoURL ?? game.awayTeamLogoURL
+            let displayHomeTeamId = slateGame?.homeTeamId ?? game.homeTeamId
+            let displayHomeTeamName = slateGame?.homeTeamName ?? game.homeTeamName
+            let displayHomeTeamAbbreviation = slateGame?.homeTeamAbbreviation ?? game.homeTeamAbbreviation
+            let displayHomeTeamLogoURL = slateGame?.homeTeamLogoURL ?? game.homeTeamLogoURL
+
             return ESPNLiveGameCard(
                 id: game.espnEventId,
                 espnEventId: game.espnEventId,
-                awayTeamId: game.awayTeamId,
-                awayTeamName: game.awayTeamName,
-                awayTeamAbbreviation: game.awayTeamAbbreviation,
-                awayTeamLogoURL: game.awayTeamLogoURL,
-                homeTeamId: game.homeTeamId,
-                homeTeamName: game.homeTeamName,
-                homeTeamAbbreviation: game.homeTeamAbbreviation,
-                homeTeamLogoURL: game.homeTeamLogoURL,
-                awayScore: game.awayScore,
-                homeScore: game.homeScore,
+                awayTeamId: displayAwayTeamId,
+                awayTeamName: displayAwayTeamName,
+                awayTeamAbbreviation: displayAwayTeamAbbreviation,
+                awayTeamLogoURL: displayAwayTeamLogoURL,
+                homeTeamId: displayHomeTeamId,
+                homeTeamName: displayHomeTeamName,
+                homeTeamAbbreviation: displayHomeTeamAbbreviation,
+                homeTeamLogoURL: displayHomeTeamLogoURL,
+                awayScore: slateScores.away,
+                homeScore: slateScores.home,
                 spreadLabel: hideSpread ? nil : Self.resolvedSpreadLabel(espnGame: game, slateGame: slateGame),
                 status: game.status,
-                statusDetail: statusDetail(for: game),
+                statusDetail: statusDetail(
+                    for: game,
+                    homeScore: slateScores.home,
+                    awayScore: slateScores.away
+                ),
                 kickoff: game.kickoff,
                 isSlateGame: isSlate,
                 homeCuratedRank: game.homeCuratedRank,
@@ -452,19 +475,25 @@ actor ESPNService {
         }
     }
 
-    private func statusDetail(for game: ESPNGame) -> String {
+    private func statusDetail(
+        for game: ESPNGame,
+        homeScore: Int? = nil,
+        awayScore: Int? = nil
+    ) -> String {
+        let home = homeScore ?? game.homeScore
+        let away = awayScore ?? game.awayScore
         switch game.status {
         case .scheduled:
             if let label = game.statusLabel, !label.isEmpty { return label }
             return game.kickoff.formatted(date: .abbreviated, time: .shortened)
         case .inProgress:
             return Self.inProgressStatusDetail(
-                awayScore: game.awayScore,
-                homeScore: game.homeScore,
+                awayScore: away,
+                homeScore: home,
                 liveClockLabel: game.liveClockLabel
             )
         case .final:
-            if let home = game.homeScore, let away = game.awayScore {
+            if let home, let away {
                 return "Final · \(away)-\(home)"
             }
             return "Final"
@@ -513,6 +542,19 @@ actor ESPNService {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    nonisolated static func scoresForSlateTeams(
+        teamScoreById: [String: Int]?,
+        slateHomeTeamId: String,
+        slateAwayTeamId: String,
+        fallbackHome: Int?,
+        fallbackAway: Int?
+    ) -> (home: Int?, away: Int?) {
+        guard let teamScoreById, !teamScoreById.isEmpty else {
+            return (fallbackHome, fallbackAway)
+        }
+        return (teamScoreById[slateHomeTeamId], teamScoreById[slateAwayTeamId])
+    }
+
     private nonisolated static func periodLabel(_ period: Int) -> String {
         switch period {
         case 1: return "1st"
@@ -530,6 +572,15 @@ actor ESPNService {
 
         guard let home = competitors.first(where: { $0.homeAway == "home" }),
               let away = competitors.first(where: { $0.homeAway == "away" }) else { return nil }
+
+        var teamScoreById: [String: Int] = [:]
+        for competitor in competitors {
+            if let points = Int(competitor.score ?? "") {
+                teamScoreById[competitor.team.id] = points
+            }
+        }
+        let homeScore = teamScoreById[home.team.id]
+        let awayScore = teamScoreById[away.team.id]
 
         let odds = competition.odds?.first
         let spread = parseSpread(from: odds, homeId: home.team.id, awayId: away.team.id)
@@ -572,8 +623,9 @@ actor ESPNService {
             spread: spread,
             spreadTeamId: spreadTeamId,
             status: status,
-            homeScore: Int(home.score ?? ""),
-            awayScore: Int(away.score ?? ""),
+            homeScore: homeScore,
+            awayScore: awayScore,
+            teamScoreById: teamScoreById.isEmpty ? nil : teamScoreById,
             homeCuratedRank: Self.normalizedCuratedRank(home.curatedRank),
             awayCuratedRank: Self.normalizedCuratedRank(away.curatedRank),
             homeConferenceId: home.team.conferenceId,
