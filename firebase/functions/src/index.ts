@@ -11,9 +11,9 @@ import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/fire
 import { logger } from "firebase-functions";
 import {
   fetchScoreboard,
-  parseEventScores,
+  parseSlateEventScores,
   liveSpreadFromEvent,
-  nextGameStatus,
+  nextLockAndScoreStatus,
   slateGameNeedsWrite,
   type EspnEvent,
 } from "./espn";
@@ -888,11 +888,24 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
       for (const gameDoc of gamesSnap.docs) {
         const game = { id: gameDoc.id, ...gameDoc.data() } as unknown as SlateGameDoc;
         const event = eventById.get(game.espnEventId);
-        const parsed = event ? parseEventScores(event) : null;
+        const parsed = event
+          ? parseSlateEventScores(event, game.homeTeamId, game.awayTeamId)
+          : null;
+        if (parsed?.teamIdsMatched === false) {
+          logger.warn("espn_score_team_id_mismatch", {
+            groupId,
+            weekId,
+            gameId: game.id,
+            espnEventId: game.espnEventId,
+            slateHomeTeamId: game.homeTeamId,
+            slateAwayTeamId: game.awayTeamId,
+          });
+        }
         const allowBowlScore =
           !isBowlFullSlateWeek(week, weekId) || bowlGameAllowsEspnScoreUpdate(game, now);
-        const scoredParsed = parsed && allowBowlScore ? parsed : null;
-        const nextStatus = scoredParsed ? nextGameStatus(game.status, scoredParsed) : game.status;
+        const scoredParsed =
+          parsed && parsed.teamIdsMatched !== false && allowBowlScore ? parsed : null;
+        const nextStatus = nextLockAndScoreStatus(game.status, parsed, scoredParsed);
         const locked = gameEffectivelyLocked(
           weekForLock,
           { id: game.id, kickoff: game.kickoff, status: nextStatus },
@@ -921,6 +934,7 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
 
         if (!scoredParsed) {
           const spreadPatch: Record<string, unknown> = {};
+          if (game.status !== nextStatus) spreadPatch.status = nextStatus;
           if (freeze?.op === "set") {
             spreadPatch.lockedSpread = freeze.lockedSpread;
             spreadPatch.lockedSpreadTeamId = freeze.lockedSpreadTeamId;
@@ -1023,8 +1037,8 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
             }
           }
         }
-        if (parsed?.homeScore != null) graded.homeScore = parsed.homeScore;
-        if (parsed?.awayScore != null) graded.awayScore = parsed.awayScore;
+        if (scoredParsed.homeScore != null) graded.homeScore = scoredParsed.homeScore;
+        if (scoredParsed.awayScore != null) graded.awayScore = scoredParsed.awayScore;
         if (typeof patch.winnerTeamId === "string") graded.winnerTeamId = patch.winnerTeamId;
         updatedGames.push(graded);
       }

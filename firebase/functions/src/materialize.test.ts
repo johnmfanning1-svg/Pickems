@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Timestamp } from "firebase-admin/firestore";
 import {
   lineForMaterializedGame,
+  omitSlateOrientationWhenScored,
   preservedLinesForStartedGames,
 } from "./materialize";
 
@@ -73,6 +74,26 @@ describe("lineForMaterializedGame", () => {
       lockedSpreadTeamId: "away",
       clearLockedSpread: false,
     });
+  });
+});
+
+describe("omitSlateOrientationWhenScored", () => {
+  it("drops home/away fields from a rematerialize payload when scores exist", () => {
+    const payload = {
+      spread: 3,
+      homeTeamId: "swapped-home",
+      awayTeamId: "swapped-away",
+      homeTeamName: "New Home",
+    };
+    const stored = { homeScore: 21, awayScore: 14, homeTeamId: "26", awayTeamId: "84" };
+    expect(omitSlateOrientationWhenScored(payload, stored)).toEqual({ spread: 3 });
+  });
+
+  it("keeps orientation fields when the game has no scores yet", () => {
+    const payload = { homeTeamId: "h", awayTeamId: "a" };
+    expect(omitSlateOrientationWhenScored(payload, { homeScore: null, awayScore: null })).toEqual(
+      payload
+    );
   });
 });
 

@@ -10,7 +10,7 @@ import {
 } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import type { EspnEvent } from "./espn";
-import { liveSpreadFromEvent, resolveSpreadTeamId } from "./espn";
+import { gameHasRecordedScores, liveSpreadFromEvent, resolveSpreadTeamId } from "./espn";
 import {
   BOWL_CATALOG_SLATE_SOURCE,
   eventInBowlPool,
@@ -194,7 +194,18 @@ export type BowlCatalogSyncResult = {
   slateSize: number;
 };
 
-function teamFieldsRefreshPatch(
+const TEAM_ORIENTATION_KEYS = [
+  "homeTeamId",
+  "homeTeamName",
+  "homeTeamAbbreviation",
+  "homeTeamLogoURL",
+  "awayTeamId",
+  "awayTeamName",
+  "awayTeamAbbreviation",
+  "awayTeamLogoURL",
+] as const;
+
+export function teamFieldsRefreshPatch(
   stored: Record<string, unknown>,
   payload: Record<string, unknown>,
   openForTeamUpdate: boolean
@@ -202,21 +213,18 @@ function teamFieldsRefreshPatch(
   if (!openForTeamUpdate) return null;
   const patch: Record<string, unknown> = {};
   const keys = [
-    "homeTeamId",
-    "homeTeamName",
-    "homeTeamAbbreviation",
-    "homeTeamLogoURL",
-    "awayTeamId",
-    "awayTeamName",
-    "awayTeamAbbreviation",
-    "awayTeamLogoURL",
+    ...TEAM_ORIENTATION_KEYS,
     "teamsPending",
     "isPlayoff",
     "playoffRound",
     "eventNote",
   ] as const;
+  const lockOrientation = gameHasRecordedScores(stored);
   let changed = false;
   for (const key of keys) {
+    if (lockOrientation && (TEAM_ORIENTATION_KEYS as readonly string[]).includes(key)) {
+      continue;
+    }
     if (stored[key] !== payload[key]) {
       patch[key] = payload[key];
       changed = true;
@@ -389,7 +397,8 @@ export async function syncBowlCatalogSlate(
       } else if (openForKickoffUpdate && oldKickoffMs == null && newKickoffMs != null) {
         patch.kickoff = payload.kickoff;
       }
-      const openForTeamUpdate = openForKickoffUpdate && data.status !== "final";
+      const openForTeamUpdate =
+        openForKickoffUpdate && data.status !== "final" && !gameHasRecordedScores(data);
       const teamPatch = teamFieldsRefreshPatch(data, payload, openForTeamUpdate);
       if (teamPatch) {
         Object.assign(patch, teamPatch);
