@@ -273,10 +273,7 @@ struct CommissionerBowlPoolSupportTests {
             homeId: "-1",
             awayId: "-2"
         )
-        var home = tbd
-        home.homeTeamName = "TBD"
-        home.awayTeamName = "TBD"
-        let rows = CommissionerBowlPoolSupport.catalogRows(games: [home], playoffEventIds: [])
+        let rows = CommissionerBowlPoolSupport.catalogRows(games: [tbd], playoffEventIds: [])
         #expect(rows.count == 1)
         #expect(rows[0].teamsPending)
 
@@ -293,9 +290,7 @@ struct CommissionerBowlPoolSupportTests {
 
     @Test func customPoolPendingBowlDoesNotAffectShortSlateEligibleCount() {
         let named = espnGame(id: "named")
-        let tbd = espnGame(id: "tbd", homeId: "-1", awayId: "a1")
-        var pending = tbd
-        pending.homeTeamName = "TBD"
+        let pending = espnGame(id: "tbd", homeId: "-1", awayId: "a1")
         #expect(ShortSlateCap.eligibleGameCount(from: [named, pending]) == 1)
 
         var settings = CommissionerBowlPoolSupport.enablingCustomPool(from: .modeBEveryBowlGame)
