@@ -88,27 +88,24 @@ struct TeamThemeCatalogTests {
         }
     }
 
-    private func isChromaticSchoolColor(_ rgb: ColorContrast.RGB) -> Bool {
-        rgb.luminance < 0.85 && rgb.luminance > 0.08
-    }
-
     @Test func catalogTeamsPreferChromaticAccentWhenAvailable() {
         for team in TeamThemeCatalog.sortedTeams {
             let primary = ColorContrast.RGB.from(hex: team.primaryHex)
             let secondary = ColorContrast.RGB.from(hex: team.secondaryHex)
-            let hasChromaticCandidate = isChromaticSchoolColor(primary) || isChromaticSchoolColor(secondary)
+            let hasChromaticCandidate = ColorContrast.isChromaticAccent(primary)
+                || ColorContrast.isChromaticAccent(secondary)
             guard hasChromaticCandidate else { continue }
 
             let palette = TeamThemeCatalog.palette(for: team.id)
             let darkAccent = palette.accentDarkRGB
             #expect(
-                isChromaticSchoolColor(darkAccent),
+                ColorContrast.isChromaticAccent(darkAccent),
                 "\(team.name) dark accent \(darkAccent.hex) should stay chromatic when a school color exists"
             )
 
             let lightAccent = palette.accentLightRGB
             #expect(
-                isChromaticSchoolColor(lightAccent),
+                ColorContrast.isChromaticAccent(lightAccent),
                 "\(team.name) light accent \(lightAccent.hex) should stay chromatic when a school color exists"
             )
         }
