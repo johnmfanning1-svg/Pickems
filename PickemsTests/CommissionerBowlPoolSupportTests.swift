@@ -289,8 +289,9 @@ struct CommissionerBowlPoolSupportTests {
     }
 
     @Test func customPoolPendingBowlDoesNotAffectShortSlateEligibleCount() {
-        let named = espnGame(id: "named")
-        let pending = espnGame(id: "tbd", homeId: "-1", awayId: "a1")
+        let kickoff = Date().addingTimeInterval(86_400)
+        let named = espnGame(id: "named", kickoff: kickoff)
+        let pending = espnGame(id: "tbd", kickoff: kickoff, homeId: "-1", awayId: "a1")
         #expect(ShortSlateCap.eligibleGameCount(from: [named, pending]) == 1)
 
         var settings = CommissionerBowlPoolSupport.enablingCustomPool(from: .modeBEveryBowlGame)
