@@ -125,6 +125,11 @@ struct CommissionerDeadlinePresentationTests {
             settingsGroupId: league,
             selectedGroupId: nil
         ) == CommissionerSheet.members)
+        #expect(CommissionerDeadlinePresentation.route(
+            for: .bowlSeasonExplainerPreview,
+            settingsGroupId: league,
+            selectedGroupId: league
+        ) == .bowlSeasonExplainerPreview)
     }
 
     @Test func sheetIdentityIgnoresTheWeekPayload() throws {

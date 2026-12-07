@@ -479,7 +479,8 @@ struct CommissionerSettingsView: View {
                     bowlSlateGames: bowlPoolSlateGames,
                     anyMemberPickOnBowlWeek: anyMemberPickOnBowlWeek,
                     bowlWeekDataObserved: bowlPoolWeekDataObserved,
-                    highlightedSearchRow: searchHighlightRow
+                    highlightedSearchRow: searchHighlightRow,
+                    present: presentCommissionerSheet
                 )
             }
         }
@@ -1032,6 +1033,11 @@ struct CommissionerSettingsView: View {
             rankTiesSheet(draft, capture: capture)
         case .coordinators(let role):
             coordinatorPicker(role)
+        case .bowlSeasonExplainerPreview:
+            BowlSeasonExplainerSheet(
+                markSeenOnDismiss: CommissionerBowlPoolSupport.bowlExplainerPreviewMarksSeenOnDismiss
+            )
+            .pickemsEnvironment(appState)
         }
     }
 

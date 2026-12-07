@@ -10,6 +10,7 @@ struct CommissionerBowlSeasonSection: View {
     let anyMemberPickOnBowlWeek: Bool
     let bowlWeekDataObserved: Bool
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
+    var present: (CommissionerSheetRequest) -> Void
 
     @State private var pickCount: Int
     @State private var catalogRows: [CommissionerBowlPoolSupport.CatalogRow] = []
@@ -24,11 +25,13 @@ struct CommissionerBowlSeasonSection: View {
         bowlSlateGames: [SlateGame] = [],
         anyMemberPickOnBowlWeek: Bool = false,
         bowlWeekDataObserved: Bool = true,
-        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil
+        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil,
+        present: @escaping (CommissionerSheetRequest) -> Void = { _ in }
     ) {
         self.group = group
         _rules = rules
         self.canEditMode = canEditMode
+        self.present = present
         self.leagueWeeks = leagueWeeks
         self.bowlSlateGames = bowlSlateGames
         self.anyMemberPickOnBowlWeek = anyMemberPickOnBowlWeek
@@ -138,6 +141,7 @@ struct CommissionerBowlSeasonSection: View {
                             )
                         }
                         seasonStandingsToggle
+                        bowlExplainerPreviewRow
                     }
                 } else {
                     coordinatorSummary
@@ -181,6 +185,7 @@ struct CommissionerBowlSeasonSection: View {
                 highlightedSearchRow: highlightedSearchRow
             )
             seasonStandingsToggle
+            bowlExplainerPreviewRow
         } else {
             LabeledContent("Slate", value: CFBBowlSeason.userFacingBowlWeekName)
             LabeledContent("Bowl format", value: CFBBowlSeason.Mode.modeB.commissionerLabel)
@@ -224,6 +229,27 @@ struct CommissionerBowlSeasonSection: View {
                 next.pickCount = value
                 settings.wrappedValue = next
             }
+    }
+
+    @ViewBuilder
+    private var bowlExplainerPreviewRow: some View {
+        if CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: canEditMode),
+           showsBowlExplainerPreviewContext {
+            Button {
+                present(CommissionerBowlPoolSupport.bowlExplainerPreviewRequest)
+            } label: {
+                Label(
+                    CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle,
+                    systemImage: "info.circle"
+                )
+            }
+            .listRowBackground(PickemsColors.cardBackground)
+            .accessibilityLabel(CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle)
+        }
+    }
+
+    private var showsBowlExplainerPreviewContext: Bool {
+        isBowlSeasonOnly || settings.wrappedValue.isEnabled
     }
 
     private var rollingSuggestion: some View {

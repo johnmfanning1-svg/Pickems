@@ -103,10 +103,12 @@ struct AppSheetPresentationTests {
             .adminGameBrowse(week8),
             .members,
             .selections(week8),
-            .slate(week8)
+            .slate(week8),
+            .bowlSeasonExplainerPreview
         ]
         let ids = routes.map(\.id)
         #expect(Set(ids).count == ids.count)
+        #expect(CommissionerSheet.bowlSeasonExplainerPreview.id == "bowlSeasonExplainerPreview")
         #expect(CommissionerSheet.selectionDeadline(selection8).id == "selectionDeadline")
         #expect(CommissionerSheet.selectionDeadline(selection8).id == CommissionerSheet.selectionDeadline(selection9).id)
         #expect(CommissionerSheet.pickDeadline(pick8).id == CommissionerSheet.pickDeadline(pick8).id)

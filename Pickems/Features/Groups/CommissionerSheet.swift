@@ -18,6 +18,7 @@ enum CommissionerSheet: Identifiable, Equatable {
     case slate(WeekSummary)
     case rankTies(TieRankDraft, DeadlineEditCapture)
     case coordinators(LeagueCoordinatorRole)
+    case bowlSeasonExplainerPreview
 
     var id: String {
         switch self {
@@ -37,6 +38,8 @@ enum CommissionerSheet: Identifiable, Equatable {
             return "rankTies.\(draft.id)"
         case .coordinators(let role):
             return "coordinators.\(role.rawValue)"
+        case .bowlSeasonExplainerPreview:
+            return "bowlSeasonExplainerPreview"
         }
     }
 }

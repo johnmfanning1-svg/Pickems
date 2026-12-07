@@ -256,5 +256,77 @@ struct CommissionerBowlPoolSupportTests {
         #expect(hits.contains { $0.rowID == .bowlPlayoff })
         let poolHits = CommissionerSettingsSearchIndex.results(query: "choose bowls", isCommissioner: true)
         #expect(poolHits.contains { $0.rowID == .bowlPoolScope })
+        let allBowlsHits = CommissionerSettingsSearchIndex.results(query: "all bowls", isCommissioner: true)
+        #expect(allBowlsHits.contains { $0.rowID == .bowlPoolScope })
+    }
+
+    @Test func catalogRowToggleEnabledOnlyWhenPoolEditable() {
+        #expect(!CommissionerBowlPoolSupport.catalogRowToggleDisabled(poolEditable: true))
+        #expect(CommissionerBowlPoolSupport.catalogRowToggleDisabled(poolEditable: false))
+        #expect(CommissionerBowlPoolSupport.catalogRowOpacity(teamsPending: true) > 0.85)
+        #expect(CommissionerBowlPoolSupport.catalogRowOpacity(teamsPending: false) == 1)
+    }
+
+    @Test func teamsPendingBowlCanBeStoredInCustomPool() {
+        let tbd = espnGame(
+            id: "tbd-bowl",
+            homeId: "-1",
+            awayId: "-2"
+        )
+        let rows = CommissionerBowlPoolSupport.catalogRows(games: [tbd], playoffEventIds: [])
+        #expect(rows.count == 1)
+        #expect(rows[0].teamsPending)
+
+        let pool = CommissionerBowlPoolSupport.toggleSelection(
+            eventId: "tbd-bowl",
+            selected: true,
+            pool: CFBBowlPlayoff.PoolRules(nonPlayoffEventIds: [], playoffInclusion: .all)
+        )
+        var settings = CommissionerBowlPoolSupport.enablingCustomPool(from: .modeBEveryBowlGame)
+        settings.pool = pool
+        let written = CommissionerBowlPoolSupport.bowlSeasonForRulesWrite(settings)
+        #expect(written.pool?.nonPlayoffEventIds == ["tbd-bowl"])
+    }
+
+    @Test func customPoolPendingBowlDoesNotAffectShortSlateEligibleCount() {
+        let kickoff = Date().addingTimeInterval(86_400)
+        let named = espnGame(id: "named", kickoff: kickoff)
+        let pending = espnGame(id: "tbd", kickoff: kickoff, homeId: "-1", awayId: "a1")
+        #expect(ShortSlateCap.eligibleGameCount(from: [named, pending]) == 1)
+
+        var settings = CommissionerBowlPoolSupport.enablingCustomPool(from: .modeBEveryBowlGame)
+        settings.pool = CommissionerBowlPoolSupport.toggleSelection(
+            eventId: "tbd",
+            selected: true,
+            pool: settings.pool
+        )
+        #expect(settings.pool?.nonPlayoffEventIds.contains("tbd") == true)
+        #expect(ShortSlateCap.eligibleGameCount(from: [named, pending]) == 1)
+    }
+
+    @Test func explainerPreviewStacksOnCommissionerSettingsWithoutReplacingAppSheet() {
+        #expect(!CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: false))
+        #expect(CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: true))
+        #expect(!CommissionerBowlPoolSupport.bowlExplainerPreviewMarksSeenOnDismiss)
+
+        let openSettings: AppSheet? = .commissionerSettings
+        #expect(
+            CommissionerBowlPoolSupport.appSheetAfterExplainerPreviewTap(from: openSettings)
+                == .commissionerSettings
+        )
+        #expect(
+            CommissionerDeadlinePresentation.route(
+                for: CommissionerBowlPoolSupport.bowlExplainerPreviewRequest,
+                settingsGroupId: "league",
+                selectedGroupId: "league"
+            ) == .bowlSeasonExplainerPreview
+        )
+        #expect(
+            AppSheetRouting.nextPresented(
+                current: .commissionerSettings,
+                incoming: .bowlSeasonExplainer(markSeenOnDismiss: false),
+                policy: .replace
+            ) != .commissionerSettings
+        )
     }
 }
