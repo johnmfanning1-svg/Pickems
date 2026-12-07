@@ -52,7 +52,6 @@ struct CommissionerBowlPoolRows: View {
             Text(CommissionerBowlPoolSupport.allBowlsScopeLabel).tag(false)
             Text(CommissionerBowlPoolSupport.chooseBowlsScopeLabel).tag(true)
         }
-        .accessibilityLabel("Bowl Bonanza slate, \(settings.bowlPoolEnabled ? CommissionerBowlPoolSupport.chooseBowlsScopeLabel : CommissionerBowlPoolSupport.allBowlsScopeLabel)")
         .pickerStyle(.menu)
         .disabled(!poolEditable)
         .commissionerSearchHighlight(.bowlPoolScope, active: highlightedSearchRow)

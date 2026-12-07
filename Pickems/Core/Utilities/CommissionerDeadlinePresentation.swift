@@ -13,6 +13,8 @@ enum CommissionerSheetRequest: Equatable {
     case selections(WeekSummary)
     case slate(WeekSummary)
     case rankTies(TieRankDraft, WeekSummary)
+    /// Commissioner Settings preview — stacks on Settings, never `AppSheet.replace`.
+    case bowlSeasonExplainerPreview
 }
 
 /// Builds the `CommissionerSheet` item `.sheet(item:)` presents.
@@ -52,6 +54,8 @@ enum CommissionerDeadlinePresentation {
         case .rankTies(let draft, let week):
             guard selectedGroupId == settingsGroupId else { return nil }
             return .rankTies(draft, capture(settingsGroupId: settingsGroupId, week: week))
+        case .bowlSeasonExplainerPreview:
+            return .bowlSeasonExplainerPreview
         }
     }
 

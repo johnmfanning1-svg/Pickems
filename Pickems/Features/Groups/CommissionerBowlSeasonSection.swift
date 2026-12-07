@@ -2,8 +2,6 @@ import SwiftUI
 
 /// Bowl Season commissioner block. Coordinators see a read-only summary.
 struct CommissionerBowlSeasonSection: View {
-    @Environment(AppState.self) private var appState
-
     let group: PickemGroup
     @Binding var rules: GroupRules
     let canEditMode: Bool
@@ -12,6 +10,7 @@ struct CommissionerBowlSeasonSection: View {
     let anyMemberPickOnBowlWeek: Bool
     let bowlWeekDataObserved: Bool
     var highlightedSearchRow: CommissionerSettingsSearchIndex.RowID?
+    var present: (CommissionerSheetRequest) -> Void
 
     @State private var pickCount: Int
     @State private var catalogRows: [CommissionerBowlPoolSupport.CatalogRow] = []
@@ -26,11 +25,13 @@ struct CommissionerBowlSeasonSection: View {
         bowlSlateGames: [SlateGame] = [],
         anyMemberPickOnBowlWeek: Bool = false,
         bowlWeekDataObserved: Bool = true,
-        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil
+        highlightedSearchRow: CommissionerSettingsSearchIndex.RowID? = nil,
+        present: @escaping (CommissionerSheetRequest) -> Void = { _ in }
     ) {
         self.group = group
         _rules = rules
         self.canEditMode = canEditMode
+        self.present = present
         self.leagueWeeks = leagueWeeks
         self.bowlSlateGames = bowlSlateGames
         self.anyMemberPickOnBowlWeek = anyMemberPickOnBowlWeek
@@ -235,12 +236,7 @@ struct CommissionerBowlSeasonSection: View {
         if CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: canEditMode),
            showsBowlExplainerPreviewContext {
             Button {
-                appState.present(
-                    .bowlSeasonExplainer(
-                        markSeenOnDismiss: CommissionerBowlPoolSupport.bowlExplainerPreviewMarksSeenOnDismiss
-                    ),
-                    policy: .replace
-                )
+                present(CommissionerBowlPoolSupport.bowlExplainerPreviewRequest)
             } label: {
                 Label(
                     CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle,

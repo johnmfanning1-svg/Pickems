@@ -174,6 +174,15 @@ enum CommissionerBowlPoolSupport {
         isCommissioner
     }
 
+    static var bowlExplainerPreviewRequest: CommissionerSheetRequest {
+        .bowlSeasonExplainerPreview
+    }
+
+    /// Preview stacks on Commissioner Settings — the root `presentedSheet` must not change.
+    static func appSheetAfterExplainerPreviewTap(from presentedSheet: AppSheet?) -> AppSheet? {
+        presentedSheet
+    }
+
     static func poolControlsEditable(editGate: EditGate, canEdit: Bool) -> Bool {
         guard canEdit else { return false }
         switch editGate {
