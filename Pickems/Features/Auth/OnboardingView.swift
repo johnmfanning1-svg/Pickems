@@ -165,8 +165,7 @@ struct OnboardingView: View {
                 Label("Allow notifications", systemImage: "bell.badge.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(theme.accent)
+            .buttonStyle(.pickemsProminent)
         }
     }
 

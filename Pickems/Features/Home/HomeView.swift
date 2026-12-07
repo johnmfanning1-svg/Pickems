@@ -215,8 +215,7 @@ struct HomeView: View {
                             Label("Create", systemImage: "plus.circle")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(theme.accent)
+                        .buttonStyle(.pickemsProminent)
                     }
                     .padding(.horizontal)
                 }

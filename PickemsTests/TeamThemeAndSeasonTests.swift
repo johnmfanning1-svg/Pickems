@@ -88,6 +88,62 @@ struct TeamThemeCatalogTests {
         }
     }
 
+    private func isChromaticSchoolColor(_ rgb: ColorContrast.RGB) -> Bool {
+        rgb.luminance < 0.85 && rgb.luminance > 0.08
+    }
+
+    @Test func catalogTeamsPreferChromaticAccentWhenAvailable() {
+        for team in TeamThemeCatalog.sortedTeams {
+            let primary = ColorContrast.RGB.from(hex: team.primaryHex)
+            let secondary = ColorContrast.RGB.from(hex: team.secondaryHex)
+            let hasChromaticCandidate = isChromaticSchoolColor(primary) || isChromaticSchoolColor(secondary)
+            guard hasChromaticCandidate else { continue }
+
+            let palette = TeamThemeCatalog.palette(for: team.id)
+            let darkAccent = palette.accentDarkRGB
+            #expect(
+                isChromaticSchoolColor(darkAccent),
+                "\(team.name) dark accent \(darkAccent.hex) should stay chromatic when a school color exists"
+            )
+
+            let lightAccent = palette.accentLightRGB
+            #expect(
+                isChromaticSchoolColor(lightAccent),
+                "\(team.name) light accent \(lightAccent.hex) should stay chromatic when a school color exists"
+            )
+        }
+    }
+
+    @Test func everyCatalogTeamOnAccentReadableOnAccentFills() {
+        for team in TeamThemeCatalog.sortedTeams {
+            let palette = TeamThemeCatalog.palette(for: team.id)
+            let pairs: [(String, ColorContrast.RGB, ColorContrast.RGB)] = [
+                ("dark", palette.accentDarkRGB, palette.onAccentDarkRGB),
+                ("light", palette.accentLightRGB, palette.onAccentLightRGB),
+            ]
+            for (scheme, accent, onAccent) in pairs {
+                #expect(
+                    ColorContrast.contrastRatio(onAccent, accent) >= 4.5,
+                    "\(team.name) \(scheme) onAccent must read on accent \(accent.hex)"
+                )
+            }
+        }
+    }
+
+    @Test func texasDarkAccentIsNotWhitePill() {
+        let palette = TeamThemeCatalog.palette(for: "251")
+        #expect(palette.favoriteTeamName == "Texas")
+        #expect(palette.accentDarkRGB.hex != "#FFFFFF")
+        #expect(
+            ColorContrast.contrastRatio(palette.onAccentDarkRGB, palette.accentDarkRGB) >= 4.5,
+            "Texas onAccent must read on burnt-orange accent"
+        )
+        #expect(
+            ColorContrast.contrastRatio(palette.accentDarkRGB, ColorContrast.appBackground) >= 4.5,
+            "Texas accent must read on dark UI"
+        )
+    }
+
     @Test func darkPrimaryTeamsMeetAccentContrast() throws {
         // Auburn, Michigan, Penn State, Notre Dame — dark primaries that fail raw on black.
         for teamId in ["2", "130", "213", "87"] {
