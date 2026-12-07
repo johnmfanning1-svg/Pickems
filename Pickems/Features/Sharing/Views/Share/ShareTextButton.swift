@@ -76,8 +76,7 @@ struct ShareTextButton: View {
                 .tint(theme.accent)
         } else {
             textMessageButton
-                .buttonStyle(.borderedProminent)
-                .tint(theme.accent)
+                .buttonStyle(.pickemsProminent)
         }
     }
 
@@ -112,8 +111,7 @@ struct ShareTextButton: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .tint(theme.accent)
+            .buttonStyle(.pickemsProminent)
             .disabled(
                 !fitsChat
                     || appState.chatService.isSending

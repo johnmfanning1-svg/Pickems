@@ -188,8 +188,7 @@ struct NotificationSettingsSheet: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(theme.accent)
+                .buttonStyle(.pickemsProminent)
             }
         case .notDetermined:
             Button {
@@ -204,8 +203,7 @@ struct NotificationSettingsSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(theme.accent)
+            .buttonStyle(.pickemsProminent)
         @unknown default:
             Button("Refresh status") {
                 Task { await appState.notificationService.refreshAuthorizationStatus() }

@@ -129,6 +129,32 @@ struct PrimaryButton: View {
     }
 }
 
+/// Filled capsule CTA using team `accent` with readable `onAccent` label (replaces `.borderedProminent`).
+struct PickemsProminentButtonStyle: ButtonStyle {
+    @Environment(\.themePalette) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(Capsule(style: .continuous).fill(theme.accent))
+            .foregroundStyle(theme.onAccent)
+            .opacity(disabledOpacity(configuration: configuration))
+    }
+
+    private func disabledOpacity(configuration: Configuration) -> Double {
+        if !isEnabled { return 0.45 }
+        return configuration.isPressed ? 0.85 : 1
+    }
+}
+
+extension ButtonStyle where Self == PickemsProminentButtonStyle {
+    static var pickemsProminent: PickemsProminentButtonStyle { PickemsProminentButtonStyle() }
+}
+
 struct SecondaryButton: View {
     @Environment(\.themePalette) private var theme
     let title: String

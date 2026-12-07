@@ -155,8 +155,7 @@ struct ShareResultsSheet: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(theme.accent)
+            .buttonStyle(.pickemsProminent)
 
             Button {
                 refreshImage()

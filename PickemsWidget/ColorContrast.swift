@@ -77,24 +77,34 @@ enum ColorContrast {
         if let best = chromaticPassing.max(by: { $0.ratio < $1.ratio }) {
             return best.color
         }
-        if let best = passing.max(by: { $0.ratio < $1.ratio }) {
-            return best.color
-        }
 
-        // Dark team primaries (Auburn navy, Michigan blue, etc.) fail on near-black UIs.
-        // Prefer lightening earlier candidates (primary first) to keep brand identity.
-        for candidate in candidates {
-            let adjusted = lightenedUntilReadable(candidate, against: background, minimumRatio: minimumRatio)
+        // Texas-style teams: white secondary passes contrast but is unusable as a fill.
+        // Lighten/darken chromatic school colors before white/black fallbacks.
+        let chromaticCandidates = candidates.filter { isChromaticAccent($0) }
+        for candidate in chromaticCandidates {
+            let adjusted = adjustedUntilReadable(
+                candidate,
+                against: background,
+                minimumRatio: minimumRatio
+            )
             if contrastRatio(adjusted, background) >= minimumRatio {
                 return adjusted
             }
         }
 
-        return lightenedUntilReadable(
+        if let best = passing.max(by: { $0.ratio < $1.ratio }) {
+            return best.color
+        }
+
+        return adjustedUntilReadable(
             candidates.first ?? RGB(r: 0.86, g: 0.15, b: 0.15),
             against: background,
             minimumRatio: minimumRatio
         )
+    }
+
+    private static func isChromaticAccent(_ color: RGB) -> Bool {
+        color.luminance < 0.85 && color.luminance > 0.08
     }
 
     /// Darkens `color` toward black until it clears `minimumRatio` on a light surface.
@@ -133,6 +143,17 @@ enum ColorContrast {
 
     static func dynamicColor(light: RGB, dark: RGB) -> Color {
         Color(uiColor: uiColor(light: light, dark: dark))
+    }
+
+    private static func adjustedUntilReadable(
+        _ color: RGB,
+        against background: RGB,
+        minimumRatio: Double
+    ) -> RGB {
+        if background.luminance > 0.5 {
+            return darkenedUntilReadable(color, against: background, minimumRatio: minimumRatio)
+        }
+        return lightenedUntilReadable(color, against: background, minimumRatio: minimumRatio)
     }
 
     private static func lightenedUntilReadable(
