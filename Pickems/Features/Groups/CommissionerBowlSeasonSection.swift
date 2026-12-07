@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Bowl Season commissioner block. Coordinators see a read-only summary.
 struct CommissionerBowlSeasonSection: View {
+    @Environment(AppState.self) private var appState
+
     let group: PickemGroup
     @Binding var rules: GroupRules
     let canEditMode: Bool
@@ -138,6 +140,7 @@ struct CommissionerBowlSeasonSection: View {
                             )
                         }
                         seasonStandingsToggle
+                        bowlExplainerPreviewRow
                     }
                 } else {
                     coordinatorSummary
@@ -181,6 +184,7 @@ struct CommissionerBowlSeasonSection: View {
                 highlightedSearchRow: highlightedSearchRow
             )
             seasonStandingsToggle
+            bowlExplainerPreviewRow
         } else {
             LabeledContent("Slate", value: CFBBowlSeason.userFacingBowlWeekName)
             LabeledContent("Bowl format", value: CFBBowlSeason.Mode.modeB.commissionerLabel)
@@ -224,6 +228,32 @@ struct CommissionerBowlSeasonSection: View {
                 next.pickCount = value
                 settings.wrappedValue = next
             }
+    }
+
+    @ViewBuilder
+    private var bowlExplainerPreviewRow: some View {
+        if CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: canEditMode),
+           showsBowlExplainerPreviewContext {
+            Button {
+                appState.present(
+                    .bowlSeasonExplainer(
+                        markSeenOnDismiss: CommissionerBowlPoolSupport.bowlExplainerPreviewMarksSeenOnDismiss
+                    ),
+                    policy: .replace
+                )
+            } label: {
+                Label(
+                    CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle,
+                    systemImage: "info.circle"
+                )
+            }
+            .listRowBackground(PickemsColors.cardBackground)
+            .accessibilityLabel(CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle)
+        }
+    }
+
+    private var showsBowlExplainerPreviewContext: Bool {
+        isBowlSeasonOnly || settings.wrappedValue.isEnabled
     }
 
     private var rollingSuggestion: some View {

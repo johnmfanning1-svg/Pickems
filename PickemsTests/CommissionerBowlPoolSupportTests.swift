@@ -256,5 +256,26 @@ struct CommissionerBowlPoolSupportTests {
         #expect(hits.contains { $0.rowID == .bowlPlayoff })
         let poolHits = CommissionerSettingsSearchIndex.results(query: "choose bowls", isCommissioner: true)
         #expect(poolHits.contains { $0.rowID == .bowlPoolScope })
+        let allBowlsHits = CommissionerSettingsSearchIndex.results(query: "all bowls", isCommissioner: true)
+        #expect(allBowlsHits.contains { $0.rowID == .bowlPoolScope })
+    }
+
+    @Test func catalogRowToggleEnabledOnlyWhenPoolEditable() {
+        #expect(!CommissionerBowlPoolSupport.catalogRowToggleDisabled(poolEditable: true))
+        #expect(CommissionerBowlPoolSupport.catalogRowToggleDisabled(poolEditable: false))
+        #expect(CommissionerBowlPoolSupport.catalogRowOpacity(teamsPending: true) > 0.85)
+        #expect(CommissionerBowlPoolSupport.catalogRowOpacity(teamsPending: false) == 1)
+    }
+
+    @Test func allBowlsScopePickerLabel() {
+        #expect(CommissionerBowlPoolSupport.allBowlsScopeLabel == "All bowls")
+        #expect(CommissionerBowlPoolSupport.chooseBowlsScopeLabel == "Choose bowls")
+    }
+
+    @Test func bowlExplainerPreviewVisibilityAndPersistence() {
+        #expect(CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: true))
+        #expect(!CommissionerBowlPoolSupport.showsBowlExplainerPreviewButton(isCommissioner: false))
+        #expect(!CommissionerBowlPoolSupport.bowlExplainerPreviewMarksSeenOnDismiss)
+        #expect(CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle == "Preview bowl explainer")
     }
 }

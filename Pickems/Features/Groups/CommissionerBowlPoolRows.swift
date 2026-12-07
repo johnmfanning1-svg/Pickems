@@ -49,9 +49,10 @@ struct CommissionerBowlPoolRows: View {
 
     private var slateScopePicker: some View {
         Picker("Bowl Bonanza slate", selection: customPoolBinding) {
-            Text("Every bowl game").tag(false)
-            Text("Choose bowls").tag(true)
+            Text(CommissionerBowlPoolSupport.allBowlsScopeLabel).tag(false)
+            Text(CommissionerBowlPoolSupport.chooseBowlsScopeLabel).tag(true)
         }
+        .accessibilityLabel("Bowl Bonanza slate, \(settings.bowlPoolEnabled ? CommissionerBowlPoolSupport.chooseBowlsScopeLabel : CommissionerBowlPoolSupport.allBowlsScopeLabel)")
         .pickerStyle(.menu)
         .disabled(!poolEditable)
         .commissionerSearchHighlight(.bowlPoolScope, active: highlightedSearchRow)
@@ -138,10 +139,15 @@ struct CommissionerBowlPoolRows: View {
                 Text(row.matchup)
                     .font(.caption)
                     .foregroundStyle(PickemsColors.textSecondary)
+                if row.teamsPending {
+                    Text(CommissionerBowlPoolSupport.teamsFilledLaterHint)
+                        .font(.caption2)
+                        .foregroundStyle(PickemsColors.textSecondary)
+                }
             }
         }
-        .disabled(!poolEditable || row.teamsPending)
-        .opacity(row.teamsPending ? 0.55 : 1)
+        .disabled(CommissionerBowlPoolSupport.catalogRowToggleDisabled(poolEditable: poolEditable))
+        .opacity(CommissionerBowlPoolSupport.catalogRowOpacity(teamsPending: row.teamsPending))
     }
 
     private func bowlSelectionBinding(_ eventId: String) -> Binding<Bool> {

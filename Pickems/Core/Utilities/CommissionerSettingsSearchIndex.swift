@@ -301,7 +301,7 @@ enum CommissionerSettingsSearchIndex {
             rowID: .bowlPoolScope,
             destination: .category(.bowlSeason),
             visibleToCoordinator: false,
-            terms: ["pool", "slate", "choose", "bowls", "every", "custom", "bonanza"]
+            terms: ["pool", "slate", "choose", "bowls", "all", "custom", "bonanza"]
         ),
         CatalogEntry(
             title: "Playoff games",

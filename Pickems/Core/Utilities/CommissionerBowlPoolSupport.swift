@@ -2,6 +2,13 @@ import Foundation
 
 /// Commissioner Bowl Bonanza pool configuration — pure helpers for UI, save, and search.
 enum CommissionerBowlPoolSupport {
+    static let allBowlsScopeLabel = "All bowls"
+    static let chooseBowlsScopeLabel = "Choose bowls"
+    static let teamsFilledLaterHint = "Teams filled in later."
+    static let bowlExplainerPreviewButtonTitle = "Preview bowl explainer"
+    /// Commissioner settings preview — must stay false so auto-present / reopen persistence is unchanged.
+    static let bowlExplainerPreviewMarksSeenOnDismiss = false
+
     enum EditGate: Equatable {
         case editable
         case lockedNoBowlWeekYet
@@ -152,6 +159,19 @@ enum CommissionerBowlPoolSupport {
             return .lockedAfterFirstKickoff
         }
         return .editable
+    }
+
+    /// Catalog row toggles follow pool editability only — TBD matchups stay selectable for `nonPlayoffEventIds`.
+    static func catalogRowToggleDisabled(poolEditable: Bool) -> Bool {
+        !poolEditable
+    }
+
+    static func catalogRowOpacity(teamsPending: Bool) -> Double {
+        teamsPending ? 0.88 : 1
+    }
+
+    static func showsBowlExplainerPreviewButton(isCommissioner: Bool) -> Bool {
+        isCommissioner
     }
 
     static func poolControlsEditable(editGate: EditGate, canEdit: Bool) -> Bool {
