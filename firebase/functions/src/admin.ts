@@ -29,10 +29,12 @@ import { accumulateMemberTotals, type MemberScore } from "./memberSeasonTotals";
 import { isBowlWeekId } from "./bowlWeek";
 import { countsTowardSeasonStandingsAtScoreForNewlyScoredWeek } from "./bowlStandingsStamp";
 import { rejectedPickIds, type GameLockInput } from "./spreadLock";
+import { assertAdminSetWeekStatusAllowed } from "./adminWeekStatus";
 import { assertWeekOperator, coordinatorsAfterCommissionerTransfer } from "./coordinators";
 import {
   denyUnvoidSlateGame,
   denyVoidSlateGame,
+  espnCompetitionLiveOrPostWithoutOperatorVoid,
   espnCompetitionOperatorVoidAllowed,
   fetchEspnEventForWeek,
   voidedFromStatus,
@@ -211,6 +213,11 @@ export const adminSetWeekStatus = onCall(async (request) => {
 
   const snap = await requireWeek(groupId, weekId);
   const before = snap.data() ?? {};
+  assertAdminSetWeekStatusAllowed({
+    beforeStatus: before.status,
+    requestedStatus: status,
+    callerIsAdmin: auth.token.admin === true,
+  });
   // Read started games before the status write. materialize uses this when a
   // game doc is gone, so a nomination edited after kickoff cannot become the
   // graded line.
@@ -796,10 +803,12 @@ export const adminVoidSlateGame = onCall(async (request) => {
   }
 
   let espnOperatorVoidAllowed = false;
+  let espnLiveOrPostWithoutDisruption = false;
   const espnEventId = before.espnEventId;
   if (typeof espnEventId === "string" && espnEventId.length > 0) {
-    const event = await fetchEspnEventForWeek(weekId, week, espnEventId);
-    espnOperatorVoidAllowed = espnCompetitionOperatorVoidAllowed(event?.competitions?.[0]);
+    const competition = (await fetchEspnEventForWeek(weekId, week, espnEventId))?.competitions?.[0];
+    espnOperatorVoidAllowed = espnCompetitionOperatorVoidAllowed(competition);
+    espnLiveOrPostWithoutDisruption = espnCompetitionLiveOrPostWithoutOperatorVoid(competition);
   }
 
   const deny = denyVoidSlateGame({
@@ -807,6 +816,7 @@ export const adminVoidSlateGame = onCall(async (request) => {
     weekStatus: week.status,
     gameStatus: before.status,
     espnOperatorVoidAllowed,
+    espnLiveOrPostWithoutDisruption,
   });
   if (deny) throw voidSlateGameHttpsError(deny);
 
@@ -824,7 +834,10 @@ export const adminVoidSlateGame = onCall(async (request) => {
   return { groupId, weekId, gameId, voided: true, alreadyVoided: false };
 });
 
-/** Restore a mistakenly voided slate game. Super admin only. */
+/**
+ * Restore a mistakenly voided slate game. Super admin only.
+ * Does not check week status — unvoid on a scored week leaves standings stale until `adminRescoreWeek`.
+ */
 export const adminUnvoidSlateGame = onCall(async (request) => {
   const actor = requireSuperAdmin(request);
   const data = (request.data ?? {}) as {

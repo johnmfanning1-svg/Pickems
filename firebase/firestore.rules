@@ -283,8 +283,12 @@ service cloud.firestore {
         && (!graded || (leagueSpreadKeysOnly(changed) && spreadEditable(groupId, weekId)));
     }
 
+    function lockSnapshotKeyList() {
+      return ['pickLockMode', 'weekLockAt', 'gameIds', 'gameKickoffs', 'remainingLockAt'];
+    }
+
     function lockSnapshotKeys() {
-      return ['pickLockMode', 'weekLockAt', 'gameIds', 'gameKickoffs', 'remainingLockAt'].toSet();
+      return lockSnapshotKeyList().toSet();
     }
 
     // Do not subtract lockSnapshotKeys() here. An empty diff passes hasOnly(),
@@ -374,42 +378,85 @@ service cloud.firestore {
     }
 
     function weekOperatorChangedKeys() {
-      return request.resource.data.diff(resource.data).affectedKeys()
-        .difference(lockSnapshotKeys());
+      return request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // Lock-snapshot keys are omitted from this allow-list on purpose: the
-    // week operator writes them when opening picking, freezing remaining
-    // games, or seeding Week 0. Members do not get this subtraction — see
-    // memberWeekFieldUpdate. Cloud Functions write the same fields via the Admin SDK.
+    function weekOperatorNonSnapshotChangedKeys() {
+      return weekOperatorChangedKeys().difference(lockSnapshotKeys());
+    }
+
+    // Operators cannot enter or leave `scored` (scoring + super-admin only).
+    function weekOperatorScoredStatusChanged() {
+      return (resource.data.status == 'scored')
+        != (request.resource.data.status == 'scored');
+    }
+
+    // Lock snapshot fields may be written during Selection, on the
+    // selection→picking open, when freezing remaining rolling games, or on the
+    // commissioner Switch to Rolling Lock path — not on a scored week and not
+    // as a rewrite mid-pick after the slate opened.
+    // Mirrors `rollingWeekUpdate` from setRollingLock: picking or locked → rolling picking.
+    function operatorRollingLockMidWeekOk() {
+      let changed = weekOperatorChangedKeys();
+      return resource.data.status in ['picking', 'locked']
+        && request.resource.data.pickLockMode == 'rolling'
+        && request.resource.data.status == 'picking'
+        && (changed.hasOnly(['pickLockMode', 'weekLockAt', 'status'])
+            || changed.hasOnly(['pickLockMode', 'weekLockAt', 'status', 'lockedAt']));
+    }
+
+    function weekOperatorOpeningPickems() {
+      let changed = weekOperatorChangedKeys();
+      return resource.data.status == 'selection'
+        && request.resource.data.status == 'picking'
+        && changed.hasOnly([
+          'status', 'nominationCount', 'pickDeadline', 'pickLockMode', 'weekLockAt',
+          'gameIds', 'gameKickoffs', 'remainingLockAt', 'lockedAt'
+        ]);
+    }
+
     // Per-week pickMode stays commissioner-only (scoring mode). See commissionerWeekFieldUpdate.
     function weekOperatorFieldUpdate() {
-      let changed = weekOperatorChangedKeys();
-      return changed.size() == 0
-        || changed.hasOnly(['nominationCount'])
-        || changed.hasOnly(['status', 'nominationCount'])
-        || changed.hasOnly(['status', 'nominationCount', 'pickDeadline'])
-        || changed.hasOnly(['status', 'pickDeadline'])
-        || changed.hasOnly(['status', 'lockedAt'])
-        || changed.hasOnly(['status', 'lockedAt', 'pickDeadline'])
-        || changed.hasOnly(['status', 'nominationCount', 'pickDeadline', 'lockedAt'])
-        // Reopen Selections: status-only when lockedAt was never stamped.
-        || changed.hasOnly(['status'])
-        // Extend / repair pick deadline without changing week status.
-        || changed.hasOnly(['pickDeadline'])
-        || changed.hasOnly(['selectionDeadline', 'selectionDeadlineSetAt', 'selectionDeadlineSetBy'])
-        || changed.hasOnly(['selectionDeadline', 'selectionDeadlineSetAt', 'selectionDeadlineSetBy', 'selectionDeadlinePassedNotified'])
-        || (changed.hasOnly(['slateSize', 'selectionMode', 'selectionsPerMember'])
-            && resource.data.status == 'selection')
-        // This week's Override ranking among equal records.
-        || changed.hasOnly(['tieBreakOrder']);
+      let allChanged = weekOperatorChangedKeys();
+      let changed = allChanged.difference(lockSnapshotKeys());
+      let snapshotRewriteBlocked = allChanged.hasAny(lockSnapshotKeyList())
+        && resource.data.status in ['picking', 'locked', 'scored']
+        && !operatorRollingLockMidWeekOk()
+        && !(isRollingWeek(resource.data)
+            && resource.data.status == 'picking'
+            && allChanged.hasOnly(['remainingLockAt']));
+      return !weekOperatorScoredStatusChanged()
+        && !snapshotRewriteBlocked
+        && ((changed.size() == 0 && !allChanged.hasAny(lockSnapshotKeyList()))
+            || weekOperatorOpeningPickems()
+            || operatorRollingLockMidWeekOk()
+            || (resource.data.status == 'selection'
+                && request.resource.data.status == 'selection'
+                && allChanged.hasOnly(lockSnapshotKeys()))
+            || changed.hasOnly(['nominationCount'])
+            || changed.hasOnly(['status', 'nominationCount'])
+            || changed.hasOnly(['status', 'nominationCount', 'pickDeadline'])
+            || changed.hasOnly(['status', 'pickDeadline'])
+            || changed.hasOnly(['status', 'lockedAt'])
+            || changed.hasOnly(['status', 'lockedAt', 'pickDeadline'])
+            || changed.hasOnly(['status', 'nominationCount', 'pickDeadline', 'lockedAt'])
+            // Reopen Selections: status-only when lockedAt was never stamped.
+            || changed.hasOnly(['status'])
+            // Extend / repair pick deadline without changing week status.
+            || changed.hasOnly(['pickDeadline'])
+            || changed.hasOnly(['selectionDeadline', 'selectionDeadlineSetAt', 'selectionDeadlineSetBy'])
+            || changed.hasOnly(['selectionDeadline', 'selectionDeadlineSetAt', 'selectionDeadlineSetBy', 'selectionDeadlinePassedNotified'])
+            || (changed.hasOnly(['slateSize', 'selectionMode', 'selectionsPerMember'])
+                && resource.data.status == 'selection')
+            // This week's Override ranking among equal records.
+            || changed.hasOnly(['tieBreakOrder']));
     }
 
     function commissionerWeekFieldUpdate() {
-      let changed = weekOperatorChangedKeys();
+      let changed = weekOperatorNonSnapshotChangedKeys();
       return weekOperatorFieldUpdate()
         // Per-week scoring mode. Locked/scored weeks stay frozen. Coordinators cannot write this.
-        || (changed.hasOnly(['pickMode'])
+        || (changed.size() > 0 && changed.hasOnly(['pickMode'])
             && resource.data.status in ['selection', 'picking']);
     }
 

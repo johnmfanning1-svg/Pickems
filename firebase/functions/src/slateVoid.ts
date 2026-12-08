@@ -33,11 +33,22 @@ export function espnCompetitionOperatorVoidAllowed(
   return espnOperatorVoidDisruptionAllowed(type?.name, type?.shortDetail, type?.detail);
 }
 
+/** ESPN `in` / `post` without postpone/suspend/cancel — blocks operator void before sync catches up. */
+export function espnCompetitionLiveOrPostWithoutOperatorVoid(
+  competition: NonNullable<EspnEvent["competitions"]>[0] | undefined
+): boolean {
+  if (!competition) return false;
+  const state = competition.status?.type?.state;
+  if (state !== "in" && state !== "post") return false;
+  return !espnCompetitionOperatorVoidAllowed(competition);
+}
+
 export function denyVoidSlateGame(input: {
   callerIsSuperAdmin: boolean;
   weekStatus: unknown;
   gameStatus: unknown;
   espnOperatorVoidAllowed: boolean;
+  espnLiveOrPostWithoutDisruption?: boolean;
 }): VoidSlateGameDenyCode | null {
   const weekStatus = typeof input.weekStatus === "string" ? input.weekStatus : "";
   const gameStatus = typeof input.gameStatus === "string" ? input.gameStatus : "";
@@ -45,8 +56,8 @@ export function denyVoidSlateGame(input: {
   if (gameStatus === "final") return "game_final";
   if (
     !input.callerIsSuperAdmin &&
-    gameStatus === "inProgress" &&
-    !input.espnOperatorVoidAllowed
+    !input.espnOperatorVoidAllowed &&
+    (gameStatus === "inProgress" || input.espnLiveOrPostWithoutDisruption === true)
   ) {
     return "in_progress_no_disruption";
   }
@@ -58,7 +69,7 @@ export function voidSlateGameHttpsError(code: VoidSlateGameDenyCode): HttpsError
     game_final: "Cannot void a game that is already final.",
     week_scored: "Cannot void a game on a week that has already been scored.",
     in_progress_no_disruption:
-      "Cannot void an in-progress game unless ESPN reports it postponed, suspended, or canceled.",
+      "Cannot void while the game is live or final on ESPN unless ESPN reports it postponed, suspended, or canceled.",
     not_voided: "This game is not voided.",
   };
   return new HttpsError("failed-precondition", messages[code]);

@@ -6,6 +6,7 @@ import {
   competitionHasNonzeroEspnScores,
   denyUnvoidSlateGame,
   denyVoidSlateGame,
+  espnCompetitionLiveOrPostWithoutOperatorVoid,
   espnCompetitionOperatorVoidAllowed,
   espnOperatorVoidDisruptionAllowed,
   espnShouldAutoVoidCompetition,
@@ -107,6 +108,33 @@ describe("denyVoidSlateGame", () => {
         espnOperatorVoidAllowed: true,
       })
     ).toBeNull();
+  });
+
+  it("denies a commissioner void when Firestore is pre-sync but ESPN is in", () => {
+    expect(
+      denyVoidSlateGame({
+        callerIsSuperAdmin: false,
+        weekStatus: "picking",
+        gameStatus: "scheduled",
+        espnOperatorVoidAllowed: false,
+        espnLiveOrPostWithoutDisruption: true,
+      })
+    ).toBe("in_progress_no_disruption");
+  });
+
+  it("denies a commissioner void when Firestore is pre-sync but ESPN is post", () => {
+    expect(espnCompetitionLiveOrPostWithoutOperatorVoid(competition({ state: "post", completed: true }))).toBe(
+      true
+    );
+    expect(
+      denyVoidSlateGame({
+        callerIsSuperAdmin: false,
+        weekStatus: "locked",
+        gameStatus: "scheduled",
+        espnOperatorVoidAllowed: false,
+        espnLiveOrPostWithoutDisruption: true,
+      })
+    ).toBe("in_progress_no_disruption");
   });
 
   it("allows super admin to void in-progress without ESPN disruption", () => {

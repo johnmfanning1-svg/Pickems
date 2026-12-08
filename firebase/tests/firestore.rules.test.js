@@ -1184,7 +1184,199 @@ describe("rolling pick lock", () => {
     await assertSucceeds(
       updateDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID), {
         remainingLockAt: new Date(),
-        weekLockAt: new Date(),
+      })
+    );
+  });
+});
+
+describe("P1: operator week snapshot and scored status", () => {
+  const future = () => new Date(Date.now() + 60 * 60 * 1000);
+
+  async function seedScoredWeek() {
+    await seed();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(
+        doc(db, "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "scored",
+          scoredAt: new Date(),
+          pickLockMode: "firstKickoff",
+          weekLockAt: new Date(Date.now() - 60 * 60 * 1000),
+          gameIds: ["game1"],
+          gameKickoffs: { game1: new Date(Date.now() - 60 * 60 * 1000) },
+        },
+        { merge: true }
+      );
+    });
+  }
+
+  it("denies a snapshot rewrite on a scored week", async () => {
+    await seedScoredWeek();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const week = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
+    await assertFails(
+      updateDoc(week, {
+        pickLockMode: "rolling",
+        weekLockAt: future(),
+        gameIds: ["game1", "game2"],
+        gameKickoffs: { game1: future(), game2: future() },
+      })
+    );
+  });
+
+  it("denies operators setting status to scored", async () => {
+    await seed();
+    const commishWeek = doc(
+      testEnv.authenticatedContext(COMMISH).firestore(),
+      "groups",
+      GROUP_ID,
+      "weeks",
+      WEEK_ID
+    );
+    await assertFails(updateDoc(commishWeek, { status: "scored" }));
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), "groups", GROUP_ID), {
+        coordinators: { oc: MEMBER },
+      });
+    });
+    const ocWeek = doc(
+      testEnv.authenticatedContext(MEMBER).firestore(),
+      "groups",
+      GROUP_ID,
+      "weeks",
+      WEEK_ID
+    );
+    await assertFails(updateDoc(ocWeek, { status: "scored" }));
+
+    const adminWeek = doc(adminCtx().firestore(), "groups", GROUP_ID, "weeks", WEEK_ID);
+    await assertSucceeds(updateDoc(adminWeek, { status: "scored", scoredAt: new Date() }));
+  });
+
+  it("lets the commissioner delete a scored week for teardown flows", async () => {
+    await seedScoredWeek();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const week = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
+    await assertSucceeds(deleteDoc(week));
+  });
+
+  it("denies scored to picking for a coordinator or commissioner", async () => {
+    await seedScoredWeek();
+    const commishWeek = doc(
+      testEnv.authenticatedContext(COMMISH).firestore(),
+      "groups",
+      GROUP_ID,
+      "weeks",
+      WEEK_ID
+    );
+    await assertFails(updateDoc(commishWeek, { status: "picking" }));
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), "groups", GROUP_ID), {
+        coordinators: { oc: MEMBER },
+      });
+    });
+    const ocWeek = doc(
+      testEnv.authenticatedContext(MEMBER).firestore(),
+      "groups",
+      GROUP_ID,
+      "weeks",
+      WEEK_ID
+    );
+    await assertFails(updateDoc(ocWeek, { status: "picking" }));
+  });
+
+  it("still allows switch to rolling lock mid-week from locked", async () => {
+    await seed();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const weekRef = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
+    const lockAt = future();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "locked",
+          lockedAt: new Date(),
+          pickLockMode: "firstKickoff",
+          weekLockAt: lockAt,
+          gameIds: ["game1"],
+          gameKickoffs: { game1: lockAt },
+        },
+        { merge: true }
+      );
+    });
+    await assertSucceeds(
+      updateDoc(weekRef, {
+        pickLockMode: "rolling",
+        weekLockAt: lockAt,
+        status: "picking",
+        lockedAt: deleteField(),
+      })
+    );
+  });
+
+  it("opens picking with a snapshot from selection and blocks a later rewrite", async () => {
+    await seed();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const weekRef = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
+    const kickoff = future();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "selection",
+          slateSize: 12,
+          selectionMode: "member",
+          selectionsPerMember: 3,
+          nominationCount: 5,
+        },
+        { merge: true }
+      );
+    });
+    await assertSucceeds(
+      updateDoc(weekRef, {
+        status: "picking",
+        nominationCount: 5,
+        pickDeadline: kickoff,
+        pickLockMode: "firstKickoff",
+        weekLockAt: kickoff,
+        gameIds: ["game1"],
+        gameKickoffs: { game1: kickoff },
+      })
+    );
+    await assertFails(
+      updateDoc(weekRef, {
+        weekLockAt: kickoff,
+        gameIds: ["game1", "game2"],
+        gameKickoffs: { game1: kickoff, game2: kickoff },
+      })
+    );
+  });
+
+  it("denies a snapshot rewrite on an already-open picking week", async () => {
+    await seed();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const weekRef = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
+    const kickoff = future();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "picking",
+          pickLockMode: "firstKickoff",
+          weekLockAt: kickoff,
+          gameIds: ["game1"],
+          gameKickoffs: { game1: kickoff },
+        },
+        { merge: true }
+      );
+    });
+    await assertFails(
+      updateDoc(weekRef, {
+        weekLockAt: kickoff,
+        gameIds: ["game1", "game2"],
+        gameKickoffs: { game1: kickoff, game2: kickoff },
       })
     );
   });
@@ -2596,7 +2788,7 @@ describe("coordinator roles", () => {
     await assertSucceeds(updateDoc(dcWeek, { status: "locked", lockedAt: new Date() }));
     await assertSucceeds(updateDoc(ocWeek, { status: "picking" }));
     await assertSucceeds(updateDoc(ocWeek, { tieBreakOrder: [MEMBER, OTHER_MEMBER, COMMISH] }));
-    await assertSucceeds(
+    await assertFails(
       updateDoc(ocWeek, {
         pickLockMode: "firstKickoff",
         weekLockAt: future(),
