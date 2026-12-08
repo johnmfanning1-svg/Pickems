@@ -181,22 +181,56 @@ export function liveSpreadFromEvent(
   };
 }
 
+function espnStatusToken(raw: string | undefined): string | null {
+  if (raw == null) return null;
+  const token = raw.trim().toUpperCase();
+  return token.length > 0 ? token : null;
+}
+
+function disruptionFromToken(token: string): string | null {
+  if (token.includes("POSTPON")) return "Postponed";
+  if (token.includes("CANCEL")) return "Canceled";
+  if (token.includes("SUSPEND")) return "Suspended";
+  if (token.includes("DELAY")) return "Delayed";
+  return null;
+}
+
 /** ESPN postponed/canceled/etc. tokens — mirror `ESPNService.canonicalDisruptionLabel` on iOS. */
 export function espnDisruptionLabel(
   name?: string,
   shortDetail?: string,
   detail?: string
 ): string | null {
-  for (const raw of [shortDetail, name, detail]) {
-    if (raw == null) continue;
-    const token = raw.trim().toUpperCase();
+  const nameToken = espnStatusToken(name);
+  if (nameToken) {
+    const fromName = disruptionFromToken(nameToken);
+    if (fromName) return fromName;
+    // When ESPN sends `STATUS_*`, the name wins over incidental shortDetail text.
+    if (nameToken.startsWith("STATUS_")) return null;
+  }
+  for (const raw of [shortDetail, detail]) {
+    const token = espnStatusToken(raw);
     if (!token) continue;
-    if (token.includes("POSTPON")) return "Postponed";
-    if (token.includes("CANCEL")) return "Canceled";
-    if (token.includes("SUSPEND")) return "Suspended";
-    if (token.includes("DELAY")) return "Delayed";
+    const label = disruptionFromToken(token);
+    if (label) return label;
   }
   return null;
+}
+
+/** True when ESPN reports the game canceled (not merely postponed). */
+export function espnCanceledStatus(name?: string, shortDetail?: string, detail?: string): boolean {
+  for (const raw of [name, shortDetail, detail]) {
+    const token = espnStatusToken(raw);
+    if (token?.includes("CANCEL")) return true;
+  }
+  return false;
+}
+
+export function espnCompetitionCanceled(
+  competition: NonNullable<EspnEvent["competitions"]>[0]
+): boolean {
+  const type = competition.status?.type;
+  return espnCanceledStatus(type?.name, type?.shortDetail, type?.detail);
 }
 
 function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>[0]): {
@@ -205,6 +239,9 @@ function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>
 } {
   const type = competition.status?.type;
   const state = type?.state ?? "";
+  if (state === "in") {
+    return { completed: false, inProgress: true };
+  }
   if (espnDisruptionLabel(type?.name, type?.shortDetail, type?.detail)) {
     return { completed: false, inProgress: false };
   }
@@ -214,9 +251,12 @@ function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>
   };
 }
 
-/** True when every slate game is `final` — used before auto-scoring a week. */
-export function allSlateGamesFinal(games: Array<{ status: string }>): boolean {
-  return games.length > 0 && games.every((g) => g.status === "final");
+/** True when every non-voided slate game is `final` — used before auto-scoring a week. */
+export function allSlateGamesFinal(
+  games: Array<{ status: string; voided?: boolean }>
+): boolean {
+  const active = games.filter((g) => g.status !== "voided" && g.voided !== true);
+  return active.length > 0 && active.every((g) => g.status === "final");
 }
 
 /**

@@ -11,6 +11,7 @@ import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/fire
 import { logger } from "firebase-functions";
 import {
   allSlateGamesFinal,
+  espnCompetitionCanceled,
   fetchScoreboard,
   parseSlateEventScores,
   liveSpreadFromEvent,
@@ -97,6 +98,7 @@ import {
   toMillis,
   resolvePickMode,
   resolveWeekPickMode,
+  isVoidedSlateGame,
   type PickMode,
 } from "./scoring";
 import { materializeNominations } from "./materialize";
@@ -146,6 +148,7 @@ export {
   adminAuditWeekIds,
   adminRescoreWeek,
   adminMigrateWeek0Split,
+  adminVoidSlateGame,
 } from "./admin";
 
 // Group chat — push fan-out plus the report counter clients cannot write.
@@ -888,7 +891,31 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
       };
       for (const gameDoc of gamesSnap.docs) {
         const game = { id: gameDoc.id, ...gameDoc.data() } as unknown as SlateGameDoc;
+        const kickoffMsForLock = kickoffMillis(game.kickoff);
+        if (kickoffMsForLock != null) lockKickoffs[game.id] = Timestamp.fromMillis(kickoffMsForLock);
+
+        if (isVoidedSlateGame(game)) {
+          lockPhases[game.id] = canonicalPhase("voided");
+          updatedGames.push(game);
+          continue;
+        }
+
         const event = eventById.get(game.espnEventId);
+        const competition = event?.competitions?.[0];
+        if (competition && espnCompetitionCanceled(competition)) {
+          const voidPatch = {
+            status: "voided" as const,
+            voided: true,
+            voidedAt: FieldValue.serverTimestamp(),
+            voidReason: "espnCanceled" as const,
+          };
+          await gameDoc.ref.update(voidPatch);
+          const voidedGame: SlateGameDoc = { ...game, ...voidPatch };
+          lockPhases[game.id] = canonicalPhase("voided");
+          updatedGames.push(voidedGame);
+          continue;
+        }
+
         const parsed = event
           ? parseSlateEventScores(event, game.homeTeamId, game.awayTeamId)
           : null;
@@ -929,8 +956,6 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
           graded.liveSpread = livePatch.liveSpread;
           graded.liveSpreadTeamId = livePatch.liveSpreadTeamId;
         }
-        const kickoffMs = kickoffMillis(game.kickoff);
-        if (kickoffMs != null) lockKickoffs[game.id] = Timestamp.fromMillis(kickoffMs);
         lockPhases[game.id] = canonicalPhase(nextStatus);
 
         if (!scoredParsed) {

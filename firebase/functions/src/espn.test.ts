@@ -13,6 +13,7 @@ import {
   competitionEventNote,
   resolveEspnTeamLogoUrl,
   espnDisruptionLabel,
+  espnCanceledStatus,
   type EspnEvent,
   type ParsedEventScores,
 } from "./espn";
@@ -137,6 +138,31 @@ describe("parseEventScores / nextGameStatus", () => {
     expect(espnDisruptionLabel("STATUS_SUSPENDED", "Suspended", undefined)).toBe("Suspended");
     expect(espnDisruptionLabel("STATUS_FINAL", "Final", undefined)).toBeNull();
   });
+
+  it("prefers STATUS_* name over a misleading shortDetail", () => {
+    expect(espnDisruptionLabel("STATUS_FINAL", "Final (delayed start)", undefined)).toBeNull();
+  });
+
+  it("keeps a delayed game in progress when ESPN state is in", () => {
+    const parsed = parseEventScores(
+      event({
+        homeScore: "14",
+        awayScore: "10",
+        completed: false,
+        state: "in",
+        statusName: "STATUS_DELAYED",
+        shortDetail: "Delayed",
+      })
+    );
+    expect(parsed?.inProgress).toBe(true);
+    expect(parsed?.completed).toBe(false);
+    expect(nextGameStatus("inProgress", parsed)).toBe("inProgress");
+  });
+
+  it("detects canceled status for auto-void but not postponed", () => {
+    expect(espnCanceledStatus("STATUS_CANCELED", "Canceled", undefined)).toBe(true);
+    expect(espnCanceledStatus("STATUS_POSTPONED", "Postponed", undefined)).toBe(false);
+  });
 });
 
 describe("allSlateGamesFinal / bowl week scoring gate", () => {
@@ -171,6 +197,14 @@ describe("allSlateGamesFinal / bowl week scoring gate", () => {
     expect(games[0].status).toBe("final");
     expect(games[1].status).not.toBe("final");
     expect(allSlateGamesFinal(games)).toBe(false);
+  });
+
+  it("allows scoring when a voided cancel sits beside real finals", () => {
+    const games = [
+      { status: "final" },
+      { status: "voided", voided: true },
+    ];
+    expect(allSlateGamesFinal(games)).toBe(true);
   });
 });
 

@@ -18,13 +18,21 @@ export interface SlateGameDoc {
   /** ESPN line for the parenthetical movement. Never used for grading. */
   liveSpread?: number | null;
   liveSpreadTeamId?: string | null;
-  status: "scheduled" | "inProgress" | "final";
+  status: "scheduled" | "inProgress" | "final" | "voided";
   homeScore?: number | null;
   awayScore?: number | null;
   winnerTeamId?: string | null;
   kickoff?: unknown;
   /** Stamped in the same write that first moves this game to `final`. */
   finalNotifiedAt?: unknown;
+  /** Excluded from grading and from the week-final gate. Callable / ESPN cancel only. */
+  voided?: boolean;
+  voidedAt?: unknown;
+  voidReason?: "operator" | "espnCanceled";
+}
+
+export function isVoidedSlateGame(game: { status?: string; voided?: boolean }): boolean {
+  return game.voided === true || game.status === "voided";
 }
 
 export interface MemberDoc {
@@ -192,6 +200,7 @@ export function scorePicks(
   let losses = 0;
   let pushes = 0;
   for (const game of games) {
+    if (isVoidedSlateGame(game)) continue;
     if (game.status !== "final" || game.homeScore == null || game.awayScore == null) continue;
     const picked = pickedTeamId(picks, game.id);
     if (!picked) {
@@ -289,6 +298,7 @@ export function computeWeekAwards(
     let nearMisses = 0;
     let uniqueCorrect = 0;
     for (const game of games) {
+      if (isVoidedSlateGame(game)) continue;
       if (game.status !== "final" || game.homeScore == null || game.awayScore == null) continue;
       const picked = pick.picks[game.id];
       if (!picked) continue;

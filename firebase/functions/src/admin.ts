@@ -14,6 +14,7 @@ import {
   SlateGameDoc,
   MemberDoc,
   PickDoc,
+  isVoidedSlateGame,
   scorePicks,
   rankEntries,
   computeWeekAwards,
@@ -745,6 +746,56 @@ export const adminRescoreWeek = onCall(async (request) => {
   );
 
   return { groupId, weekId, awards, entries: ranked, weeksSummed: seasonWeeks.length };
+});
+
+/** Void a slate game so the week can score without grading it. Commissioner, coordinator, or super admin. */
+export const adminVoidSlateGame = onCall(async (request) => {
+  const auth = request.auth;
+  if (!auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const actor: Actor = {
+    uid: auth.uid,
+    email: (auth.token.email as string | undefined) ?? null,
+  };
+  const data = (request.data ?? {}) as {
+    groupId?: string;
+    weekId?: string;
+    gameId?: string;
+  };
+  const groupId = requireString(data.groupId, "groupId");
+  const weekId = requireString(data.weekId, "weekId");
+  const gameId = requireString(data.gameId, "gameId");
+
+  const groupSnap = await db().collection("groups").doc(groupId).get();
+  assertWeekOperator({
+    callerUid: auth.uid,
+    callerIsAdmin: auth.token.admin === true,
+    group: groupSnap.exists ? groupSnap.data() : undefined,
+  });
+
+  const weekSnap = await requireWeek(groupId, weekId);
+  const gameRef = weekSnap.ref.collection("games").doc(gameId);
+  const gameSnap = await gameRef.get();
+  if (!gameSnap.exists) {
+    throw new HttpsError("not-found", `Game ${gameId} not found.`);
+  }
+  const before = gameSnap.data() ?? {};
+  if (isVoidedSlateGame({ status: before.status as string | undefined, voided: before.voided as boolean | undefined })) {
+    return { groupId, weekId, gameId, voided: true, alreadyVoided: true };
+  }
+
+  const after = {
+    status: "voided",
+    voided: true,
+    voidedAt: FieldValue.serverTimestamp(),
+    voidReason: "operator",
+  };
+  await gameRef.update(after);
+
+  await writeAudit(actor, "adminVoidSlateGame", gameRef.path, before, after);
+
+  return { groupId, weekId, gameId, voided: true, alreadyVoided: false };
 });
 
 export const adminMigrateWeek0Split = onCall(async (request) => {

@@ -198,6 +198,32 @@ describe("scorePicks", () => {
       pushes: 0,
     });
   });
+
+  it("ignores voided games for wins, losses, and missed-pick penalties", () => {
+    const finalGame = game({ id: "g1" });
+    const voidedGame = game({
+      id: "g2",
+      status: "voided",
+      voided: true,
+      homeScore: 0,
+      awayScore: 0,
+    });
+    expect(scorePicks({ g1: "home", g2: "away" }, [finalGame, voidedGame])).toEqual({
+      wins: 1,
+      losses: 0,
+      pushes: 0,
+    });
+    expect(scorePicks({ g1: "home" }, [finalGame, voidedGame])).toEqual({
+      wins: 1,
+      losses: 0,
+      pushes: 0,
+    });
+    expect(scorePicks({}, [finalGame, voidedGame])).toEqual({
+      wins: 0,
+      losses: 1,
+      pushes: 0,
+    });
+  });
 });
 
 describe("applyLatePickPenalty", () => {
