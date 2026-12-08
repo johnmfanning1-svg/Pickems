@@ -504,6 +504,10 @@ struct ScrimmageScoreCard: View {
             Text("Final")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(PickemsColors.textSecondary)
+        case .voided:
+            Text(SlateGame.GameStatus.voidedDisplayTitle)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(PickemsColors.textSecondary)
         }
     }
 

@@ -348,6 +348,7 @@ enum LiveActivityContent {
         case .inProgress: return "live"
         case .final: return "final"
         case .scheduled: return "upcoming"
+        case .voided: return "final"
         }
     }
 

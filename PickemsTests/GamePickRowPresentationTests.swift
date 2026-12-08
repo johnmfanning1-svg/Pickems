@@ -324,6 +324,51 @@ struct GamePickRowPresentationTests {
         #expect(GamePickRowPresentation.lineInfoMessage(locked: "UCF -1.5", live: nil, isFinal: false) == nil)
     }
 
+    @Test func voidedStatusDecodesAndShowsVoidedNoContestNotUpcoming() {
+        let kickoff = calendar.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 15))!
+        let decoded = SlateGameDecoding.make(
+            documentId: "401",
+            data: [
+                "espnEventId": "401",
+                "homeTeamName": "UCF",
+                "awayTeamName": "Baylor",
+                "status": "voided",
+            ],
+            kickoff: kickoff
+        )
+        #expect(decoded?.status == .voided)
+        #expect(!ScheduledGameEligibility.isUpcoming(status: .voided, statusLabel: nil))
+
+        let slate = game(kickoff: kickoff, status: .voided)
+        let column = GamePickRowPresentation.statusColumn(
+            game: slate,
+            liveCard: nil,
+            isDisabled: false,
+            now: morning,
+            calendar: calendar
+        )
+        guard case .voided = column else {
+            Issue.record("Expected voided status column, got \(column)")
+            return
+        }
+        let scoreColumn = GamePickRowPresentation.comfortableScoreColumn(from: column)
+        #expect(scoreColumn?.caption == SlateGame.GameStatus.voidedDisplayTitle)
+        #expect(scoreColumn?.score == "")
+
+        let spoken = GamePickRowPresentation.statusAccessibilityLabel(
+            column: column,
+            kickoffMetaLine: slate.kickoffMetaLine,
+            statusDetail: nil,
+            lockedCaption: nil
+        )
+        #expect(spoken.contains(SlateGame.GameStatus.voidedDisplayTitle))
+        #expect(spoken.contains(SlateGame.GameStatus.voidedSpokenDetail))
+
+        let detail = SelectionGameDetail.make(kickoff: kickoff, status: .voided)
+        #expect(detail.headline == SlateGame.GameStatus.voidedDisplayTitle)
+        #expect(detail.phase == .voided)
+    }
+
     private func game(
         kickoff: Date? = nil,
         status: SlateGame.GameStatus = .scheduled,

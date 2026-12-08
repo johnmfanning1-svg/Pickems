@@ -39,6 +39,8 @@ struct SelectionGameDetailColumn: View {
             PickemsColors.warning
         case .scheduled, .final:
             PickemsColors.textPrimary
+        case .voided:
+            PickemsColors.textSecondary
         }
     }
 }

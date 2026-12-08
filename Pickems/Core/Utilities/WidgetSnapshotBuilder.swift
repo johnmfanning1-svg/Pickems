@@ -331,6 +331,8 @@ enum WidgetSnapshotBuilder {
             return "Live"
         case .scheduled:
             return game.kickoff.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        case .voided:
+            return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 

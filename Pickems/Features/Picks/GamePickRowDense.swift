@@ -394,6 +394,10 @@ struct GamePickRowDense: View {
                 if let result {
                     resultIcon(result)
                 }
+            case .voided:
+                Text(SlateGame.GameStatus.voidedDisplayTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(PickemsColors.textSecondary)
             }
         }
         .lineLimit(1)
