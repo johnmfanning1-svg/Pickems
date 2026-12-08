@@ -28,7 +28,7 @@ import { isRollingLock } from "./pickLock";
 import { accumulateMemberTotals, type MemberScore } from "./memberSeasonTotals";
 import { isBowlWeekId } from "./bowlWeek";
 import { countsTowardSeasonStandingsAtScoreForNewlyScoredWeek } from "./bowlStandingsStamp";
-import { rejectedPickIds, type GameLockInput } from "./spreadLock";
+import { carryLockedPicksFromBefore, type GameLockInput } from "./spreadLock";
 import { assertAdminSetWeekStatusAllowed } from "./adminWeekStatus";
 import { assertWeekOperator, coordinatorsAfterCommissionerTransfer } from "./coordinators";
 import {
@@ -327,24 +327,19 @@ export const adminUpsertPick = onCall(async (request) => {
   const pickSnap = await pickRef.get();
   const before = pickSnap.data() ?? null;
   const beforePicks = (before?.picks as Record<string, string> | undefined) ?? {};
-  const blocked = rejectedPickIds({
-    week: {
-      ...week,
-      allowLatePicks: groupSnap.data()?.rules?.allowLatePicks === true,
-    },
+  const weekForLock = {
+    ...week,
+    allowLatePicks: groupSnap.data()?.rules?.allowLatePicks === true,
+  };
+  const now = Date.now();
+  // Portal super-admins may repair locked picks; carry omissions so merge does not drop them.
+  const picksToWrite = carryLockedPicksFromBefore({
+    week: weekForLock,
     games,
     before: beforePicks,
     after: picks,
-    now: Date.now(),
-    beforeConfidence: before?.confidenceGameId,
-    afterConfidence: data.confidenceGameId ?? before?.confidenceGameId ?? null,
+    now,
   });
-  if (blocked.length > 0) {
-    throw new HttpsError(
-      "failed-precondition",
-      `Picks are locked for ${blocked.join(", ")}. Unlock only applies to games that have not kicked off.`
-    );
-  }
 
   const memberSnap = await db()
     .collection("groups")
@@ -360,7 +355,7 @@ export const adminUpsertPick = onCall(async (request) => {
     id: userId,
     userId,
     displayName,
-    picks,
+    picks: picksToWrite,
     isLocked,
     confidenceGameId: data.confidenceGameId ?? before?.confidenceGameId ?? null,
     submittedAt: isLocked

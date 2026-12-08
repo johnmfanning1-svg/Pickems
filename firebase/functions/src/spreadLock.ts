@@ -229,8 +229,29 @@ export function spreadDisplayLabel(input: {
 
 /**
  * Pick ids whose team changed on a game that is still locked.
- * Omitted keys are not treated as clears: admin merges the picks map.
+ * Omitted keys are not clears by themselves — use `carryLockedPicksFromBefore`
+ * before `set({ merge: true })`, because Firestore replaces the whole `picks` map.
  */
+export function carryLockedPicksFromBefore(input: {
+  week: WeekLockInput;
+  games: Array<GameLockInput & { id: string }>;
+  before: Record<string, string>;
+  after: Record<string, string>;
+  now: number;
+}): Record<string, string> {
+  const merged = { ...input.after };
+  const byId = new Map(input.games.map((game) => [game.id, game]));
+  for (const [gameId, teamId] of Object.entries(input.before)) {
+    if (Object.prototype.hasOwnProperty.call(merged, gameId)) continue;
+    const game = byId.get(gameId) ?? { id: gameId };
+    if (gameEffectivelyLocked(input.week, game, input.now)) {
+      merged[gameId] = teamId;
+    }
+  }
+  return merged;
+}
+
+/** Pick ids whose team changed on a game that is still locked. */
 export function rejectedPickIds(input: {
   week: WeekLockInput;
   games: Array<GameLockInput & { id: string }>;
