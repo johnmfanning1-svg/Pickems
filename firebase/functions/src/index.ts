@@ -11,7 +11,6 @@ import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/fire
 import { logger } from "firebase-functions";
 import {
   allSlateGamesFinal,
-  espnCompetitionCanceled,
   fetchScoreboard,
   parseSlateEventScores,
   liveSpreadFromEvent,
@@ -102,6 +101,7 @@ import {
   type PickMode,
 } from "./scoring";
 import { materializeNominations } from "./materialize";
+import { espnShouldAutoVoidCompetition, voidedFromStatus } from "./slateVoid";
 import {
   isRollingLock,
   lockSnapshotFromGames,
@@ -149,6 +149,7 @@ export {
   adminRescoreWeek,
   adminMigrateWeek0Split,
   adminVoidSlateGame,
+  adminUnvoidSlateGame,
 } from "./admin";
 
 // Group chat — push fan-out plus the report counter clients cannot write.
@@ -902,12 +903,13 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
 
         const event = eventById.get(game.espnEventId);
         const competition = event?.competitions?.[0];
-        if (competition && espnCompetitionCanceled(competition)) {
+        if (competition && espnShouldAutoVoidCompetition(competition)) {
           const voidPatch = {
             status: "voided" as const,
             voided: true,
             voidedAt: FieldValue.serverTimestamp(),
             voidReason: "espnCanceled" as const,
+            voidedFromStatus: voidedFromStatus(game.status),
           };
           await gameDoc.ref.update(voidPatch);
           const voidedGame: SlateGameDoc = { ...game, ...voidPatch };

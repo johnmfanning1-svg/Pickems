@@ -29,6 +29,7 @@ export interface SlateGameDoc {
   voided?: boolean;
   voidedAt?: unknown;
   voidReason?: "operator" | "espnCanceled";
+  voidedFromStatus?: "scheduled" | "inProgress" | "final";
 }
 
 export function isVoidedSlateGame(game: { status?: string; voided?: boolean }): boolean {

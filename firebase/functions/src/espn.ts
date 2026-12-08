@@ -219,7 +219,12 @@ export function espnDisruptionLabel(
 
 /** True when ESPN reports the game canceled (not merely postponed). */
 export function espnCanceledStatus(name?: string, shortDetail?: string, detail?: string): boolean {
-  for (const raw of [name, shortDetail, detail]) {
+  const nameToken = espnStatusToken(name);
+  if (nameToken) {
+    if (nameToken.includes("CANCEL")) return true;
+    if (nameToken.startsWith("STATUS_")) return false;
+  }
+  for (const raw of [shortDetail, detail]) {
     const token = espnStatusToken(raw);
     if (token?.includes("CANCEL")) return true;
   }

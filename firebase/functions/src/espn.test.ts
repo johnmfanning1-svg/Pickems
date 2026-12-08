@@ -162,6 +162,7 @@ describe("parseEventScores / nextGameStatus", () => {
   it("detects canceled status for auto-void but not postponed", () => {
     expect(espnCanceledStatus("STATUS_CANCELED", "Canceled", undefined)).toBe(true);
     expect(espnCanceledStatus("STATUS_POSTPONED", "Postponed", undefined)).toBe(false);
+    expect(espnCanceledStatus("STATUS_FINAL", "Canceled", undefined)).toBe(false);
   });
 });
 

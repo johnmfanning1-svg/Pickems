@@ -263,7 +263,7 @@ service cloud.firestore {
     // Voiding is callable / lockAndScoreWeeks only — clients cannot set void fields.
     function clientSetsGameVoid() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return changed.hasAny(['voided', 'voidedAt', 'voidReason'])
+      return changed.hasAny(['voided', 'voidedAt', 'voidReason', 'voidedFromStatus'])
         || (changed.hasAny(['status'])
             && request.resource.data.status == 'voided'
             && resource.data.status != 'voided');
