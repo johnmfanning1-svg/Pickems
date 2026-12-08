@@ -29,6 +29,7 @@ import { accumulateMemberTotals, type MemberScore } from "./memberSeasonTotals";
 import { isBowlWeekId } from "./bowlWeek";
 import { countsTowardSeasonStandingsAtScoreForNewlyScoredWeek } from "./bowlStandingsStamp";
 import { rejectedPickIds, type GameLockInput } from "./spreadLock";
+import { assertAdminSetWeekStatusAllowed } from "./adminWeekStatus";
 import { assertWeekOperator, coordinatorsAfterCommissionerTransfer } from "./coordinators";
 import {
   denyUnvoidSlateGame,
@@ -212,6 +213,11 @@ export const adminSetWeekStatus = onCall(async (request) => {
 
   const snap = await requireWeek(groupId, weekId);
   const before = snap.data() ?? {};
+  assertAdminSetWeekStatusAllowed({
+    beforeStatus: before.status,
+    requestedStatus: status,
+    callerIsAdmin: auth.token.admin === true,
+  });
   // Read started games before the status write. materialize uses this when a
   // game doc is gone, so a nomination edited after kickoff cannot become the
   // graded line.

@@ -110,7 +110,10 @@ per-week `pickMode` (commissioner-only). Lock snapshot fields (`gameIds`,
 when opening picking from selection, during rolling-lock mid-week switch, when
 freezing `remainingLockAt` on a rolling week, or while the week is still in
 selection — not as a rewrite mid-pick on picking / locked / scored weeks.
-Operators cannot move a week off `scored`; admins use `adminSetWeekStatus`.
+Operators cannot move a week off `scored` or set `scored` via client writes;
+`scoreWeek` marks weeks scored. `adminSetWeekStatus` rejects non-super-admin
+callers when the week is already scored or when `status: scored` is requested.
+Scored week docs cannot be deleted by the commissioner (super-admin only).
 
 ## Deploy order
 

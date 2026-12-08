@@ -1225,6 +1225,45 @@ describe("P1: operator week snapshot and scored status", () => {
     );
   });
 
+  it("denies operators setting status to scored", async () => {
+    await seed();
+    const commishWeek = doc(
+      testEnv.authenticatedContext(COMMISH).firestore(),
+      "groups",
+      GROUP_ID,
+      "weeks",
+      WEEK_ID
+    );
+    await assertFails(updateDoc(commishWeek, { status: "scored" }));
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), "groups", GROUP_ID), {
+        coordinators: { oc: MEMBER },
+      });
+    });
+    const ocWeek = doc(
+      testEnv.authenticatedContext(MEMBER).firestore(),
+      "groups",
+      GROUP_ID,
+      "weeks",
+      WEEK_ID
+    );
+    await assertFails(updateDoc(ocWeek, { status: "scored" }));
+
+    const adminWeek = doc(adminCtx().firestore(), "groups", GROUP_ID, "weeks", WEEK_ID);
+    await assertSucceeds(updateDoc(adminWeek, { status: "scored", scoredAt: new Date() }));
+  });
+
+  it("denies commissioner delete of a scored week", async () => {
+    await seedScoredWeek();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const week = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
+    await assertFails(deleteDoc(week));
+
+    const adminWeek = doc(adminCtx().firestore(), "groups", GROUP_ID, "weeks", WEEK_ID);
+    await assertSucceeds(deleteDoc(adminWeek));
+  });
+
   it("denies scored to picking for a coordinator or commissioner", async () => {
     await seedScoredWeek();
     const commishWeek = doc(

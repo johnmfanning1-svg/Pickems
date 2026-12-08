@@ -385,10 +385,10 @@ service cloud.firestore {
       return weekOperatorChangedKeys().difference(lockSnapshotKeys());
     }
 
-    // Operators cannot reopen a scored week. Admins use `adminSetWeekStatus`.
-    function weekOperatorStatusLeavesScored() {
-      return resource.data.status == 'scored'
-        && request.resource.data.status != 'scored';
+    // Operators cannot enter or leave `scored` (scoring + super-admin only).
+    function weekOperatorScoredStatusChanged() {
+      return (resource.data.status == 'scored')
+        != (request.resource.data.status == 'scored');
     }
 
     // Lock snapshot fields may be written during Selection, on the
@@ -425,7 +425,7 @@ service cloud.firestore {
         && !(isRollingWeek(resource.data)
             && resource.data.status == 'picking'
             && allChanged.hasOnly(['remainingLockAt']));
-      return !weekOperatorStatusLeavesScored()
+      return !weekOperatorScoredStatusChanged()
         && !snapshotRewriteBlocked
         && ((changed.size() == 0 && !allChanged.hasAny(lockSnapshotKeyList()))
             || weekOperatorOpeningPickems()
@@ -1009,7 +1009,9 @@ service cloud.firestore {
           || (isCoordinator(groupId) && weekOperatorFieldUpdate())
           || (isGroupMember(groupId) && memberWeekFieldUpdate());
         // Commissioner tears down week docs when dissolving a league (deleteGroup).
-        allow delete: if isCommissioner(groupId);
+        // Scored weeks cannot be deleted and re-created (season double-count risk).
+        allow delete: if isSuperAdmin()
+          || (isCommissioner(groupId) && resource.data.status != 'scored');
 
         match /nominations/{nominationId} {
           allow read: if isGroupMember(groupId) || isSuperAdmin();
