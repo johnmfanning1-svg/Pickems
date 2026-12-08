@@ -21,7 +21,7 @@ export interface LeadAlertEntry {
 
 export interface LeadAlertGame {
   id: string;
-  status: "scheduled" | "inProgress" | "final";
+  status: "scheduled" | "inProgress" | "final" | "voided";
   kickoff?: unknown;
 }
 

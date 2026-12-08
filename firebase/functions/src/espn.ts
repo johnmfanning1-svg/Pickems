@@ -342,11 +342,12 @@ export function nextGameStatus(
  * (`scoredParsed`). Without matched scores at most `scheduled` → `inProgress`.
  */
 export function nextLockAndScoreStatus(
-  current: "scheduled" | "inProgress" | "final",
+  current: "scheduled" | "inProgress" | "final" | "voided",
   parsed: ParsedEventScores | null,
   scoredParsed: ParsedEventScores | null
-): "scheduled" | "inProgress" | "final" {
+): "scheduled" | "inProgress" | "final" | "voided" {
   if (current === "final") return "final";
+  if (current === "voided") return "voided";
   if (scoredParsed) return nextGameStatus(current, scoredParsed);
   if (!parsed) return current;
   if (parsed.inProgress && current === "scheduled") return "inProgress";
