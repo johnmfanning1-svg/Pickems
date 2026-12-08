@@ -1189,6 +1189,232 @@ describe("rolling pick lock", () => {
   });
 });
 
+describe("PR C: pick delete respects per-game locks", () => {
+  const past = () => new Date(Date.now() - 60 * 60 * 1000);
+  const future = () => new Date(Date.now() + 60 * 60 * 1000);
+
+  async function seedRollingPickDelete({
+    bothFuture = false,
+    fullRosterPicks = false,
+    memberSubmission = false,
+  } = {}) {
+    await seed();
+    const game1Kick = bothFuture ? future() : past();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(
+        doc(db, "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "picking",
+          pickLockMode: "rolling",
+          pickDeadline: past(),
+          weekLockAt: future(),
+          gameIds: ["game1", "game2"],
+          gameKickoffs: { game1: game1Kick, game2: future() },
+        },
+        { merge: true }
+      );
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "gameLock", "current"), {
+        kickoffs: { game1: game1Kick, game2: future() },
+        phases: { game1: bothFuture ? "pre" : "in", game2: "pre" },
+        liveIds: bothFuture ? [] : ["game1"],
+      });
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER), {
+        id: MEMBER,
+        userId: MEMBER,
+        displayName: MEMBER,
+        picks: { game1: "home", game2: "away" },
+        isLocked: false,
+      });
+      if (fullRosterPicks) {
+        await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", OTHER_MEMBER), {
+          id: OTHER_MEMBER,
+          userId: OTHER_MEMBER,
+          displayName: OTHER_MEMBER,
+          picks: { game1: "away", game2: "home" },
+          isLocked: false,
+        });
+        await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", COMMISH), {
+          id: COMMISH,
+          userId: COMMISH,
+          displayName: COMMISH,
+          picks: { game1: "home", game2: "home" },
+          isLocked: false,
+        });
+      }
+      if (memberSubmission) {
+        await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "submissions", MEMBER), {
+          id: MEMBER,
+          userId: MEMBER,
+          displayName: MEMBER,
+          isLocked: false,
+        });
+      }
+    });
+  }
+
+  it("denies member pick delete after kickoff but still lets the commissioner delete any pick sheet (rolling)", async () => {
+    await seedRollingPickDelete({ fullRosterPicks: true });
+    const memberDb = testEnv.authenticatedContext(MEMBER).firestore();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    await assertFails(
+      deleteDoc(doc(memberDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", OTHER_MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", COMMISH))
+    );
+  });
+
+  it("lets a member delete a pick doc before any slate game kicks off (rolling)", async () => {
+    await seedRollingPickDelete({ bothFuture: true });
+    const memberDb = testEnv.authenticatedContext(MEMBER).firestore();
+    await assertSucceeds(
+      deleteDoc(doc(memberDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+  });
+
+  it("denies pick delete after the week deadline when allowLatePicks is on but a game has kicked off", async () => {
+    await seed();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(
+        doc(db, "groups", GROUP_ID),
+        { rules: { allowLatePicks: true, pickDeadline: "firstKickoff" } },
+        { merge: true }
+      );
+      await setDoc(
+        doc(db, "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "picking",
+          pickLockMode: "firstKickoff",
+          pickDeadline: past(),
+          weekLockAt: future(),
+          gameIds: ["game1", "game2"],
+          gameKickoffs: { game1: past(), game2: future() },
+        },
+        { merge: true }
+      );
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "gameLock", "current"), {
+        kickoffs: { game1: past(), game2: future() },
+        liveIds: ["game1"],
+      });
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER), {
+        id: MEMBER,
+        userId: MEMBER,
+        displayName: MEMBER,
+        picks: { game1: "home", game2: "away" },
+        isLocked: false,
+      });
+    });
+    const memberDb = testEnv.authenticatedContext(MEMBER).firestore();
+    await assertFails(
+      deleteDoc(doc(memberDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+  });
+
+  it("denies member pick delete after the week fully locks but still lets the commissioner clear picks (teardown)", async () => {
+    await seed();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(
+        doc(db, "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "picking",
+          pickLockMode: "firstKickoff",
+          pickDeadline: past(),
+          weekLockAt: past(),
+          gameIds: ["game1", "game2"],
+          gameKickoffs: { game1: future(), game2: future() },
+        },
+        { merge: true }
+      );
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "gameLock", "current"), {
+        kickoffs: { game1: future(), game2: future() },
+        liveIds: [],
+      });
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER), {
+        id: MEMBER,
+        userId: MEMBER,
+        displayName: MEMBER,
+        picks: { game1: "home", game2: "away" },
+        isLocked: false,
+      });
+    });
+    const memberDb = testEnv.authenticatedContext(MEMBER).firestore();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    await assertFails(
+      deleteDoc(doc(memberDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+  });
+
+  it("lets the commissioner tear down a mid-slate picking week after games have kicked off (deleteGroup)", async () => {
+    await seedRollingPickDelete({ fullRosterPicks: true, memberSubmission: true });
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", OTHER_MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "submissions", MEMBER))
+    );
+    await assertSucceeds(deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID)));
+  });
+
+  it("lets the commissioner clear picks on a scored week (deleteGroup teardown)", async () => {
+    await seed();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(
+        doc(db, "groups", GROUP_ID, "weeks", WEEK_ID),
+        {
+          status: "scored",
+          pickLockMode: "rolling",
+          gameIds: ["game1", "game2"],
+          gameKickoffs: { game1: past(), game2: past() },
+        },
+        { merge: true }
+      );
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "gameLock", "current"), {
+        kickoffs: { game1: past(), game2: past() },
+        liveIds: ["game1", "game2"],
+      });
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER), {
+        id: MEMBER,
+        userId: MEMBER,
+        displayName: MEMBER,
+        picks: { game1: "home", game2: "away" },
+        isLocked: true,
+      });
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "submissions", MEMBER), {
+        id: MEMBER,
+        userId: MEMBER,
+        displayName: MEMBER,
+        isLocked: true,
+      });
+    });
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "picks", MEMBER))
+    );
+    await assertSucceeds(
+      deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "submissions", MEMBER))
+    );
+    await assertSucceeds(deleteDoc(doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID)));
+    await assertSucceeds(deleteDoc(doc(commishDb, "groups", GROUP_ID)));
+  });
+});
+
 describe("P1: operator week snapshot and scored status", () => {
   const future = () => new Date(Date.now() + 60 * 60 * 1000);
 
