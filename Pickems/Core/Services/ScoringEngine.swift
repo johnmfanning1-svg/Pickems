@@ -60,7 +60,9 @@ enum ScoringEngine {
         let resolvedStatus = status ?? game.status
         let home = homeScore ?? game.homeScore
         let away = awayScore ?? game.awayScore
-        guard let home, let away, resolvedStatus != .scheduled else { return .pending }
+        guard let home, let away else { return .pending }
+        if resolvedStatus == .voided { return .none }
+        guard resolvedStatus != .scheduled else { return .pending }
         let covered = game.coveredTeamId(homeScore: home, awayScore: away, pickMode: pickMode)
         if covered == nil {
             return resolvedStatus == .final ? .push : .pending
@@ -73,6 +75,8 @@ enum ScoringEngine {
             return isCovering ? .covering : .trailing
         case .scheduled:
             return .pending
+        case .voided:
+            return .none
         }
     }
 
@@ -93,6 +97,7 @@ enum ScoringEngine {
         var pushes = 0
 
         for game in games {
+            guard game.status != .voided else { continue }
             guard game.status == .final, game.homeScore != nil, game.awayScore != nil else { continue }
             guard let picked = pickedTeamId(picks: picks, gameId: game.id) else {
                 losses += 1
@@ -300,7 +305,8 @@ enum ScoringEngine {
             return false
         case .picking, .locked:
             guard !games.isEmpty else { return false }
-            return games.allSatisfy { $0.status == .final }
+            let active = games.filter { $0.status != .voided }
+            return !active.isEmpty && active.allSatisfy { $0.status == .final }
         }
     }
 

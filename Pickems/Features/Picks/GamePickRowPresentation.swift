@@ -46,6 +46,7 @@ enum GamePickRowPresentation {
         case live(score: String, period: String)
         case final(label: String, result: ESPNLiveGameCard.PickResult?)
         case locked(time: String)
+        case voided
     }
 
     static func statusColumn(
@@ -81,6 +82,8 @@ enum GamePickRowPresentation {
                 return .locked(time: time)
             }
             return .scheduled(time: time)
+        case .voided:
+            return .voided
         }
     }
 
@@ -112,6 +115,9 @@ enum GamePickRowPresentation {
         case .locked:
             parts.append(lockedCaption ?? "Locked at kickoff")
             parts.append(kickoffMetaLine)
+        case .voided:
+            parts.append(SlateGame.GameStatus.voidedDisplayTitle)
+            parts.append(SlateGame.GameStatus.voidedSpokenDetail)
         }
         return parts.joined(separator: ". ")
     }
@@ -167,6 +173,12 @@ enum GamePickRowPresentation {
         switch column {
         case .scheduled, .locked:
             return nil
+        case .voided:
+            return ComfortableScoreColumn(
+                score: "",
+                caption: SlateGame.GameStatus.voidedDisplayTitle,
+                captionIsLive: false
+            )
         case .live(let score, let period):
             return ComfortableScoreColumn(
                 score: score,

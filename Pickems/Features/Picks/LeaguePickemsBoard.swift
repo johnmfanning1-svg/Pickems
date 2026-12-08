@@ -438,6 +438,8 @@ struct LeaguePickemsBoard: View {
                 broadcastLabel: game.broadcastLabel,
                 dateStyle: compactKickoff ? .compactMonthDay : .abbreviated
             )
+        case .voided:
+            return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 

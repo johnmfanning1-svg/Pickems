@@ -86,7 +86,7 @@ struct GamePickRow: View {
         .opacity(isDisabled ? 0.55 : 1)
         .accessibilityElement(children: .contain)
         .onAppear {
-            watching = displayedStatus != .final
+            watching = displayedStatus != .final && displayedStatus != .voided
         }
         .onChange(of: watch) { old, new in
             celebrateIfNeeded(from: old, to: new)
@@ -207,7 +207,7 @@ struct GamePickRow: View {
         from _: GamePickRowPresentation.PickWatch,
         to new: GamePickRowPresentation.PickWatch
     ) {
-        if new.status != .final {
+        if new.status != .final, new.status != .voided {
             watching = true
             return
         }

@@ -420,6 +420,8 @@ actor ESPNService {
                     return "Final · \(away)-\(home)"
                 }
                 return "Final"
+            case .voided:
+                return SlateGame.GameStatus.voidedDisplayTitle
             }
         }()
         let pickResult: ESPNLiveGameCard.PickResult? = {
@@ -497,6 +499,8 @@ actor ESPNService {
                 return "Final · \(away)-\(home)"
             }
             return "Final"
+        case .voided:
+            return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 

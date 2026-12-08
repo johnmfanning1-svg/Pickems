@@ -675,6 +675,10 @@ struct GameBrowseRow: View {
                         .foregroundStyle(PickemsColors.warning)
                 }
             }
+        case .voided:
+            Text(SlateGame.GameStatus.voidedDisplayTitle)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(PickemsColors.textSecondary)
         case .final:
             if let away = game.awayScore, let home = game.homeScore {
                 Text("Final \(away)-\(home)")

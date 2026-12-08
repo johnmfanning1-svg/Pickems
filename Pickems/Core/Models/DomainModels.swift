@@ -339,6 +339,11 @@ struct SlateGame: Codable, Identifiable, Equatable {
         case scheduled
         case inProgress
         case final
+        /// Callable / ESPN cancel — excluded from grading. Keep raw value in sync with Firestore.
+        case voided
+
+        static let voidedDisplayTitle = "Voided"
+        static let voidedSpokenDetail = "No contest"
     }
 
     /// Line used for scoring and the Locked pill. `lockedSpread` wins once the game has frozen.
