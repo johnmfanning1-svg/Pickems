@@ -821,12 +821,12 @@ service cloud.firestore {
 
     function pickDeleteAllowed(groupId, weekId, pickId) {
       let week = weekData(groupId, weekId);
-      return !isBowlFullSlateWeek(week, weekId)
-        && (isCommissioner(groupId)
-          ? true
-          : request.auth.uid == pickId
-            && memberPickDeleteOpenForWeek(groupId, week)
-            && pickDocDeleteSlateOpenForWeek(groupId, weekId, week));
+      return isCommissioner(groupId)
+        ? true
+        : !isBowlFullSlateWeek(week, weekId)
+          && request.auth.uid == pickId
+          && memberPickDeleteOpenForWeek(groupId, week)
+          && pickDocDeleteSlateOpenForWeek(groupId, weekId, week);
     }
 
     match /users/{userId} {
