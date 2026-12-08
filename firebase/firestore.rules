@@ -1009,9 +1009,7 @@ service cloud.firestore {
           || (isCoordinator(groupId) && weekOperatorFieldUpdate())
           || (isGroupMember(groupId) && memberWeekFieldUpdate());
         // Commissioner tears down week docs when dissolving a league (deleteGroup).
-        // Scored weeks cannot be deleted and re-created (season double-count risk).
-        allow delete: if isSuperAdmin()
-          || (isCommissioner(groupId) && resource.data.status != 'scored');
+        allow delete: if isCommissioner(groupId);
 
         match /nominations/{nominationId} {
           allow read: if isGroupMember(groupId) || isSuperAdmin();

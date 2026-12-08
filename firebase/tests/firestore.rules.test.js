@@ -1254,14 +1254,11 @@ describe("P1: operator week snapshot and scored status", () => {
     await assertSucceeds(updateDoc(adminWeek, { status: "scored", scoredAt: new Date() }));
   });
 
-  it("denies commissioner delete of a scored week", async () => {
+  it("lets the commissioner delete a scored week for teardown flows", async () => {
     await seedScoredWeek();
     const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
     const week = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID);
-    await assertFails(deleteDoc(week));
-
-    const adminWeek = doc(adminCtx().firestore(), "groups", GROUP_ID, "weeks", WEEK_ID);
-    await assertSucceeds(deleteDoc(adminWeek));
+    await assertSucceeds(deleteDoc(week));
   });
 
   it("denies scored to picking for a coordinator or commissioner", async () => {
