@@ -4,7 +4,7 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { isBowlFullSlateWeek } from "./bowlWeek";
 import { kickoffMillis } from "./pickLock";
-import { rejectedPickIds, type GameLockInput } from "./spreadLock";
+import { carryLockedPicksFromBefore, rejectedPickIds, type GameLockInput } from "./spreadLock";
 import {
   assertConfidenceChangeAllowed,
   assertLockTransitionAllowed,
@@ -162,6 +162,14 @@ export const writeMemberBowlPick = onCall(async (request) => {
     throw new HttpsError("failed-precondition", `Picks are locked for: ${blocked.join(", ")}.`);
   }
 
+  const picksToWrite = carryLockedPicksFromBefore({
+    week: weekForLock,
+    games,
+    before: beforePicks,
+    after: picks,
+    now,
+  });
+
   const beforeLocked = before?.isLocked === true;
   let isLocked: boolean;
   try {
@@ -177,7 +185,7 @@ export const writeMemberBowlPick = onCall(async (request) => {
     id: userId,
     userId,
     displayName,
-    picks,
+    picks: picksToWrite,
     isLocked,
     confidenceGameId: resolvedConfidence,
     submittedAt: isLocked ? before?.submittedAt ?? FieldValue.serverTimestamp() : null,
@@ -195,5 +203,5 @@ export const writeMemberBowlPick = onCall(async (request) => {
     { merge: true }
   );
 
-  return { groupId, weekId, userId, pickCount: Object.keys(picks).length, isLocked };
+  return { groupId, weekId, userId, pickCount: Object.keys(picksToWrite).length, isLocked };
 });
