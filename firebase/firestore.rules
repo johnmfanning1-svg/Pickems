@@ -806,25 +806,24 @@ service cloud.firestore {
     function pickDocDeleteSlateOpenForWeek(groupId, weekId, week) {
       let lockPath = /databases/$(database)/documents/groups/$(groupId)/weeks/$(weekId)/gameLock/current;
       let mirror = exists(lockPath) ? get(lockPath).data : {};
+      let kicks = mirror.get('kickoffs', week.get('gameKickoffs', {}));
+      let liveIds = mirror.get('liveIds', []);
       let picks = resource.data.get('picks', {});
       let changed = picks.keys();
       let confidence = resource.data.get('confidenceGameId', null);
       return week.status == 'picking'
         && !weekLevelLocked(groupId, week)
-        && pickSlateOpen(week, mirror, changed, confidence, confidence);
-    }
-
-    function commissionerPickDeleteAllowedForWeek(groupId, weekId, week) {
-      return week.status in ['locked', 'scored']
-        || weekLevelLocked(groupId, week)
-        || pickDocDeleteSlateOpenForWeek(groupId, weekId, week);
+        && !changed.hasAny(liveIds)
+        && confidenceStillOpen(kicks, liveIds, confidence)
+        && (changed.size() == 0
+            || pickSlateOpen(week, mirror, changed, confidence, confidence));
     }
 
     function pickDeleteAllowed(groupId, weekId, pickId) {
       let week = weekData(groupId, weekId);
       return !isBowlFullSlateWeek(week, weekId)
         && (isCommissioner(groupId)
-          ? commissionerPickDeleteAllowedForWeek(groupId, weekId, week)
+          ? true
           : request.auth.uid == pickId
             && memberPickDeleteOpenForWeek(groupId, week)
             && pickDocDeleteSlateOpenForWeek(groupId, weekId, week));
