@@ -85,6 +85,33 @@ Scoring always routes through `functions/src/scoring.ts` (`scorePicks`,
 `lockAndScoreWeeks`. `adminRescoreWeek` re-sums season totals from every scored
 week instead of incrementing, which makes re-running it idempotent.
 
+## Slate void / unvoid (operators vs super-admin)
+
+`adminVoidSlateGame` is callable by the commissioner and coordinators unless
+`denyVoidSlateGame` blocks it: game already in progress without an operator-allowed
+disruption (postpone / suspend / cancel), Firestore or fresh ESPN state, or a
+**pre-sync window** where Firestore still looks pickable but ESPN reports `in` or
+`post` with no disruption. Super-admins bypass those checks.
+
+`adminUnvoidSlateGame` is **super-admin only**. Unvoiding on an already-**scored**
+week clears the void flag on the game doc but does **not** recompute standings;
+run `adminRescoreWeek` for that week if picks need to be re-graded.
+
+After an unvoid, `lockAndScoreWeeks` / ESPN polling may **auto-void the game again**
+on the next cycle if ESPN still matches `espnShouldAutoVoidCompetition` (for example
+postponed with no make-up date). That is intentional; fix upstream ESPN/catalog state
+or leave the game voided.
+
+## Operator week lock snapshot (Firestore rules)
+
+Coordinators and the commissioner share `weekOperatorFieldUpdate()` except
+per-week `pickMode` (commissioner-only). Lock snapshot fields (`gameIds`,
+`gameKickoffs`, `weekLockAt`, `pickLockMode`, `remainingLockAt`) may be written
+when opening picking from selection, during rolling-lock mid-week switch, when
+freezing `remainingLockAt` on a rolling week, or while the week is still in
+selection — not as a rewrite mid-pick on picking / locked / scored weeks.
+Operators cannot move a week off `scored`; admins use `adminSetWeekStatus`.
+
 ## Deploy order
 
 Rules and indexes go out **before** the TestFlight build, or admin- and

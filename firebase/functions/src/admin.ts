@@ -33,6 +33,7 @@ import { assertWeekOperator, coordinatorsAfterCommissionerTransfer } from "./coo
 import {
   denyUnvoidSlateGame,
   denyVoidSlateGame,
+  espnCompetitionLiveOrPostWithoutOperatorVoid,
   espnCompetitionOperatorVoidAllowed,
   fetchEspnEventForWeek,
   voidedFromStatus,
@@ -796,10 +797,12 @@ export const adminVoidSlateGame = onCall(async (request) => {
   }
 
   let espnOperatorVoidAllowed = false;
+  let espnLiveOrPostWithoutDisruption = false;
   const espnEventId = before.espnEventId;
   if (typeof espnEventId === "string" && espnEventId.length > 0) {
-    const event = await fetchEspnEventForWeek(weekId, week, espnEventId);
-    espnOperatorVoidAllowed = espnCompetitionOperatorVoidAllowed(event?.competitions?.[0]);
+    const competition = (await fetchEspnEventForWeek(weekId, week, espnEventId))?.competitions?.[0];
+    espnOperatorVoidAllowed = espnCompetitionOperatorVoidAllowed(competition);
+    espnLiveOrPostWithoutDisruption = espnCompetitionLiveOrPostWithoutOperatorVoid(competition);
   }
 
   const deny = denyVoidSlateGame({
@@ -807,6 +810,7 @@ export const adminVoidSlateGame = onCall(async (request) => {
     weekStatus: week.status,
     gameStatus: before.status,
     espnOperatorVoidAllowed,
+    espnLiveOrPostWithoutDisruption,
   });
   if (deny) throw voidSlateGameHttpsError(deny);
 
@@ -824,7 +828,10 @@ export const adminVoidSlateGame = onCall(async (request) => {
   return { groupId, weekId, gameId, voided: true, alreadyVoided: false };
 });
 
-/** Restore a mistakenly voided slate game. Super admin only. */
+/**
+ * Restore a mistakenly voided slate game. Super admin only.
+ * Does not check week status — unvoid on a scored week leaves standings stale until `adminRescoreWeek`.
+ */
 export const adminUnvoidSlateGame = onCall(async (request) => {
   const actor = requireSuperAdmin(request);
   const data = (request.data ?? {}) as {

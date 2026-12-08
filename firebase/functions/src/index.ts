@@ -903,6 +903,8 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
 
         const event = eventById.get(game.espnEventId);
         const competition = event?.competitions?.[0];
+        // Operator unvoid (`adminUnvoidSlateGame`) can restore a game; the next poll re-applies
+        // auto-void when ESPN still reports a credible canceled stub (`espnShouldAutoVoidCompetition`).
         if (competition && espnShouldAutoVoidCompetition(competition)) {
           const voidPatch = {
             status: "voided" as const,
@@ -1550,7 +1552,7 @@ async function scoreWeek(
     const weekSnap = await tx.get(weekRef);
     const week = weekSnap.data();
     const status = week?.status as string | undefined;
-    if (status === "scored") {
+    if (status === "scored" || week?.scoredAt != null) {
       skipped = true;
       return;
     }
