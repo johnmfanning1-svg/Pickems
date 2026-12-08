@@ -1414,11 +1414,13 @@ final class GroupService {
 
         if group.commissionerId == userId {
             if group.memberIds.count == 1 {
-                try await deleteGroup(groupId: groupId)
+                try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: true)
+                await applyGroupDissolvedLocally(groupId: groupId)
                 return
             }
             guard let successor = group.memberIds.first(where: { $0 != userId }) else {
-                try await deleteGroup(groupId: groupId)
+                try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: true)
+                await applyGroupDissolvedLocally(groupId: groupId)
                 return
             }
             try await transferCommissioner(groupId: groupId, toUserId: successor)
@@ -1464,45 +1466,15 @@ final class GroupService {
         guard let group = groups.first(where: { $0.id == groupId }) else {
             throw GroupError.groupNotFound
         }
-        guard group.commissionerId == Auth.auth().currentUser?.uid else {
+        guard let userId = Auth.auth().currentUser?.uid else {
+            throw GroupError.notCommissioner
+        }
+        guard GroupDissolvePolicy.canDeleteAsCommissioner(group: group, userId: userId) else {
             throw GroupError.notCommissioner
         }
 
-        let groupRef = db.collection("groups").document(groupId)
-        let weeks = try await groupRef.collection("weeks").getDocuments()
-        for week in weeks.documents {
-            try await deleteWeekData(groupRef: groupRef, weekId: week.documentID)
-        }
-        let members = try await groupRef.collection("members").getDocuments()
-        for member in members.documents {
-            try await member.reference.delete()
-        }
-        let seasons = try await groupRef.collection("seasons").getDocuments()
-        for season in seasons.documents {
-            try await season.reference.delete()
-        }
-        let careers = try await groupRef.collection("career").getDocuments()
-        for career in careers.documents {
-            try await career.reference.delete()
-        }
-        try await groupRef.collection("standings").document("current").delete()
-        try await db.collection("inviteCodes").document(group.inviteCode).delete()
-        try? await db.collection("publicLeagues").document(groupId).delete()
-        try await groupRef.delete()
-
-        groups.removeAll { $0.id == groupId }
-        if selectedGroup?.id == groupId {
-            if let next = groups.first {
-                adoptSelectedGroup(next)
-                await syncCurrentWeekFromESPN(groupId: next.id)
-            } else {
-                selectedGroup = nil
-                resetRosterForGroupChange()
-                clearWeekObservationIfNeeded()
-                seasonArchives = []
-                careerRecords = []
-            }
-        }
+        try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: false)
+        await applyGroupDissolvedLocally(groupId: groupId)
     }
 
     /// Clears listeners and membership state on sign-out.
@@ -1645,15 +1617,25 @@ final class GroupService {
         return streak
     }
 
-    private func deleteWeekData(groupRef: DocumentReference, weekId: String) async throws {
-        let weekRef = groupRef.collection("weeks").document(weekId)
-        for sub in ["nominations", "games", "picks", "submissions"] {
-            let snap = try await weekRef.collection(sub).getDocuments()
-            for doc in snap.documents {
-                try await doc.reference.delete()
+    private func dissolveGroupViaCallable(groupId: String, forAccountDeletion: Bool) async throws {
+        let name = forAccountDeletion ? "deleteGroupForAccountDeletion" : "deleteGroup"
+        _ = try await CloudFunctionsClient.call(name, data: ["groupId": groupId])
+    }
+
+    private func applyGroupDissolvedLocally(groupId: String) async {
+        groups.removeAll { $0.id == groupId }
+        if selectedGroup?.id == groupId {
+            if let next = groups.first {
+                adoptSelectedGroup(next)
+                await syncCurrentWeekFromESPN(groupId: next.id)
+            } else {
+                selectedGroup = nil
+                resetRosterForGroupChange()
+                clearWeekObservationIfNeeded()
+                seasonArchives = []
+                careerRecords = []
             }
         }
-        try await weekRef.delete()
     }
 
     /// Commissioner renames the league. Keeps local state and the public Discover index in sync.
