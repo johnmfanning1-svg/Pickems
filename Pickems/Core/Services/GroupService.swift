@@ -1412,14 +1412,15 @@ final class GroupService {
         guard let group = groups.first(where: { $0.id == groupId }) else { return }
         guard group.memberIds.contains(userId) else { return }
 
+        if GroupDissolvePolicy.canDissolveAsSoleMemberForAccountDeletion(group: group, userId: userId) {
+            try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: true)
+            await applyGroupDissolvedLocally(groupId: groupId)
+            return
+        }
+
         if group.commissionerId == userId {
-            if group.memberIds.count == 1 {
-                try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: true)
-                await applyGroupDissolvedLocally(groupId: groupId)
-                return
-            }
             guard let successor = group.memberIds.first(where: { $0 != userId }) else {
-                try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: true)
+                try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: false)
                 await applyGroupDissolvedLocally(groupId: groupId)
                 return
             }
