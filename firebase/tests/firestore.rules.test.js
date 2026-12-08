@@ -1604,6 +1604,21 @@ describe("league spread lock", () => {
     });
   }
 
+  it("rejects client void flags from members and commissioners", async () => {
+    await seedSlate();
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const memberDb = testEnv.authenticatedContext(MEMBER).firestore();
+    const upcoming = doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, "games", upcomingId);
+    await assertFails(
+      updateDoc(upcoming, { voided: true, status: "voided", voidReason: "operator" })
+    );
+    await assertFails(
+      updateDoc(doc(memberDb, "groups", GROUP_ID, "weeks", WEEK_ID, "games", upcomingId), {
+        voided: true,
+      })
+    );
+  });
+
   it("lets the commissioner edit a spread before kickoff and rejects everyone else", async () => {
     await seedSlate();
     const commishDb = testEnv.authenticatedContext(COMMISH).firestore();

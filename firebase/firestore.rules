@@ -260,16 +260,27 @@ service cloud.firestore {
       return !weekLevelLocked(groupId, week) && gameDataOpen(resource.data);
     }
 
+    // Voiding is callable / lockAndScoreWeeks only — clients cannot set void fields.
+    function clientSetsGameVoid() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasAny(['voided', 'voidedAt', 'voidReason', 'voidedFromStatus'])
+        || (changed.hasAny(['status'])
+            && request.resource.data.status == 'voided'
+            && resource.data.status != 'voided');
+    }
+
     function commissionerGameUpdate(groupId, weekId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return liveSpreadKeysOnly(changed)
-        || (leagueSpreadKeysOnly(changed) && spreadEditable(groupId, weekId));
+      return !clientSetsGameVoid()
+        && (liveSpreadKeysOnly(changed)
+          || (leagueSpreadKeysOnly(changed) && spreadEditable(groupId, weekId)));
     }
 
     function superAdminGameUpdate(groupId, weekId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       let graded = changed.hasAny(['spread', 'spreadTeamId', 'lockedSpread', 'lockedSpreadTeamId']);
-      return !graded || (leagueSpreadKeysOnly(changed) && spreadEditable(groupId, weekId));
+      return !clientSetsGameVoid()
+        && (!graded || (leagueSpreadKeysOnly(changed) && spreadEditable(groupId, weekId)));
     }
 
     function lockSnapshotKeys() {

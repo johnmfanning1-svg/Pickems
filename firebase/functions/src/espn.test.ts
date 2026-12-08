@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  allSlateGamesFinal,
   parseCompetitorScore,
   parseEventScores,
   parseSlateEventScores,
@@ -11,6 +12,8 @@ import {
   resolveSpreadTeamId,
   competitionEventNote,
   resolveEspnTeamLogoUrl,
+  espnDisruptionLabel,
+  espnCanceledStatus,
   type EspnEvent,
   type ParsedEventScores,
 } from "./espn";
@@ -20,6 +23,8 @@ function event(overrides: {
   awayScore?: string;
   completed?: boolean;
   state?: string;
+  statusName?: string;
+  shortDetail?: string;
 }): EspnEvent {
   return {
     id: "401",
@@ -40,7 +45,12 @@ function event(overrides: {
           },
         ],
         status: {
-          type: { completed: overrides.completed, state: overrides.state },
+          type: {
+            completed: overrides.completed,
+            state: overrides.state,
+            name: overrides.statusName,
+            shortDetail: overrides.shortDetail,
+          },
         },
       },
     ],
@@ -91,13 +101,11 @@ describe("parseEventScores / nextGameStatus", () => {
     expect(nextGameStatus("inProgress", parsed)).toBe("final");
   });
 
-  // KNOWN ISSUE (October audit): parseEventScores sets completed when state is
-  // "post", so a postponed game that still carries score strings (often "0") is
-  // marked final. Intended: completed:false must not finalize a game.
-  it.fails("does not finalize a state-post game whose completed flag is false", () => {
+  it("does not finalize a state-post game whose completed flag is false", () => {
     const parsed = parseEventScores(
       event({ homeScore: "0", awayScore: "0", completed: false, state: "post" })
     );
+    expect(parsed?.completed).toBe(false);
     expect(nextGameStatus("scheduled", parsed)).not.toBe("final");
   });
 
@@ -109,13 +117,95 @@ describe("parseEventScores / nextGameStatus", () => {
     expect(nextGameStatus("scheduled", parsed)).toBe("scheduled");
   });
 
-  // KNOWN ISSUE (October audit): a canceled game reported as a completed 0-0 is
-  // marked final today. Intended: a 0-0 "final" must not be graded as final.
-  it.fails("does not mark a completed 0-0 (canceled) game final", () => {
+  it("does not mark a completed 0-0 canceled game final", () => {
     const parsed = parseEventScores(
-      event({ homeScore: "0", awayScore: "0", completed: true, state: "post" })
+      event({
+        homeScore: "0",
+        awayScore: "0",
+        completed: true,
+        state: "post",
+        statusName: "STATUS_CANCELED",
+        shortDetail: "Canceled",
+      })
     );
+    expect(parsed?.completed).toBe(false);
     expect(nextGameStatus("scheduled", parsed)).not.toBe("final");
+  });
+
+  it("recognizes ESPN disruption tokens from fixtures", () => {
+    expect(espnDisruptionLabel("STATUS_POSTPONED", "Postponed", undefined)).toBe("Postponed");
+    expect(espnDisruptionLabel("STATUS_CANCELED", "Canceled", undefined)).toBe("Canceled");
+    expect(espnDisruptionLabel("STATUS_SUSPENDED", "Suspended", undefined)).toBe("Suspended");
+    expect(espnDisruptionLabel("STATUS_FINAL", "Final", undefined)).toBeNull();
+  });
+
+  it("prefers STATUS_* name over a misleading shortDetail", () => {
+    expect(espnDisruptionLabel("STATUS_FINAL", "Final (delayed start)", undefined)).toBeNull();
+  });
+
+  it("keeps a delayed game in progress when ESPN state is in", () => {
+    const parsed = parseEventScores(
+      event({
+        homeScore: "14",
+        awayScore: "10",
+        completed: false,
+        state: "in",
+        statusName: "STATUS_DELAYED",
+        shortDetail: "Delayed",
+      })
+    );
+    expect(parsed?.inProgress).toBe(true);
+    expect(parsed?.completed).toBe(false);
+    expect(nextGameStatus("inProgress", parsed)).toBe("inProgress");
+  });
+
+  it("detects canceled status for auto-void but not postponed", () => {
+    expect(espnCanceledStatus("STATUS_CANCELED", "Canceled", undefined)).toBe(true);
+    expect(espnCanceledStatus("STATUS_POSTPONED", "Postponed", undefined)).toBe(false);
+    expect(espnCanceledStatus("STATUS_FINAL", "Canceled", undefined)).toBe(false);
+  });
+});
+
+describe("allSlateGamesFinal / bowl week scoring gate", () => {
+  it("does not score a bowl week while a canceled game is still not final", () => {
+    const titleFinal = parseSlateEventScores(
+      event({ homeScore: "31", awayScore: "24", completed: true, state: "post" }),
+      "home",
+      "away"
+    );
+    const canceled = parseSlateEventScores(
+      event({
+        homeScore: "0",
+        awayScore: "0",
+        completed: true,
+        state: "post",
+        statusName: "STATUS_CANCELED",
+        shortDetail: "Canceled",
+      }),
+      "bowl-home",
+      "bowl-away"
+    );
+    const games = [
+      {
+        id: "title",
+        status: nextLockAndScoreStatus("inProgress", titleFinal, titleFinal),
+      },
+      {
+        id: "bowl",
+        status: nextLockAndScoreStatus("scheduled", canceled, canceled),
+      },
+    ];
+    expect(games[0].status).toBe("final");
+    expect(games[1].status).not.toBe("final");
+    expect(allSlateGamesFinal(games)).toBe(false);
+  });
+
+  it("allows scoring when a voided cancel sits beside real finals", () => {
+    const games = [
+      { status: "final" },
+      { status: "voided", voided: true },
+    ];
+    expect(allSlateGamesFinal(games)).toBe(true);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   SlateGameDoc,
   MemberDoc,
   PickDoc,
+  isVoidedSlateGame,
   scorePicks,
   rankEntries,
   computeWeekAwards,
@@ -29,6 +30,14 @@ import { isBowlWeekId } from "./bowlWeek";
 import { countsTowardSeasonStandingsAtScoreForNewlyScoredWeek } from "./bowlStandingsStamp";
 import { rejectedPickIds, type GameLockInput } from "./spreadLock";
 import { assertWeekOperator, coordinatorsAfterCommissionerTransfer } from "./coordinators";
+import {
+  denyUnvoidSlateGame,
+  denyVoidSlateGame,
+  espnCompetitionOperatorVoidAllowed,
+  fetchEspnEventForWeek,
+  voidedFromStatus,
+  voidSlateGameHttpsError,
+} from "./slateVoid";
 
 /**
  * Callable surface for the web admin portal (Lane J).
@@ -745,6 +754,116 @@ export const adminRescoreWeek = onCall(async (request) => {
   );
 
   return { groupId, weekId, awards, entries: ranked, weeksSummed: seasonWeeks.length };
+});
+
+/** Void a slate game so the week can score without grading it. Commissioner, coordinator, or super admin. */
+export const adminVoidSlateGame = onCall(async (request) => {
+  const auth = request.auth;
+  if (!auth) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const actor: Actor = {
+    uid: auth.uid,
+    email: (auth.token.email as string | undefined) ?? null,
+  };
+  const data = (request.data ?? {}) as {
+    groupId?: string;
+    weekId?: string;
+    gameId?: string;
+  };
+  const groupId = requireString(data.groupId, "groupId");
+  const weekId = requireString(data.weekId, "weekId");
+  const gameId = requireString(data.gameId, "gameId");
+
+  const groupSnap = await db().collection("groups").doc(groupId).get();
+  assertWeekOperator({
+    callerUid: auth.uid,
+    callerIsAdmin: auth.token.admin === true,
+    group: groupSnap.exists ? groupSnap.data() : undefined,
+  });
+
+  const weekSnap = await requireWeek(groupId, weekId);
+  const week = weekSnap.data() ?? {};
+  const callerIsSuperAdmin = auth.token.admin === true;
+  const gameRef = weekSnap.ref.collection("games").doc(gameId);
+  const gameSnap = await gameRef.get();
+  if (!gameSnap.exists) {
+    throw new HttpsError("not-found", `Game ${gameId} not found.`);
+  }
+  const before = gameSnap.data() ?? {};
+  if (isVoidedSlateGame({ status: before.status as string | undefined, voided: before.voided as boolean | undefined })) {
+    return { groupId, weekId, gameId, voided: true, alreadyVoided: true };
+  }
+
+  let espnOperatorVoidAllowed = false;
+  const espnEventId = before.espnEventId;
+  if (typeof espnEventId === "string" && espnEventId.length > 0) {
+    const event = await fetchEspnEventForWeek(weekId, week, espnEventId);
+    espnOperatorVoidAllowed = espnCompetitionOperatorVoidAllowed(event?.competitions?.[0]);
+  }
+
+  const deny = denyVoidSlateGame({
+    callerIsSuperAdmin,
+    weekStatus: week.status,
+    gameStatus: before.status,
+    espnOperatorVoidAllowed,
+  });
+  if (deny) throw voidSlateGameHttpsError(deny);
+
+  const after = {
+    status: "voided",
+    voided: true,
+    voidedAt: FieldValue.serverTimestamp(),
+    voidReason: "operator",
+    voidedFromStatus: voidedFromStatus(before.status),
+  };
+  await gameRef.update(after);
+
+  await writeAudit(actor, "adminVoidSlateGame", gameRef.path, before, after);
+
+  return { groupId, weekId, gameId, voided: true, alreadyVoided: false };
+});
+
+/** Restore a mistakenly voided slate game. Super admin only. */
+export const adminUnvoidSlateGame = onCall(async (request) => {
+  const actor = requireSuperAdmin(request);
+  const data = (request.data ?? {}) as {
+    groupId?: string;
+    weekId?: string;
+    gameId?: string;
+  };
+  const groupId = requireString(data.groupId, "groupId");
+  const weekId = requireString(data.weekId, "weekId");
+  const gameId = requireString(data.gameId, "gameId");
+
+  const weekSnap = await requireWeek(groupId, weekId);
+  const gameRef = weekSnap.ref.collection("games").doc(gameId);
+  const gameSnap = await gameRef.get();
+  if (!gameSnap.exists) {
+    throw new HttpsError("not-found", `Game ${gameId} not found.`);
+  }
+  const before = gameSnap.data() ?? {};
+  const deny = denyUnvoidSlateGame(before);
+  if (deny) throw voidSlateGameHttpsError(deny);
+
+  const restoreStatus =
+    before.voidedFromStatus === "inProgress" ||
+    before.voidedFromStatus === "scheduled" ||
+    before.voidedFromStatus === "final"
+      ? before.voidedFromStatus
+      : "scheduled";
+  const after = {
+    status: restoreStatus,
+    voided: FieldValue.delete(),
+    voidedAt: FieldValue.delete(),
+    voidReason: FieldValue.delete(),
+    voidedFromStatus: FieldValue.delete(),
+  };
+  await gameRef.update(after);
+
+  await writeAudit(actor, "adminUnvoidSlateGame", gameRef.path, before, { ...after, status: restoreStatus });
+
+  return { groupId, weekId, gameId, restored: true, status: restoreStatus };
 });
 
 export const adminMigrateWeek0Split = onCall(async (request) => {

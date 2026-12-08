@@ -28,7 +28,7 @@ export type GamePhase = "pre" | "in" | "post";
 /** ESPN `pre`/`in`/`post` and the stored `scheduled`/`inProgress`/`final` names. */
 export function canonicalPhase(status: unknown): GamePhase {
   if (status === "in" || status === "inProgress") return "in";
-  if (status === "post" || status === "final") return "post";
+  if (status === "post" || status === "final" || status === "voided") return "post";
   return "pre";
 }
 

@@ -26,7 +26,16 @@ export interface EspnEvent {
     /** Bowl name or CFP round label — keep in sync with iOS ESPN parsing. */
     notes?: EspnCompetitionNote[];
     competitors?: EspnCompetitor[];
-    status?: { type?: { completed?: boolean; state?: string } };
+    status?: {
+      type?: {
+        completed?: boolean;
+        state?: string;
+        /** e.g. `STATUS_CANCELED` — keep in sync with iOS `ESPNService.canonicalDisruptionLabel`. */
+        name?: string;
+        shortDetail?: string;
+        detail?: string;
+      };
+    };
     odds?: Array<{
       spread?: number;
       details?: string;
@@ -172,15 +181,87 @@ export function liveSpreadFromEvent(
   };
 }
 
+function espnStatusToken(raw: string | undefined): string | null {
+  if (raw == null) return null;
+  const token = raw.trim().toUpperCase();
+  return token.length > 0 ? token : null;
+}
+
+function disruptionFromToken(token: string): string | null {
+  if (token.includes("POSTPON")) return "Postponed";
+  if (token.includes("CANCEL")) return "Canceled";
+  if (token.includes("SUSPEND")) return "Suspended";
+  if (token.includes("DELAY")) return "Delayed";
+  return null;
+}
+
+/** ESPN postponed/canceled/etc. tokens — mirror `ESPNService.canonicalDisruptionLabel` on iOS. */
+export function espnDisruptionLabel(
+  name?: string,
+  shortDetail?: string,
+  detail?: string
+): string | null {
+  const nameToken = espnStatusToken(name);
+  if (nameToken) {
+    const fromName = disruptionFromToken(nameToken);
+    if (fromName) return fromName;
+    // When ESPN sends `STATUS_*`, the name wins over incidental shortDetail text.
+    if (nameToken.startsWith("STATUS_")) return null;
+  }
+  for (const raw of [shortDetail, detail]) {
+    const token = espnStatusToken(raw);
+    if (!token) continue;
+    const label = disruptionFromToken(token);
+    if (label) return label;
+  }
+  return null;
+}
+
+/** True when ESPN reports the game canceled (not merely postponed). */
+export function espnCanceledStatus(name?: string, shortDetail?: string, detail?: string): boolean {
+  const nameToken = espnStatusToken(name);
+  if (nameToken) {
+    if (nameToken.includes("CANCEL")) return true;
+    if (nameToken.startsWith("STATUS_")) return false;
+  }
+  for (const raw of [shortDetail, detail]) {
+    const token = espnStatusToken(raw);
+    if (token?.includes("CANCEL")) return true;
+  }
+  return false;
+}
+
+export function espnCompetitionCanceled(
+  competition: NonNullable<EspnEvent["competitions"]>[0]
+): boolean {
+  const type = competition.status?.type;
+  return espnCanceledStatus(type?.name, type?.shortDetail, type?.detail);
+}
+
 function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>[0]): {
   completed: boolean;
   inProgress: boolean;
 } {
-  const state = competition.status?.type?.state ?? "";
+  const type = competition.status?.type;
+  const state = type?.state ?? "";
+  if (state === "in") {
+    return { completed: false, inProgress: true };
+  }
+  if (espnDisruptionLabel(type?.name, type?.shortDetail, type?.detail)) {
+    return { completed: false, inProgress: false };
+  }
   return {
-    completed: competition.status?.type?.completed === true || state === "post",
+    completed: type?.completed === true,
     inProgress: state === "in",
   };
+}
+
+/** True when every non-voided slate game is `final` — used before auto-scoring a week. */
+export function allSlateGamesFinal(
+  games: Array<{ status: string; voided?: boolean }>
+): boolean {
+  const active = games.filter((g) => g.status !== "voided" && g.voided !== true);
+  return active.length > 0 && active.every((g) => g.status === "final");
 }
 
 /**
@@ -266,11 +347,12 @@ export function nextGameStatus(
  * (`scoredParsed`). Without matched scores at most `scheduled` → `inProgress`.
  */
 export function nextLockAndScoreStatus(
-  current: "scheduled" | "inProgress" | "final",
+  current: "scheduled" | "inProgress" | "final" | "voided",
   parsed: ParsedEventScores | null,
   scoredParsed: ParsedEventScores | null
-): "scheduled" | "inProgress" | "final" {
+): "scheduled" | "inProgress" | "final" | "voided" {
   if (current === "final") return "final";
+  if (current === "voided") return "voided";
   if (scoredParsed) return nextGameStatus(current, scoredParsed);
   if (!parsed) return current;
   if (parsed.inProgress && current === "scheduled") return "inProgress";
