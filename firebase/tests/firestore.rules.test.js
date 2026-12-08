@@ -3582,6 +3582,7 @@ describe("public league browse index", () => {
     const FUTURE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     async function seedBowlWeek() {
+      await seed();
       await testEnv.withSecurityRulesDisabled(async (ctx) => {
         const db = ctx.firestore();
         await setDoc(doc(db, "groups", GROUP_ID, "weeks", BOWL_WEEK), {
@@ -3654,6 +3655,34 @@ describe("public league browse index", () => {
       await assertFails(
         deleteDoc(doc(member, "groups", GROUP_ID, "weeks", BOWL_WEEK, "picks", MEMBER))
       );
+    });
+
+    it("lets the commissioner tear down a full bowl-slate week (deleteGroup / leaveAllGroups)", async () => {
+      await seedBowlWeek();
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await setDoc(doc(db, "groups", GROUP_ID, "weeks", BOWL_WEEK, "picks", OTHER_MEMBER), {
+          userId: OTHER_MEMBER,
+          picks: {},
+          isLocked: false,
+        });
+        await setDoc(doc(db, "groups", GROUP_ID, "weeks", BOWL_WEEK, "picks", COMMISH), {
+          userId: COMMISH,
+          picks: {},
+          isLocked: false,
+        });
+      });
+      const commish = testEnv.authenticatedContext(COMMISH).firestore();
+      await assertSucceeds(
+        deleteDoc(doc(commish, "groups", GROUP_ID, "weeks", BOWL_WEEK, "picks", MEMBER))
+      );
+      await assertSucceeds(
+        deleteDoc(doc(commish, "groups", GROUP_ID, "weeks", BOWL_WEEK, "picks", OTHER_MEMBER))
+      );
+      await assertSucceeds(
+        deleteDoc(doc(commish, "groups", GROUP_ID, "weeks", BOWL_WEEK, "picks", COMMISH))
+      );
+      await assertSucceeds(deleteDoc(doc(commish, "groups", GROUP_ID, "weeks", BOWL_WEEK)));
     });
 
   });
