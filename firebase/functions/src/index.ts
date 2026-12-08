@@ -170,6 +170,7 @@ export { setRollingLock } from "./rollingLock";
 export { setLeaguePickMode } from "./leaguePickMode";
 export { writeMemberBowlPick } from "./bowlMemberPick";
 export { skipSelectionsPickAllEligible } from "./skipPickAllEligibleSlate";
+export { deleteGroup, deleteGroupForAccountDeletion } from "./deleteGroup";
 
 // OC / DC appointment pushes, and cleanup when a seat holder leaves the roster.
 export { onCoordinatorRolesChanged } from "./coordinators";
