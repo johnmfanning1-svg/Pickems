@@ -787,8 +787,7 @@ service cloud.firestore {
         && pickWriteAuthorized(groupId, weekId, pickId, selfWrite, changed, newConfidence, oldConfidence);
     }
 
-    function memberPickDeleteOpen(groupId, weekId) {
-      let week = weekData(groupId, weekId);
+    function memberPickDeleteOpenForWeek(groupId, week) {
       return isRollingWeek(week)
         ? rollingPickDeleteOpen(week)
         : (week.status == 'picking'
@@ -799,11 +798,36 @@ service cloud.firestore {
     }
 
     function rollingPickDeleteOpen(week) {
+      return week.status == 'picking' && !remainingFrozen(week);
+    }
+
+    // Per-game mirror for full pick-doc delete (see pickSlateOpen). One week
+    // read for the whole delete rule — duplicate week gets blow the cap.
+    function pickDocDeleteSlateOpenForWeek(groupId, weekId, week) {
+      let lockPath = /databases/$(database)/documents/groups/$(groupId)/weeks/$(weekId)/gameLock/current;
+      let mirror = exists(lockPath) ? get(lockPath).data : {};
+      let picks = resource.data.get('picks', {});
+      let changed = picks.keys();
+      let confidence = resource.data.get('confidenceGameId', null);
       return week.status == 'picking'
-        && !remainingFrozen(week)
-        && (!week.keys().hasAll(['pickDeadline'])
-            || week.pickDeadline == null
-            || request.time < week.pickDeadline);
+        && !weekLevelLocked(groupId, week)
+        && pickSlateOpen(week, mirror, changed, confidence, confidence);
+    }
+
+    function commissionerPickDeleteAllowedForWeek(groupId, weekId, week) {
+      return week.status in ['locked', 'scored']
+        || weekLevelLocked(groupId, week)
+        || pickDocDeleteSlateOpenForWeek(groupId, weekId, week);
+    }
+
+    function pickDeleteAllowed(groupId, weekId, pickId) {
+      let week = weekData(groupId, weekId);
+      return !isBowlFullSlateWeek(week, weekId)
+        && (isCommissioner(groupId)
+          ? commissionerPickDeleteAllowedForWeek(groupId, weekId, week)
+          : request.auth.uid == pickId
+            && memberPickDeleteOpenForWeek(groupId, week)
+            && pickDocDeleteSlateOpenForWeek(groupId, weekId, week));
     }
 
     match /users/{userId} {
@@ -1094,9 +1118,7 @@ service cloud.firestore {
             || pickWriteAllowed(groupId, weekId, pickId, false);
           // Members can remove their own pick; commissioner clears picks on league teardown.
           allow delete: if isSignedIn()
-            && !isBowlFullSlateWeek(weekData(groupId, weekId), weekId)
-            && ((request.auth.uid == pickId && memberPickDeleteOpen(groupId, weekId))
-                || isCommissioner(groupId));
+            && pickDeleteAllowed(groupId, weekId, pickId);
         }
 
         match /revealedPicks/{gameId} {
