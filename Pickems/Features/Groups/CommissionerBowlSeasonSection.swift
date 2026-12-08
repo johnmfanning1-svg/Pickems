@@ -244,7 +244,6 @@ struct CommissionerBowlSeasonSection: View {
                 )
             }
             .listRowBackground(PickemsColors.cardBackground)
-            .accessibilityLabel(CommissionerBowlPoolSupport.bowlExplainerPreviewButtonTitle)
         }
     }
 

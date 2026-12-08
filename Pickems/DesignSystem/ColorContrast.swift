@@ -8,6 +8,9 @@ enum ColorContrast {
     static let minimumAccentContrast: Double = 4.5
     /// Minimum contrast for label text sitting on a solid accent fill.
     static let minimumOnAccentContrast: Double = 4.5
+    /// Luminance band for school colors treated as chromatic accents (not near-white/black neutrals).
+    static let chromaticAccentMaxLuminance: Double = 0.85
+    static let chromaticAccentMinLuminance: Double = 0.08
 
     struct RGB: Equatable {
         var r: Double
@@ -72,7 +75,7 @@ enum ColorContrast {
     ) -> RGB {
         let scored = candidates.map { (color: $0, ratio: contrastRatio($0, background)) }
         let passing = scored.filter { $0.ratio >= minimumRatio }
-        let chromaticPassing = passing.filter { $0.color.luminance < 0.85 && $0.color.luminance > 0.08 }
+        let chromaticPassing = passing.filter { isChromaticAccent($0.color) }
 
         if let best = chromaticPassing.max(by: { $0.ratio < $1.ratio }) {
             return best.color
@@ -103,8 +106,8 @@ enum ColorContrast {
         )
     }
 
-    private static func isChromaticAccent(_ color: RGB) -> Bool {
-        color.luminance < 0.85 && color.luminance > 0.08
+    static func isChromaticAccent(_ color: RGB) -> Bool {
+        color.luminance < chromaticAccentMaxLuminance && color.luminance > chromaticAccentMinLuminance
     }
 
     /// Darkens `color` toward black until it clears `minimumRatio` on a light surface.

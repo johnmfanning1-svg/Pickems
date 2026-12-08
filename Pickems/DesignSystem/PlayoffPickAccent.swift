@@ -32,7 +32,7 @@ enum PlayoffPickAccent {
             }
             if primary.luminance < nearBlackLuminance,
                let secondary,
-               isChromatic(secondary) {
+               ColorContrast.isChromaticAccent(secondary) {
                 if ColorContrast.contrastRatio(secondary, glassInk) >= ColorContrast.minimumAccentContrast {
                     return secondary
                 }
@@ -41,15 +41,10 @@ enum PlayoffPickAccent {
             return lightenedUntilReadable(primary, against: glassInk)
         }
 
-        if let secondary, isChromatic(secondary) {
+        if let secondary, ColorContrast.isChromaticAccent(secondary) {
             return lightenedUntilReadable(secondary, against: glassInk)
         }
         return defaultAccent
-    }
-
-    private static func isChromatic(_ color: ColorContrast.RGB) -> Bool {
-        let luminance = color.luminance
-        return luminance > 0.08 && luminance < 0.85
     }
 
     /// Mirrors `ColorContrast` lightening without modifying that module.

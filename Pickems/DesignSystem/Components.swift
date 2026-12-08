@@ -131,6 +131,8 @@ struct PrimaryButton: View {
 
 /// Filled capsule CTA using team `accent` with readable `onAccent` label (replaces `.borderedProminent`).
 struct PickemsProminentButtonStyle: ButtonStyle {
+    var expandsToFullWidth: Bool = true
+
     @Environment(\.themePalette) private var theme
     @Environment(\.isEnabled) private var isEnabled
 
@@ -139,7 +141,7 @@ struct PickemsProminentButtonStyle: ButtonStyle {
             .font(.body.weight(.semibold))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: expandsToFullWidth ? .infinity : nil)
             .background(Capsule(style: .continuous).fill(theme.accent))
             .foregroundStyle(theme.onAccent)
             .opacity(disabledOpacity(configuration: configuration))
