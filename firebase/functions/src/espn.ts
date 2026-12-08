@@ -26,7 +26,16 @@ export interface EspnEvent {
     /** Bowl name or CFP round label — keep in sync with iOS ESPN parsing. */
     notes?: EspnCompetitionNote[];
     competitors?: EspnCompetitor[];
-    status?: { type?: { completed?: boolean; state?: string } };
+    status?: {
+      type?: {
+        completed?: boolean;
+        state?: string;
+        /** e.g. `STATUS_CANCELED` — keep in sync with iOS `ESPNService.canonicalDisruptionLabel`. */
+        name?: string;
+        shortDetail?: string;
+        detail?: string;
+      };
+    };
     odds?: Array<{
       spread?: number;
       details?: string;
@@ -172,15 +181,42 @@ export function liveSpreadFromEvent(
   };
 }
 
+/** ESPN postponed/canceled/etc. tokens — mirror `ESPNService.canonicalDisruptionLabel` on iOS. */
+export function espnDisruptionLabel(
+  name?: string,
+  shortDetail?: string,
+  detail?: string
+): string | null {
+  for (const raw of [shortDetail, name, detail]) {
+    if (raw == null) continue;
+    const token = raw.trim().toUpperCase();
+    if (!token) continue;
+    if (token.includes("POSTPON")) return "Postponed";
+    if (token.includes("CANCEL")) return "Canceled";
+    if (token.includes("SUSPEND")) return "Suspended";
+    if (token.includes("DELAY")) return "Delayed";
+  }
+  return null;
+}
+
 function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>[0]): {
   completed: boolean;
   inProgress: boolean;
 } {
-  const state = competition.status?.type?.state ?? "";
+  const type = competition.status?.type;
+  const state = type?.state ?? "";
+  if (espnDisruptionLabel(type?.name, type?.shortDetail, type?.detail)) {
+    return { completed: false, inProgress: false };
+  }
   return {
-    completed: competition.status?.type?.completed === true || state === "post",
+    completed: type?.completed === true,
     inProgress: state === "in",
   };
+}
+
+/** True when every slate game is `final` — used before auto-scoring a week. */
+export function allSlateGamesFinal(games: Array<{ status: string }>): boolean {
+  return games.length > 0 && games.every((g) => g.status === "final");
 }
 
 /**

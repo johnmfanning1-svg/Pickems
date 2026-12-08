@@ -10,6 +10,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 import {
+  allSlateGamesFinal,
   fetchScoreboard,
   parseSlateEventScores,
   liveSpreadFromEvent,
@@ -1060,8 +1061,7 @@ export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeo
         await notifyMissedPicks(groupId, weekId, week.status, memberIds, noPickGames, leagueName, pickMode);
       }
 
-      const allFinal =
-        updatedGames.length > 0 && updatedGames.every((g) => g.status === "final");
+      const allFinal = allSlateGamesFinal(updatedGames);
       const anyGameFinal = updatedGames.some((g) => g.status === "final");
       if ((week.status === "locked" || week.status === "picking") && allFinal) {
         await scoreWeek(groupId, weekId, week.weekNumber as number, updatedGames, memberIds, pickMode);
