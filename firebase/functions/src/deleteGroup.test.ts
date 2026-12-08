@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HttpsError } from "firebase-functions/v2/https";
 import { assertDeleteGroupAuthorized, type GroupDeleteDoc } from "./deleteGroupLogic";
+import { loadAndAuthorizeGroupDelete } from "./deleteGroup";
 
 const group: GroupDeleteDoc = {
   commissionerId: "comm",
@@ -81,5 +82,42 @@ describe("assertDeleteGroupAuthorized: sole-member account deletion", () => {
         })
       )
     ).toBe("permission-denied");
+  });
+});
+
+describe("loadAndAuthorizeGroupDelete", () => {
+  it("returns idempotent when the group is already gone", async () => {
+    const db = {
+      collection: () => ({
+        doc: () => ({
+          get: vi.fn().mockResolvedValue({ exists: false }),
+        }),
+      }),
+    };
+    const result = await loadAndAuthorizeGroupDelete(
+      db as never,
+      "g1",
+      "solo",
+      "soleMemberAccountDeletion"
+    );
+    expect(result).toEqual({ idempotent: true });
+  });
+
+  it("denies sole-member delete when a join lands between reads", async () => {
+    const sole: GroupDeleteDoc = { commissionerId: "c", memberIds: ["solo"] };
+    const joined: GroupDeleteDoc = { commissionerId: "c", memberIds: ["solo", "newbie"] };
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ exists: true, data: () => sole })
+      .mockResolvedValueOnce({ exists: true, data: () => joined });
+    const db = {
+      collection: () => ({
+        doc: () => ({ get }),
+      }),
+    };
+    await expect(
+      loadAndAuthorizeGroupDelete(db as never, "g1", "solo", "soleMemberAccountDeletion")
+    ).rejects.toMatchObject({ code: "permission-denied" });
+    expect(get).toHaveBeenCalledTimes(2);
   });
 });

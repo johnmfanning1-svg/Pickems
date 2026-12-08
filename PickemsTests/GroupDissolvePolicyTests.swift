@@ -32,6 +32,12 @@ struct GroupDissolvePolicyTests {
             )
         )
         #expect(
+            GroupDissolvePolicy.canDissolveAsSoleMemberForAccountDeletion(
+                group: group(commissionerId: "comm", memberIds: ["member"]),
+                userId: "member"
+            )
+        )
+        #expect(
             !GroupDissolvePolicy.canDissolveAsSoleMemberForAccountDeletion(
                 group: group(),
                 userId: "comm"
