@@ -107,10 +107,10 @@ struct PicksDisplayedWeekTests {
             lockedAt: nil,
             pickDeadline: nil,
             nominationCount: 0,
-            seasonType: CFBBowlSeason.postseasonSeasonType,
-            bowlSlot: CFBBowlSeason.Slot.bowlAll.rawValue,
             slateSource: CFBBowlSeason.bowlCatalogSlateSource,
-            bowlFullSlate: true
+            bowlFullSlate: true,
+            seasonType: CFBBowlSeason.postseasonSeasonType,
+            bowlSlot: CFBBowlSeason.Slot.bowlAll.rawValue
         )
     }
 
