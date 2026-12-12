@@ -695,6 +695,7 @@ struct PicksView: View {
                 isDense: cardsAreDense,
                 bowlWeek: week,
                 bowlRules: appState.groupService.selectedGroup?.rules,
+                draftPicks: viewModel.draftPicks,
                 revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
                 allPicks: appState.pickService.allPicks
             ) { game in
@@ -887,6 +888,7 @@ struct PicksView: View {
                         denseHorizontalPadding: 0,
                         bowlWeek: week,
                         bowlRules: appState.groupService.selectedGroup?.rules,
+                        draftPicks: viewModel.draftPicks,
                         revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
                         allPicks: appState.pickService.allPicks
                     ) { game in
@@ -927,11 +929,14 @@ private struct PickemsGameList<Row: View>: View {
     var denseHorizontalPadding: CGFloat = 16
     var bowlWeek: WeekSummary?
     var bowlRules: GroupRules?
+    var draftPicks: [String: String] = [:]
     var revealedPicksByGameId: [String: RevealedGamePicks] = [:]
     var allPicks: [UserPick] = []
     let row: (SlateGame) -> Row
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.calendar) private var calendar
+    @State private var dayExpansion = KickoffDaySectionExpansion()
 
     private var usesDense: Bool {
         isDense && !dynamicTypeSize.isAccessibilitySize
@@ -942,10 +947,19 @@ private struct PickemsGameList<Row: View>: View {
         return BowlPickListChrome.showsPickListChrome(week: bowlWeek, rules: bowlRules)
     }
 
+    private var kickoffSections: [BowlPickListChrome.KickoffDaySection] {
+        BowlPickListChrome.kickoffDaySections(games: games)
+    }
+
+    private var usesKickoffDaySections: Bool {
+        if usesBowlChrome { return true }
+        return kickoffSections.count > 1
+    }
+
     var body: some View {
         Group {
-            if usesBowlChrome {
-                bowlGroupedList
+            if usesKickoffDaySections {
+                kickoffDayGroupedList
             } else if usesDense {
                 flatGameStack(games)
                     .background(PickemsColors.cardBackground)
@@ -960,26 +974,55 @@ private struct PickemsGameList<Row: View>: View {
             }
         }
         .animation(.snappy, value: usesDense)
+        .onChange(of: bowlWeek?.id) { _, _ in
+            dayExpansion = KickoffDaySectionExpansion()
+        }
     }
 
-    private var bowlGroupedList: some View {
-        let sections = BowlPickListChrome.kickoffDaySections(games: games)
+    private var kickoffDayGroupedList: some View {
+        let weekId = bowlWeek?.id ?? ""
+        let now = Date()
         return VStack(spacing: usesDense ? 14 : comfortableSpacing + 4) {
-            ForEach(sections) { section in
+            ForEach(kickoffSections) { section in
+                let sectionKey = KickoffDaySectionExpansion.sectionKey(weekId: weekId, dayKey: section.dayKey)
+                let gameDay = section.games[0].kickoff
+                let expanded = dayExpansion.isExpanded(
+                    sectionKey: sectionKey,
+                    gameDay: gameDay,
+                    now: now,
+                    calendar: calendar
+                )
+                let picked = section.games.filter { draftPicks[$0.id] != nil }.count
                 VStack(spacing: usesDense ? 6 : comfortableSpacing) {
-                    BowlKickoffDayHeader(title: section.title, gameCount: section.games.count)
-                        .padding(.horizontal, usesDense ? denseHorizontalPadding : 0)
-                    if usesDense {
-                        flatGameStack(section.games)
-                            .background(PickemsColors.cardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(PickemsColors.hairline, lineWidth: 1)
+                    BowlKickoffDayHeader(
+                        title: section.title,
+                        gameCount: section.games.count,
+                        pickedCount: draftPicks.isEmpty ? nil : picked,
+                        isExpanded: expanded
+                    ) {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            dayExpansion.toggle(
+                                sectionKey: sectionKey,
+                                gameDay: gameDay,
+                                now: now,
+                                calendar: calendar
                             )
-                            .padding(.horizontal, denseHorizontalPadding)
-                    } else {
-                        flatGameStack(section.games)
+                        }
+                    }
+                    .padding(.horizontal, usesDense ? denseHorizontalPadding : comfortableHorizontalPadding)
+                    if expanded {
+                        if usesDense {
+                            flatGameStack(section.games)
+                                .background(PickemsColors.cardBackground)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(PickemsColors.hairline, lineWidth: 1)
+                                )
+                                .padding(.horizontal, denseHorizontalPadding)
+                        } else {
+                            flatGameStack(section.games)
+                        }
                     }
                 }
             }
