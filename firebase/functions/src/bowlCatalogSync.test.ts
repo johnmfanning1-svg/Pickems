@@ -63,6 +63,103 @@ describe("bowlCatalogSync guards", () => {
     expect(patch?.eventNote).toBe("B1G");
   });
 
+  it("teamFieldsRefreshPatch refreshes TBD teams when scheduled game has ESPN placeholder 0-0", () => {
+    const stored = {
+      homeTeamId: "-1",
+      homeTeamName: "TBD",
+      awayTeamId: "-2",
+      awayTeamName: "TBD",
+      homeScore: 0,
+      awayScore: 0,
+      status: "scheduled",
+      teamsPending: true,
+    };
+    const payload = {
+      homeTeamId: "194",
+      homeTeamName: "Ohio State",
+      homeTeamAbbreviation: "OSU",
+      homeTeamLogoURL: "https://example.com/osu.png",
+      awayTeamId: "251",
+      awayTeamName: "Texas",
+      awayTeamAbbreviation: "TEX",
+      awayTeamLogoURL: "https://example.com/tex.png",
+      teamsPending: false,
+      isPlayoff: true,
+      playoffRound: "semifinal",
+      eventNote: "CFP",
+    };
+    const patch = teamFieldsRefreshPatch(stored, payload, true);
+    expect(patch?.homeTeamId).toBe("194");
+    expect(patch?.awayTeamId).toBe("251");
+    expect(patch?.teamsPending).toBe(false);
+  });
+
+  it("teamFieldsRefreshPatch still locks orientation for in-progress games", () => {
+    const stored = {
+      homeTeamId: "26",
+      homeTeamName: "UCLA",
+      awayTeamId: "84",
+      awayTeamName: "Indiana",
+      homeScore: 0,
+      awayScore: 0,
+      status: "inProgress",
+    };
+    const payload = {
+      homeTeamId: "84",
+      homeTeamName: "Indiana",
+      homeTeamAbbreviation: "IU",
+      homeTeamLogoURL: null,
+      awayTeamId: "26",
+      awayTeamName: "UCLA",
+      awayTeamAbbreviation: "UCLA",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: false,
+      playoffRound: null,
+      eventNote: null,
+    };
+    const patch = teamFieldsRefreshPatch(stored, payload, true);
+    expect(patch?.homeTeamId).toBeUndefined();
+    expect(patch?.awayTeamId).toBeUndefined();
+  });
+
+  it("teamFieldsRefreshPatch still locks orientation for final and non-zero scores", () => {
+    const finalStored = {
+      homeTeamId: "h",
+      homeTeamName: "Home",
+      awayTeamId: "a",
+      awayTeamName: "Away",
+      homeScore: 0,
+      awayScore: 0,
+      status: "final",
+    };
+    const scheduledNonZero = {
+      homeTeamId: "h",
+      homeTeamName: "Home",
+      awayTeamId: "a",
+      awayTeamName: "Away",
+      homeScore: 7,
+      awayScore: 0,
+      status: "scheduled",
+    };
+    const swapPayload = {
+      homeTeamId: "a",
+      homeTeamName: "Away",
+      homeTeamAbbreviation: "A",
+      homeTeamLogoURL: null,
+      awayTeamId: "h",
+      awayTeamName: "Home",
+      awayTeamAbbreviation: "H",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: false,
+      playoffRound: null,
+      eventNote: null,
+    };
+    expect(teamFieldsRefreshPatch(finalStored, swapPayload, true)?.homeTeamId).toBeUndefined();
+    expect(teamFieldsRefreshPatch(scheduledNonZero, swapPayload, true)?.homeTeamId).toBeUndefined();
+  });
+
   it("teamFieldsRefreshPatch can still update metadata without scores", () => {
     const stored = {
       homeTeamId: "26",

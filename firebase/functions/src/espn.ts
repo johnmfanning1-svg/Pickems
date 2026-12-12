@@ -62,12 +62,29 @@ export interface ParsedEventScores {
   teamIdsMatched?: boolean;
 }
 
-/** True when either side already has a score on the stored slate game. */
+function storedScoreNumber(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : null;
+}
+
+/**
+ * True when the stored slate already has meaningful scores (lock home/away orientation).
+ * ESPN sends `"0"` for unstarted games; a scoring pass can persist `0`/`0` while still
+ * `scheduled` — that must not block bowl team refresh.
+ */
 export function gameHasRecordedScores(game: {
   homeScore?: unknown;
   awayScore?: unknown;
+  status?: unknown;
 }): boolean {
-  return game.homeScore != null || game.awayScore != null;
+  const status = typeof game.status === "string" ? game.status : "";
+  if (status === "inProgress" || status === "final") return true;
+
+  const home = storedScoreNumber(game.homeScore);
+  const away = storedScoreNumber(game.awayScore);
+  if (home == null && away == null) return false;
+  if (status === "scheduled" && home === 0 && away === 0) return false;
+
+  return true;
 }
 
 const SCOREBOARD_BASE =
