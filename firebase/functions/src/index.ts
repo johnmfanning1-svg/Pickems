@@ -766,7 +766,9 @@ async function publishSelectionKickoffCatalog(
 }
 
 /** Lock weeks past deadline; score finals from ESPN. Also catalogs Selection kickoffs. */
-export const lockAndScoreWeeks = onSchedule({ schedule: "every 5 minutes", timeoutSeconds: 300 }, async () => {
+export const lockAndScoreWeeks = onSchedule(
+  { schedule: "every 5 minutes", timeoutSeconds: 300, memory: "512MiB" },
+  async () => {
   const now = Date.now();
   const groups = await db.collection("groups").get();
   const activeWeeksByGroup: Array<{
