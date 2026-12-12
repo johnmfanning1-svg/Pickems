@@ -395,7 +395,7 @@ struct PicksView: View {
         case .selections:
             if week.skipsSelection {
                 let showsMakePickems = PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(
-                    week: week,
+                    for: week,
                     isFuture: appState.groupService.isFutureWeek(week)
                 )
                 EmptyStateView(

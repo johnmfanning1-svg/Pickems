@@ -99,7 +99,7 @@ struct PicksDisplayedWeekTests {
         let selecting = bowlWeek(status: .selection)
         #expect(PicksDisplayedWeek.selectionsSkipSelectionTitle(for: selecting) == "Bowl Bonanza slate coming soon")
         #expect(PicksDisplayedWeek.selectionsSkipSelectionIcon(for: selecting) == "hourglass")
-        #expect(!PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(week: selecting, isFuture: true))
+        #expect(!PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(for: selecting, isFuture: true))
     }
 
     @Test func selectionsSkipOpenBowlStillOffersMakePickems() {
