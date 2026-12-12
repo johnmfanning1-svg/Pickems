@@ -201,7 +201,12 @@ extension AppState {
             hideFuture: true,
             available: groupService.availableWeeks,
             activeWeekId: groupService.activeWeekId() ?? groupService.currentWeek?.id,
-            isFuture: { groupService.isFutureWeek($0) }
+            isFuture: {
+                PicksDisplayedWeek.isHiddenOnPickems(
+                    week: $0,
+                    isFuture: groupService.isFutureWeek($0)
+                )
+            }
         )
     }
 

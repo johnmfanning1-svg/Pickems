@@ -26,6 +26,8 @@ final class AppState {
     let appTheme = AppTheme()
 
     var selectedTab: AppTab = .home
+    /// Set when Selections "Make Pickems" should open Pickems on the same week (e.g. open Bowl Bonanza).
+    var pendingPickemsObservedWeekId: String?
     var pendingInviteCode: String?
     /// Single app-level sheet. Do not add competing `.sheet` modifiers on tabs.
     var presentedSheet: AppSheet?
