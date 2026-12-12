@@ -29,7 +29,7 @@ enum PicksDisplayedWeek {
 
     /// Selections skip-selection empty state: hide Pickems CTA until the bowl slate is open on Pickems.
     static func showsMakePickemsFromSelectionsSkip(for week: WeekSummary, isFuture: Bool) -> Bool {
-        canCarryWeekFromSelectionsToPickems(week: week, isFuture: isFuture)
+        canCarryWeekFromSelectionsToPickems(for: week, isFuture: isFuture)
     }
 
     static func selectionsSkipSelectionMessage(for week: WeekSummary) -> String {
