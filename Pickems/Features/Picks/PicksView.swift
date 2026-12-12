@@ -174,11 +174,20 @@ struct PicksView: View {
 
     private func handleSelectedTabChange(from oldTab: AppTab, to tab: AppTab) {
         if kind == .selections, oldTab == .selections, tab != .selections {
+            if tab == .pickems {
+                return
+            }
             snapToActiveWeek()
             return
         }
         guard isThisWorkspace(tab) else { return }
         viewModel.resyncWhenVisible(appState: appState)
+        if oldTab == .selections, tab == .pickems,
+           let weekId = appState.pendingPickemsObservedWeekId {
+            appState.pendingPickemsObservedWeekId = nil
+            reobservePicks(weekId: weekId)
+            return
+        }
         snapToActiveWeek()
     }
 
@@ -357,6 +366,13 @@ struct PicksView: View {
                     message: PicksDisplayedWeek.selectionsSkipSelectionMessage(for: week)
                 )
                 PrimaryButton(title: "Make Pickems") {
+                    if let week = workspaceWeek,
+                       PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(
+                           week: week,
+                           isFuture: appState.groupService.isFutureWeek(week)
+                       ) {
+                        appState.pendingPickemsObservedWeekId = week.id
+                    }
                     appState.selectedTab = .pickems
                 }
                 .padding(.horizontal)

@@ -84,6 +84,17 @@ struct PicksDisplayedWeekTests {
         #expect(message.localizedCaseInsensitiveContains("once the slate is ready"))
     }
 
+    @Test func canCarryOpenBowlToPickemsNotSelectionPlaceholder() {
+        let open = bowlWeek(status: .picking)
+        let selecting = bowlWeek(status: .selection)
+        #expect(
+            PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(week: open, isFuture: true)
+        )
+        #expect(
+            !PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(week: selecting, isFuture: true)
+        )
+    }
+
     private func bowlWeek(id: String = "2026-BOWL", status: WeekStatus = .picking) -> WeekSummary {
         WeekSummary(
             id: id,

@@ -7,6 +7,11 @@ enum PicksDisplayedWeek {
         isFuture && (!CFBBowlSeason.isBowlWeek(week) || week.status == .selection)
     }
 
+    /// True when Selections → Pickems via "Make Pickems" should keep the pinned week.
+    static func canCarryWeekFromSelectionsToPickems(week: WeekSummary, isFuture: Bool) -> Bool {
+        !isHiddenOnPickems(week: week, isFuture: isFuture)
+    }
+
     /// Empty state on Selections when `week.skipsSelection` (Week 0, pick-all weeks, Mode B bowl slate).
     static func selectionsSkipSelectionMessage(for week: WeekSummary) -> String {
         if CFBBowlSeason.isBowlWeek(week) {
