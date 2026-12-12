@@ -21,6 +21,9 @@ firebase/admin/.env.*.local
 
 # Service-account keys for admin-tools must never enter the repo (Risk R2).
 firebase/admin-tools/*.json
+!firebase/admin-tools/package.json
+!firebase/admin-tools/package-lock.json
+firebase/admin-tools/node_modules/
 
 # macOS
 .DS_Store
