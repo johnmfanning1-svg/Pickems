@@ -45,7 +45,7 @@ struct KickoffDaySectionExpansionTests {
     @Test func collapseOverrideOnFutureDay() {
         let cal = eastern
         var state = KickoffDaySectionExpansion()
-        let section = key("2026-BOWL", "2026-12-28")
+        let section = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-28")
         let gameDay = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
         let now = date(year: 2026, month: 12, day: 20, hour: 12, calendar: cal)
         #expect(state.isExpanded(sectionKey: section, gameDay: gameDay, now: now, calendar: cal))
@@ -58,7 +58,7 @@ struct KickoffDaySectionExpansionTests {
     @Test func expandOverrideOnPastDay() {
         let cal = eastern
         var state = KickoffDaySectionExpansion()
-        let section = key("2026-BOWL", "2026-12-20")
+        let section = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-20")
         let gameDay = date(year: 2026, month: 12, day: 20, hour: 12, calendar: cal)
         let now = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
         #expect(!state.isExpanded(sectionKey: section, gameDay: gameDay, now: now, calendar: cal))
@@ -83,8 +83,8 @@ struct KickoffDaySectionExpansionTests {
         let dayKey = "2026-12-28"
         let gameDay = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
         let now = date(year: 2026, month: 12, day: 20, hour: 12, calendar: cal)
-        let bowl = key("2026-BOWL", dayKey)
-        let w15 = key("2026-W15", dayKey)
+        let bowl = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: dayKey)
+        let w15 = KickoffDaySectionExpansion.sectionKey(weekId: "2026-W15", dayKey: dayKey)
         state.toggle(sectionKey: bowl, gameDay: gameDay, now: now, calendar: cal)
         #expect(!state.isExpanded(sectionKey: bowl, gameDay: gameDay, now: now, calendar: cal))
         #expect(state.isExpanded(sectionKey: w15, gameDay: gameDay, now: now, calendar: cal))
