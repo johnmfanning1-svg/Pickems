@@ -21,10 +21,6 @@ struct KickoffDaySectionExpansionTests {
         return calendar.date(from: parts)!
     }
 
-    private func key(_ weekId: String, dayKey: String) -> String {
-        KickoffDaySectionExpansion.sectionKey(weekId: weekId, dayKey: dayKey)
-    }
-
     @Test func defaultExpandedWhenTodayBeforeGameDay() {
         let cal = eastern
         let now = date(year: 2026, month: 12, day: 11, hour: 12, calendar: cal)
