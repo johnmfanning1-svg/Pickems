@@ -14,6 +14,8 @@ struct PicksView: View {
     @State private var incompletePickemsAlertText = ""
     @State private var isRefreshing = false
     @State private var picksExpanded = false
+    /// Pickems tab lazy-mount: first `.onAppear` must mirror `handleSelectedTabChange` snap/carry.
+    @State private var didHandleInitialPickemsAppear = false
 
     private var viewModel: PicksViewModel { appState.picksViewModel }
 
@@ -105,6 +107,7 @@ struct PicksView: View {
         }
         .onAppear {
             appState.scheduleBowlSeasonExplainer()
+            handleInitialPickemsAppearIfNeeded()
         }
         .onChange(of: appState.focusedGameId) { _, gameId in
             if gameId != nil { picksExpanded = true }
@@ -173,12 +176,52 @@ struct PicksView: View {
     }
 
     private func handleSelectedTabChange(from oldTab: AppTab, to tab: AppTab) {
+        if tab != .pickems {
+            appState.pendingPickemsObservedWeekId = nil
+        }
         if kind == .selections, oldTab == .selections, tab != .selections {
+            if tab == .pickems {
+                return
+            }
             snapToActiveWeek()
             return
         }
         guard isThisWorkspace(tab) else { return }
+        if kind == .pickems, tab == .pickems {
+            if !didHandleInitialPickemsAppear {
+                didHandleInitialPickemsAppear = true
+                pickemsWorkspaceDidBecomeVisible()
+                return
+            }
+            viewModel.resyncWhenVisible(appState: appState)
+            if oldTab == .selections,
+               let weekId = appState.pendingPickemsObservedWeekId {
+                appState.pendingPickemsObservedWeekId = nil
+                reobservePicks(weekId: weekId)
+                return
+            }
+            snapToActiveWeek()
+            return
+        }
         viewModel.resyncWhenVisible(appState: appState)
+        snapToActiveWeek()
+    }
+
+    private func handleInitialPickemsAppearIfNeeded() {
+        guard kind == .pickems, !didHandleInitialPickemsAppear else { return }
+        guard appState.selectedTab == .pickems else { return }
+        didHandleInitialPickemsAppear = true
+        pickemsWorkspaceDidBecomeVisible()
+    }
+
+    private func pickemsWorkspaceDidBecomeVisible() {
+        guard !appState.groupService.isHoldingDeepLinkWeek else { return }
+        viewModel.resyncWhenVisible(appState: appState)
+        if let weekId = appState.pendingPickemsObservedWeekId {
+            appState.pendingPickemsObservedWeekId = nil
+            reobservePicks(weekId: weekId)
+            return
+        }
         snapToActiveWeek()
     }
 
@@ -261,9 +304,16 @@ struct PicksView: View {
     private var displayedWeeks: [WeekSummary] {
         let weeks = appState.groupService.availableWeeks
         if kind == .pickems {
-            return weeks.filter { !appState.groupService.isFutureWeek($0) }
+            return weeks.filter { !isHiddenOnPickemsTab($0) }
         }
         return weeks
+    }
+
+    private func isHiddenOnPickemsTab(_ week: WeekSummary) -> Bool {
+        PicksDisplayedWeek.isHiddenOnPickems(
+            week: week,
+            isFuture: appState.groupService.isFutureWeek(week)
+        )
     }
 
     private var showsBowlSeasonExplainerLink: Bool {
@@ -281,7 +331,7 @@ struct PicksView: View {
             hideFuture: kind == .pickems,
             available: appState.groupService.availableWeeks,
             activeWeekId: activeESPNWeekId,
-            isFuture: { appState.groupService.isFutureWeek($0) }
+            isFuture: isHiddenOnPickemsTab
         )
     }
 
@@ -311,7 +361,7 @@ struct PicksView: View {
     }
 
     private func selectWeek(_ week: WeekSummary) {
-        if kind == .pickems, appState.groupService.isFutureWeek(week) {
+        if kind == .pickems, isHiddenOnPickemsTab(week) {
             return
         }
         PickemsHaptics.selection()
@@ -344,18 +394,24 @@ struct PicksView: View {
         switch kind {
         case .selections:
             if week.skipsSelection {
-                let special = CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
-                EmptyStateView(
-                    icon: "checkmark.circle.fill",
-                    title: "Slate is set",
-                    message: special
-                        ? "Every eligible game is on the slate. Head to Pickems to make your picks."
-                        : "Week 0 is the eight Saturday openers. Head to Pickems to make your picks."
+                let showsMakePickems = PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(
+                    for: week,
+                    isFuture: appState.groupService.isFutureWeek(week)
                 )
-                PrimaryButton(title: "Make Pickems") {
-                    appState.selectedTab = .pickems
+                EmptyStateView(
+                    icon: PicksDisplayedWeek.selectionsSkipSelectionIcon(for: week),
+                    title: PicksDisplayedWeek.selectionsSkipSelectionTitle(for: week),
+                    message: PicksDisplayedWeek.selectionsSkipSelectionMessage(for: week)
+                )
+                if showsMakePickems {
+                    PrimaryButton(title: "Make Pickems") {
+                        if let week = workspaceWeek {
+                            appState.pendingPickemsObservedWeekId = week.id
+                        }
+                        appState.selectedTab = .pickems
+                    }
+                    .padding(.horizontal)
                 }
-                .padding(.horizontal)
             }
             if week.skipsSelection {
                 EmptyView()
