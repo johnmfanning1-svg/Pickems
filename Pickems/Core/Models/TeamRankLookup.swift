@@ -8,16 +8,26 @@ struct TeamRankLookup: Equatable, Sendable {
     static let empty = TeamRankLookup(ranksByTeamId: [:])
 
     init(ranksByTeamId: [String: Int] = [:]) {
-        self.ranksByTeamId = ranksByTeamId
+        self.ranksByTeamId = ranksByTeamId.filter { id, _ in
+            !ShortSlateCap.isPlaceholderTeamId(id)
+        }
     }
 
     init(games: [ESPNGame]) {
         var map: [String: Int] = [:]
         for game in games {
-            if let rank = game.homeCuratedRank {
+            if let rank = Self.rankIfEligible(
+                teamId: game.homeTeamId,
+                teamName: game.homeTeamName,
+                curatedRank: game.homeCuratedRank
+            ) {
                 map[game.homeTeamId] = rank
             }
-            if let rank = game.awayCuratedRank {
+            if let rank = Self.rankIfEligible(
+                teamId: game.awayTeamId,
+                teamName: game.awayTeamName,
+                curatedRank: game.awayCuratedRank
+            ) {
                 map[game.awayTeamId] = rank
             }
         }
@@ -27,20 +37,36 @@ struct TeamRankLookup: Equatable, Sendable {
     init(cards: [ESPNLiveGameCard]) {
         var map: [String: Int] = [:]
         for card in cards {
-            if let id = card.homeTeamId, let rank = card.homeCuratedRank {
+            if let id = card.homeTeamId,
+               let rank = Self.rankIfEligible(
+                   teamId: id,
+                   teamName: card.homeTeamName,
+                   curatedRank: card.homeCuratedRank
+               ) {
                 map[id] = rank
             }
-            if let id = card.awayTeamId, let rank = card.awayCuratedRank {
+            if let id = card.awayTeamId,
+               let rank = Self.rankIfEligible(
+                   teamId: id,
+                   teamName: card.awayTeamName,
+                   curatedRank: card.awayCuratedRank
+               ) {
                 map[id] = rank
             }
         }
         self.ranksByTeamId = map
     }
 
+    /// Curated Top-25 rank for UI and lookup storage; nil for TBD / ESPN placeholder opponents (-1, -2).
+    static func rankIfEligible(teamId: String, teamName: String, curatedRank: Int?) -> Int? {
+        guard ShortSlateCap.isNamedTeam(id: teamId, name: teamName) else { return nil }
+        return TeamDisplay.top25Rank(curatedRank)
+    }
+
     /// Prefer the better (lower) rank if the same team appears twice.
     func merging(_ other: TeamRankLookup) -> TeamRankLookup {
         var merged = ranksByTeamId
-        for (teamId, rank) in other.ranksByTeamId {
+        for (teamId, rank) in other.ranksByTeamId where !ShortSlateCap.isPlaceholderTeamId(teamId) {
             if let existing = merged[teamId] {
                 merged[teamId] = min(existing, rank)
             } else {
@@ -51,7 +77,8 @@ struct TeamRankLookup: Equatable, Sendable {
     }
 
     func rank(for teamId: String) -> Int? {
-        ranksByTeamId[teamId]
+        guard !ShortSlateCap.isPlaceholderTeamId(teamId) else { return nil }
+        return ranksByTeamId[teamId]
     }
 
     var isEmpty: Bool { ranksByTeamId.isEmpty }
