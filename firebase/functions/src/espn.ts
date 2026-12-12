@@ -84,7 +84,7 @@ export function gameHasRecordedScores(game: {
   if (home == null && away == null) return false;
   if (status === "scheduled" && home === 0 && away === 0) return false;
 
-  return game.homeScore != null || game.awayScore != null;
+  return true;
 }
 
 const SCOREBOARD_BASE =
