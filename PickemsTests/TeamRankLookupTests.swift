@@ -15,6 +15,62 @@ struct TeamRankLookupTests {
         #expect(lookup.rank(for: "mich") == 12)
     }
 
+    @Test func ignoresPlaceholderTeamIdsWhenBuildingFromGames() {
+        let games = [
+            makeGame(homeId: "-1", homeRank: 14, awayId: "333", awayRank: nil),
+            makeGame(homeId: "999", homeRank: 3, awayId: "-2", awayRank: 25),
+        ]
+        let lookup = TeamRankLookup(games: games)
+        #expect(lookup.rank(for: "-1") == nil)
+        #expect(lookup.rank(for: "-2") == nil)
+        #expect(lookup.rank(for: "333") == nil)
+        #expect(lookup.rank(for: "999") == 3)
+    }
+
+    @Test func tbdBowlSidesDoNotReceiveOrStoreRanks() {
+        let tbdGame = ESPNGame(
+            id: "bowl-tbd",
+            espnEventId: "bowl-tbd",
+            competitionId: "c1",
+            homeTeamId: "-1",
+            homeTeamName: "TBD",
+            homeTeamAbbreviation: "TBD",
+            homeTeamLogoURL: nil,
+            awayTeamId: "-2",
+            awayTeamName: "TBD",
+            awayTeamAbbreviation: "TBD",
+            awayTeamLogoURL: nil,
+            kickoff: Date(),
+            spread: nil,
+            spreadTeamId: nil,
+            status: .scheduled,
+            homeScore: nil,
+            awayScore: nil,
+            homeCuratedRank: 14,
+            awayCuratedRank: 25,
+            homeConferenceId: nil,
+            awayConferenceId: nil
+        )
+        let lookup = TeamRankLookup(games: [tbdGame])
+        #expect(lookup.rank(for: "-1") == nil)
+        #expect(lookup.rank(for: "-2") == nil)
+        #expect(lookup.isEmpty)
+
+        let leaked = TeamRankLookup(ranksByTeamId: ["-1": 14, "-2": 25, "ala": 5])
+        #expect(leaked.rank(for: "-1") == nil)
+        #expect(leaked.rank(for: "-2") == nil)
+        #expect(leaked.rank(for: "ala") == 5)
+    }
+
+    @Test func mergeDoesNotRetainPlaceholderRanks() {
+        let a = TeamRankLookup(ranksByTeamId: ["-1": 14])
+        let b = TeamRankLookup(ranksByTeamId: ["-2": 25, "osu": 4])
+        let merged = a.merging(b)
+        #expect(merged.rank(for: "-1") == nil)
+        #expect(merged.rank(for: "-2") == nil)
+        #expect(merged.rank(for: "osu") == 4)
+    }
+
     @Test func mergeKeepsBetterRank() {
         let a = TeamRankLookup(ranksByTeamId: ["ala": 8, "osu": 3])
         let b = TeamRankLookup(ranksByTeamId: ["ala": 5, "mich": 12])

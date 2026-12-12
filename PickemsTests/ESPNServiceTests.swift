@@ -758,6 +758,21 @@ struct ESPNServiceTests {
         #expect(!card.isTop25)
     }
 
+    @Test func cardFromSlateSkipsRanksForTbdPlaceholderSides() {
+        var slate = makeSlate(id: "bowl-1", espnEventId: "401999001")
+        slate.homeTeamId = "-1"
+        slate.homeTeamName = "TBD"
+        slate.homeTeamAbbreviation = "TBD"
+        slate.awayTeamId = "-2"
+        slate.awayTeamName = "TBD"
+        slate.awayTeamAbbreviation = "TBD"
+        let ranks = TeamRankLookup(ranksByTeamId: ["-1": 14, "-2": 25])
+        let card = ESPNService.card(from: slate, userPicks: [:], ranks: ranks)
+        #expect(card.homeCuratedRank == nil)
+        #expect(card.awayCuratedRank == nil)
+        #expect(!card.isTop25)
+    }
+
     @Test func cardFromSlateAppliesRankLookup() {
         let slate = makeSlate(id: "firestore-1", espnEventId: "401856766")
         let ranks = TeamRankLookup(ranksByTeamId: ["home": 7, "away": 19])

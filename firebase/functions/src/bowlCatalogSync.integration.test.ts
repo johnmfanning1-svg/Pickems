@@ -166,6 +166,78 @@ describe("syncBowlCatalogSlate pick retention", () => {
     expect(pickDeletes).toHaveLength(0);
   });
 
+  it("refreshes TBD teams when catalog has teams despite scheduled 0-0 on stored game", async () => {
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "-1",
+          homeTeamName: "TBD",
+          awayTeamId: "-2",
+          awayTeamName: "TBD",
+          kickoff: { toMillis: () => Date.parse("2027-01-01T20:00:00.000Z") },
+          status: "scheduled",
+          homeScore: 0,
+          awayScore: 0,
+          teamsPending: true,
+        },
+      },
+    ];
+
+    const catalog = [
+      espnTeamEvent("g1", { id: "ohio", name: "Ohio State" }, { id: "texas", name: "Texas" }),
+    ];
+
+    await syncBowlCatalogSlate(
+      mockWeekRef as never,
+      "2026-BOWL",
+      weekData,
+      catalog
+    );
+
+    const gamePatches = batchUpdate.mock.calls.filter(([ref]) => ref.id === "g1");
+    expect(gamePatches.length).toBeGreaterThan(0);
+    const patch = gamePatches[0][1] as Record<string, unknown>;
+    expect(patch.homeTeamId).toBe("ohio");
+    expect(patch.awayTeamId).toBe("texas");
+    expect(patch.teamsPending).toBe(false);
+  });
+
+  it("does not overwrite teams for an in-progress game", async () => {
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "ohio",
+          homeTeamName: "Ohio State",
+          awayTeamId: "texas",
+          awayTeamName: "Texas",
+          kickoff: { toMillis: () => Date.parse("2027-01-01T20:00:00.000Z") },
+          status: "inProgress",
+          homeScore: 7,
+          awayScore: 3,
+          teamsPending: false,
+        },
+      },
+    ];
+
+    const catalog = [
+      espnTeamEvent("g1", { id: "miami", name: "Miami" }, { id: "texas", name: "Texas" }),
+    ];
+
+    await syncBowlCatalogSlate(
+      mockWeekRef as never,
+      "2026-BOWL",
+      weekData,
+      catalog
+    );
+
+    const gamePatches = batchUpdate.mock.calls.filter(
+      ([ref, payload]) => ref.id === "g1" && "homeTeamId" in payload
+    );
+    expect(gamePatches).toHaveLength(0);
+  });
+
   it("placeholder-to-real refresh does not delete member picks", async () => {
     existingGames = [
       {
