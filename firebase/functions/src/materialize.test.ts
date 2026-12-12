@@ -95,6 +95,17 @@ describe("omitSlateOrientationWhenScored", () => {
       payload
     );
   });
+
+  it("keeps orientation fields for scheduled ESPN placeholder 0-0", () => {
+    const payload = { homeTeamId: "h", awayTeamId: "a", homeTeamName: "Home" };
+    expect(
+      omitSlateOrientationWhenScored(payload, {
+        status: "scheduled",
+        homeScore: 0,
+        awayScore: 0,
+      })
+    ).toEqual(payload);
+  });
 });
 
 describe("preservedLinesForStartedGames", () => {

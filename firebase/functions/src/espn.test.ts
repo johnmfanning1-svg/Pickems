@@ -11,6 +11,7 @@ import {
   scoreboardURL,
   resolveSpreadTeamId,
   competitionEventNote,
+  gameHasRecordedScores,
   resolveEspnTeamLogoUrl,
   espnDisruptionLabel,
   espnCanceledStatus,
@@ -83,6 +84,35 @@ describe("parseCompetitorScore", () => {
     expect(parseCompetitorScore("")).toBeNull();
     expect(parseCompetitorScore("n/a")).toBeNull();
     expect(parseCompetitorScore("21")).toBe(21);
+  });
+});
+
+describe("gameHasRecordedScores", () => {
+  it("treats scheduled ESPN placeholder 0-0 as unscored", () => {
+    expect(
+      gameHasRecordedScores({ status: "scheduled", homeScore: 0, awayScore: 0 })
+    ).toBe(false);
+  });
+
+  it("blocks orientation when live or final", () => {
+    expect(
+      gameHasRecordedScores({ status: "inProgress", homeScore: 0, awayScore: 0 })
+    ).toBe(true);
+    expect(
+      gameHasRecordedScores({ status: "final", homeScore: 0, awayScore: 0 })
+    ).toBe(true);
+  });
+
+  it("counts non-zero scheduled scores as recorded", () => {
+    expect(
+      gameHasRecordedScores({ status: "scheduled", homeScore: 14, awayScore: 0 })
+    ).toBe(true);
+  });
+
+  it("counts real recorded scores on scheduled games", () => {
+    expect(
+      gameHasRecordedScores({ status: "scheduled", homeScore: 24, awayScore: 17 })
+    ).toBe(true);
   });
 });
 
