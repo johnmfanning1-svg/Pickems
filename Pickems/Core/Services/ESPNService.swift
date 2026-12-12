@@ -323,8 +323,16 @@ actor ESPNService {
                 ),
                 kickoff: game.kickoff,
                 isSlateGame: isSlate,
-                homeCuratedRank: game.homeCuratedRank,
-                awayCuratedRank: game.awayCuratedRank,
+                homeCuratedRank: TeamRankLookup.rankIfEligible(
+                    teamId: displayHomeTeamId,
+                    teamName: displayHomeTeamName,
+                    curatedRank: game.homeCuratedRank
+                ),
+                awayCuratedRank: TeamRankLookup.rankIfEligible(
+                    teamId: displayAwayTeamId,
+                    teamName: displayAwayTeamName,
+                    curatedRank: game.awayCuratedRank
+                ),
                 homeConferenceId: game.homeConferenceId,
                 awayConferenceId: game.awayConferenceId,
                 broadcastLabel: game.broadcastLabel,
@@ -448,8 +456,16 @@ actor ESPNService {
             statusDetail: statusDetail,
             kickoff: slate.kickoff,
             isSlateGame: true,
-            homeCuratedRank: ranks.rank(for: slate.homeTeamId),
-            awayCuratedRank: ranks.rank(for: slate.awayTeamId),
+            homeCuratedRank: TeamRankLookup.rankIfEligible(
+                teamId: slate.homeTeamId,
+                teamName: slate.homeTeamName,
+                curatedRank: ranks.rank(for: slate.homeTeamId)
+            ),
+            awayCuratedRank: TeamRankLookup.rankIfEligible(
+                teamId: slate.awayTeamId,
+                teamName: slate.awayTeamName,
+                curatedRank: ranks.rank(for: slate.awayTeamId)
+            ),
             homeConferenceId: nil,
             awayConferenceId: nil,
             broadcastLabel: slate.broadcastLabel,
