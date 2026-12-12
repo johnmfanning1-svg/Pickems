@@ -95,6 +95,19 @@ struct PicksDisplayedWeekTests {
         )
     }
 
+    @Test func selectionsSkipBowlInSelectionUsesComingSoonEmptyState() {
+        let selecting = bowlWeek(status: .selection)
+        #expect(PicksDisplayedWeek.selectionsSkipSelectionTitle(for: selecting) == "Bowl Bonanza slate coming soon")
+        #expect(PicksDisplayedWeek.selectionsSkipSelectionIcon(for: selecting) == "hourglass")
+        #expect(!PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(week: selecting, isFuture: true))
+    }
+
+    @Test func selectionsSkipOpenBowlStillOffersMakePickems() {
+        let open = bowlWeek(status: .picking)
+        #expect(PicksDisplayedWeek.selectionsSkipSelectionTitle(for: open) == "Slate is set")
+        #expect(PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(week: open, isFuture: true))
+    }
+
     private func bowlWeek(id: String = "2026-BOWL", status: WeekStatus = .picking) -> WeekSummary {
         WeekSummary(
             id: id,

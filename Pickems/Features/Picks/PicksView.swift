@@ -14,6 +14,8 @@ struct PicksView: View {
     @State private var incompletePickemsAlertText = ""
     @State private var isRefreshing = false
     @State private var picksExpanded = false
+    /// Pickems tab lazy-mount: first `.onAppear` must mirror `handleSelectedTabChange` snap/carry.
+    @State private var didHandleInitialPickemsAppear = false
 
     private var viewModel: PicksViewModel { appState.picksViewModel }
 
@@ -105,6 +107,7 @@ struct PicksView: View {
         }
         .onAppear {
             appState.scheduleBowlSeasonExplainer()
+            handleInitialPickemsAppearIfNeeded()
         }
         .onChange(of: appState.focusedGameId) { _, gameId in
             if gameId != nil { picksExpanded = true }
@@ -173,6 +176,9 @@ struct PicksView: View {
     }
 
     private func handleSelectedTabChange(from oldTab: AppTab, to tab: AppTab) {
+        if tab != .pickems {
+            appState.pendingPickemsObservedWeekId = nil
+        }
         if kind == .selections, oldTab == .selections, tab != .selections {
             if tab == .pickems {
                 return
@@ -181,9 +187,37 @@ struct PicksView: View {
             return
         }
         guard isThisWorkspace(tab) else { return }
+        if kind == .pickems, tab == .pickems {
+            if !didHandleInitialPickemsAppear {
+                didHandleInitialPickemsAppear = true
+                pickemsWorkspaceDidBecomeVisible()
+                return
+            }
+            viewModel.resyncWhenVisible(appState: appState)
+            if oldTab == .selections,
+               let weekId = appState.pendingPickemsObservedWeekId {
+                appState.pendingPickemsObservedWeekId = nil
+                reobservePicks(weekId: weekId)
+                return
+            }
+            snapToActiveWeek()
+            return
+        }
         viewModel.resyncWhenVisible(appState: appState)
-        if oldTab == .selections, tab == .pickems,
-           let weekId = appState.pendingPickemsObservedWeekId {
+        snapToActiveWeek()
+    }
+
+    private func handleInitialPickemsAppearIfNeeded() {
+        guard kind == .pickems, !didHandleInitialPickemsAppear else { return }
+        guard appState.selectedTab == .pickems else { return }
+        didHandleInitialPickemsAppear = true
+        pickemsWorkspaceDidBecomeVisible()
+    }
+
+    private func pickemsWorkspaceDidBecomeVisible() {
+        guard !appState.groupService.isHoldingDeepLinkWeek else { return }
+        viewModel.resyncWhenVisible(appState: appState)
+        if let weekId = appState.pendingPickemsObservedWeekId {
             appState.pendingPickemsObservedWeekId = nil
             reobservePicks(weekId: weekId)
             return
@@ -360,22 +394,24 @@ struct PicksView: View {
         switch kind {
         case .selections:
             if week.skipsSelection {
+                let showsMakePickems = PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(
+                    week: week,
+                    isFuture: appState.groupService.isFutureWeek(week)
+                )
                 EmptyStateView(
-                    icon: "checkmark.circle.fill",
-                    title: "Slate is set",
+                    icon: PicksDisplayedWeek.selectionsSkipSelectionIcon(for: week),
+                    title: PicksDisplayedWeek.selectionsSkipSelectionTitle(for: week),
                     message: PicksDisplayedWeek.selectionsSkipSelectionMessage(for: week)
                 )
-                PrimaryButton(title: "Make Pickems") {
-                    if let week = workspaceWeek,
-                       PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(
-                           week: week,
-                           isFuture: appState.groupService.isFutureWeek(week)
-                       ) {
-                        appState.pendingPickemsObservedWeekId = week.id
+                if showsMakePickems {
+                    PrimaryButton(title: "Make Pickems") {
+                        if let week = workspaceWeek {
+                            appState.pendingPickemsObservedWeekId = week.id
+                        }
+                        appState.selectedTab = .pickems
                     }
-                    appState.selectedTab = .pickems
+                    .padding(.horizontal)
                 }
-                .padding(.horizontal)
             }
             if week.skipsSelection {
                 EmptyView()

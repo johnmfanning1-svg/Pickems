@@ -13,6 +13,25 @@ enum PicksDisplayedWeek {
     }
 
     /// Empty state on Selections when `week.skipsSelection` (Week 0, pick-all weeks, Mode B bowl slate).
+    static func selectionsSkipSelectionTitle(for week: WeekSummary) -> String {
+        if CFBBowlSeason.isBowlWeek(week), week.status == .selection {
+            return "Bowl Bonanza slate coming soon"
+        }
+        return "Slate is set"
+    }
+
+    static func selectionsSkipSelectionIcon(for week: WeekSummary) -> String {
+        if CFBBowlSeason.isBowlWeek(week), week.status == .selection {
+            return "hourglass"
+        }
+        return "checkmark.circle.fill"
+    }
+
+    /// Selections skip-selection empty state: hide Pickems CTA until the bowl slate is open on Pickems.
+    static func showsMakePickemsFromSelectionsSkip(for week: WeekSummary, isFuture: Bool) -> Bool {
+        canCarryWeekFromSelectionsToPickems(week: week, isFuture: isFuture)
+    }
+
     static func selectionsSkipSelectionMessage(for week: WeekSummary) -> String {
         if CFBBowlSeason.isBowlWeek(week) {
             if week.status == .selection {

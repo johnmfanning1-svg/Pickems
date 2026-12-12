@@ -65,7 +65,7 @@ set -e
 # App Message detail deep-link CTA + date formatting adds 3 tests.
 # Team theme prominent buttons + chromatic accent contrast adds 3 tests.
 # Bowl Season slate UX + LGTM fixes (TBD pool, stacked preview) adds 5 tests.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1101}"
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1103}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
