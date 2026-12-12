@@ -88,10 +88,10 @@ struct PicksDisplayedWeekTests {
         let open = bowlWeek(status: .picking)
         let selecting = bowlWeek(status: .selection)
         #expect(
-            PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(week: open, isFuture: true)
+            PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(for: open, isFuture: true)
         )
         #expect(
-            !PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(week: selecting, isFuture: true)
+            !PicksDisplayedWeek.canCarryWeekFromSelectionsToPickems(for: selecting, isFuture: true)
         )
     }
 
@@ -105,7 +105,7 @@ struct PicksDisplayedWeekTests {
     @Test func selectionsSkipOpenBowlStillOffersMakePickems() {
         let open = bowlWeek(status: .picking)
         #expect(PicksDisplayedWeek.selectionsSkipSelectionTitle(for: open) == "Slate is set")
-        #expect(PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(week: open, isFuture: true))
+        #expect(PicksDisplayedWeek.showsMakePickemsFromSelectionsSkip(for: open, isFuture: true))
     }
 
     private func bowlWeek(id: String = "2026-BOWL", status: WeekStatus = .picking) -> WeekSummary {

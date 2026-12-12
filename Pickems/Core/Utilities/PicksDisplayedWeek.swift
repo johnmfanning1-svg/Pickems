@@ -8,7 +8,7 @@ enum PicksDisplayedWeek {
     }
 
     /// True when Selections → Pickems via "Make Pickems" should keep the pinned week.
-    static func canCarryWeekFromSelectionsToPickems(week: WeekSummary, isFuture: Bool) -> Bool {
+    static func canCarryWeekFromSelectionsToPickems(for week: WeekSummary, isFuture: Bool) -> Bool {
         !isHiddenOnPickems(week: week, isFuture: isFuture)
     }
 
