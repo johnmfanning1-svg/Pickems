@@ -261,9 +261,16 @@ struct PicksView: View {
     private var displayedWeeks: [WeekSummary] {
         let weeks = appState.groupService.availableWeeks
         if kind == .pickems {
-            return weeks.filter { !appState.groupService.isFutureWeek($0) }
+            return weeks.filter { !isHiddenOnPickemsTab($0) }
         }
         return weeks
+    }
+
+    private func isHiddenOnPickemsTab(_ week: WeekSummary) -> Bool {
+        PicksDisplayedWeek.isHiddenOnPickems(
+            week: week,
+            isFuture: appState.groupService.isFutureWeek(week)
+        )
     }
 
     private var showsBowlSeasonExplainerLink: Bool {
@@ -281,7 +288,7 @@ struct PicksView: View {
             hideFuture: kind == .pickems,
             available: appState.groupService.availableWeeks,
             activeWeekId: activeESPNWeekId,
-            isFuture: { appState.groupService.isFutureWeek($0) }
+            isFuture: isHiddenOnPickemsTab
         )
     }
 
@@ -311,7 +318,7 @@ struct PicksView: View {
     }
 
     private func selectWeek(_ week: WeekSummary) {
-        if kind == .pickems, appState.groupService.isFutureWeek(week) {
+        if kind == .pickems, isHiddenOnPickemsTab(week) {
             return
         }
         PickemsHaptics.selection()
@@ -344,13 +351,10 @@ struct PicksView: View {
         switch kind {
         case .selections:
             if week.skipsSelection {
-                let special = CFBRegularSeasonSpecialWeek.offersPickAllEligibleSlate(week)
                 EmptyStateView(
                     icon: "checkmark.circle.fill",
                     title: "Slate is set",
-                    message: special
-                        ? "Every eligible game is on the slate. Head to Pickems to make your picks."
-                        : "Week 0 is the eight Saturday openers. Head to Pickems to make your picks."
+                    message: PicksDisplayedWeek.selectionsSkipSelectionMessage(for: week)
                 )
                 PrimaryButton(title: "Make Pickems") {
                     appState.selectedTab = .pickems
