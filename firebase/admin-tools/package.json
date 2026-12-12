@@ -1,0 +1,15 @@
+{
+  "name": "pickems-admin-tools",
+  "private": true,
+  "type": "module",
+  "description": "Local-only privileged Firebase admin scripts and unit tests",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.0"
+  }
+}

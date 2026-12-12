@@ -38,6 +38,7 @@ jobs:
           cache-dependency-path: |
             firebase/functions/package-lock.json
             firebase/tests/package-lock.json
+            firebase/admin-tools/package-lock.json
 
       - uses: actions/setup-java@v4
         with:
@@ -49,6 +50,11 @@ jobs:
           npm ci --prefix firebase/functions
           npm run build --prefix firebase/functions
           npm test --prefix firebase/functions
+
+      - name: Unit-test admin-tools
+        run: |
+          npm ci --prefix firebase/admin-tools
+          npm test --prefix firebase/admin-tools
 
       - name: Firestore rules tests (emulator)
         working-directory: firebase
