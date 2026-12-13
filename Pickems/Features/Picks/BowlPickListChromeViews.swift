@@ -57,30 +57,18 @@ struct BowlKickoffDayHeader: View {
     }
 }
 
-/// Comfortable / Dense picker with an optional Expand all control aligned under the Dense side.
+/// Density control for pick lists that use kickoff-day sections (Expand all lives in `PicksView`).
 struct KickoffDaySectionsDensityAccessory: View {
     @Binding var isDense: Bool
     var densityAccessibilityLabel: String
     var densityHint: String
-    let weekId: String
-    let sections: [BowlPickListChrome.KickoffDaySection]
-    @Binding var expansion: KickoffDaySectionExpansion
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            DensityPicker(
-                isDense: $isDense,
-                accessibilityLabel: densityAccessibilityLabel,
-                hint: densityHint
-            )
-            if !sections.isEmpty {
-                KickoffDaySectionsExpansionButton(
-                    weekId: weekId,
-                    sections: sections,
-                    expansion: $expansion
-                )
-            }
-        }
+        DensityPicker(
+            isDense: $isDense,
+            accessibilityLabel: densityAccessibilityLabel,
+            hint: densityHint
+        )
     }
 }
 

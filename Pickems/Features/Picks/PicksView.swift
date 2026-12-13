@@ -684,41 +684,83 @@ struct PicksView: View {
 
         let rules = appState.groupService.selectedGroup?.rules ?? .default
 
+        let kickoffSectionsActive = usesKickoffDaySections(for: week)
+        let pickSubmitted = appState.pickService.userPick?.isLocked == true
+
         return VStack(spacing: PickemsSpacing.md) {
-            PickemsSectionHeader(
-                title: appState.selectedPickMode.pickemsSectionTitle,
-                subtitle: "Tap a team to pick. Tap again to clear that Pickem — the Selection stays on the slate.",
-                help: PickemsHelp.pickems(for: appState.selectedPickMode)
-            ) {
-                pickemsDensityAccessory(for: week)
-            }
-            .task(id: "\(week.id)-tallies") {
-                guard BowlPickListChrome.showsPickListChrome(week: week, rules: rules),
-                      WeekTransition.pickemsAreFullyPublic(week),
-                      let group = appState.groupService.selectedGroup,
-                      appState.pickService.allPicks.isEmpty else { return }
-                await appState.pickService.loadAllPicks(groupId: group.id, weekId: week.id)
+            VStack(spacing: PickemsSpacing.xxs) {
+                PickemsSectionHeader(
+                    title: appState.selectedPickMode.pickemsSectionTitle,
+                    subtitle: "Tap a team to pick. Tap again to clear that Pickem — the Selection stays on the slate.",
+                    help: PickemsHelp.pickems(for: appState.selectedPickMode)
+                ) {
+                    pickemsDensityAccessory(for: week)
+                }
+                .task(id: "\(week.id)-tallies") {
+                    guard BowlPickListChrome.showsPickListChrome(week: week, rules: rules),
+                          WeekTransition.pickemsAreFullyPublic(week),
+                          let group = appState.groupService.selectedGroup,
+                          appState.pickService.allPicks.isEmpty else { return }
+                    await appState.pickService.loadAllPicks(groupId: group.id, weekId: week.id)
+                }
+
+                if kickoffSectionsActive {
+                    if pickSubmitted {
+                        HStack(alignment: .center) {
+                            StatusBadge(text: "Submitted", color: PickemsColors.success)
+                            Spacer(minLength: 8)
+                            kickoffDayExpandAllButton(for: week)
+                        }
+                        .padding(.horizontal)
+                    } else {
+                        HStack {
+                            Spacer()
+                            kickoffDayExpandAllButton(for: week)
+                        }
+                        .padding(.horizontal)
+                    }
+                }
             }
 
-            if appState.pickService.userPick?.isLocked == true {
-                VStack(alignment: .leading, spacing: 8) {
-                    StatusBadge(text: "Submitted", color: PickemsColors.success)
+            if pickSubmitted {
+                if kickoffSectionsActive {
                     if !picksClosed {
-                        Text(rolling
-                            ? "You can edit games that haven’t started"
-                            : "Submitted — you can edit until lock")
-                            .font(.caption)
-                            .foregroundStyle(PickemsColors.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !rolling {
-                            SecondaryButton("Edit Pickems", icon: "pencil") {
-                                viewModel.unlockPicksForEditing(appState: appState)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(rolling
+                                ? "You can edit games that haven’t started"
+                                : "Submitted — you can edit until lock")
+                                .font(.caption)
+                                .foregroundStyle(PickemsColors.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !rolling {
+                                SecondaryButton("Edit Pickems", icon: "pencil") {
+                                    viewModel.unlockPicksForEditing(appState: appState)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        StatusBadge(text: "Submitted", color: PickemsColors.success)
+                        if !picksClosed {
+                            Text(rolling
+                                ? "You can edit games that haven’t started"
+                                : "Submitted — you can edit until lock")
+                                .font(.caption)
+                                .foregroundStyle(PickemsColors.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !rolling {
+                                SecondaryButton("Edit Pickems", icon: "pencil") {
+                                    viewModel.unlockPicksForEditing(appState: appState)
+                                }
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
             }
 
             PickemsGameList(
@@ -907,9 +949,17 @@ struct PicksView: View {
 
             if picksExpanded {
                 VStack(alignment: .leading, spacing: PickemsSpacing.xs) {
-                    HStack {
-                        Spacer(minLength: 8)
-                        pickemsDensityAccessory(for: week)
+                    VStack(spacing: PickemsSpacing.xxs) {
+                        HStack {
+                            Spacer(minLength: 8)
+                            pickemsDensityAccessory(for: week)
+                        }
+                        if usesKickoffDaySections(for: week) {
+                            HStack {
+                                Spacer()
+                                kickoffDayExpandAllButton(for: week)
+                            }
+                        }
                     }
                     .padding(.top, 8)
                     PickemsGameList(
@@ -958,13 +1008,22 @@ struct PicksView: View {
             KickoffDaySectionsDensityAccessory(
                 isDense: $cardsAreDense,
                 densityAccessibilityLabel: "Pickems density",
-                densityHint: "Dense shows more games on screen. Comfortable shows the larger cards.",
-                weekId: week.id,
-                sections: kickoffDaySections(for: week),
-                expansion: $kickoffDayExpansion
+                densityHint: "Dense shows more games on screen. Comfortable shows the larger cards."
             )
         } else {
             pickemsDensityPicker
+        }
+    }
+
+    @ViewBuilder
+    private func kickoffDayExpandAllButton(for week: WeekSummary) -> some View {
+        let sections = kickoffDaySections(for: week)
+        if !sections.isEmpty {
+            KickoffDaySectionsExpansionButton(
+                weekId: week.id,
+                sections: sections,
+                expansion: $kickoffDayExpansion
+            )
         }
     }
 }
