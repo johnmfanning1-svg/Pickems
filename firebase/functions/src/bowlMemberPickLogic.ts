@@ -91,9 +91,13 @@ export function assertConfidenceChangeAllowed(input: {
   }
 }
 
+/**
+ * Resolves `isLocked` for a pick write. Submit is ceremonial: once submitted, the sheet stays
+ * locked even if the client sends `isLocked: false` while editing unstarted games.
+ */
 export function assertLockTransitionAllowed(beforeLocked: boolean, requestedLocked: boolean | undefined): boolean {
   if (beforeLocked && requestedLocked === false) {
-    throw new Error("Submitted picks cannot be unlocked.");
+    return true;
   }
   return requestedLocked === true || (requestedLocked === undefined && beforeLocked);
 }
