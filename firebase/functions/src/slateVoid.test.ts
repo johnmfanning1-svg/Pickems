@@ -215,6 +215,21 @@ describe("espnShouldAutoVoidCompetition", () => {
       )
     ).toBe(true);
   });
+
+  it("auto-voids a credible postponed stub the same as canceled", () => {
+    expect(
+      espnShouldAutoVoidCompetition(
+        competition({
+          state: "post",
+          completed: false,
+          name: "STATUS_POSTPONED",
+          shortDetail: "Postponed",
+          homeScore: "0",
+          awayScore: "0",
+        })
+      )
+    ).toBe(true);
+  });
 });
 
 describe("admin void auth", () => {

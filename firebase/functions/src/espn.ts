@@ -90,6 +90,9 @@ export function gameHasRecordedScores(game: {
 const SCOREBOARD_BASE =
   "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard";
 
+const SUMMARY_BASE =
+  "https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary";
+
 /** Primary postseason headline (bowl title or CFP round). */
 export function competitionEventNote(event: EspnEvent): string | null {
   const notes = event.competitions?.[0]?.notes;
@@ -234,6 +237,26 @@ export function espnDisruptionLabel(
   return null;
 }
 
+export function eventSummaryURL(eventId: string): string {
+  return `${SUMMARY_BASE}?event=${encodeURIComponent(eventId)}`;
+}
+
+/** Single-event ESPN summary — same competition shape as scoreboard events. */
+export async function fetchEspnEventSummary(
+  eventId: string,
+  options?: { timeoutMs?: number }
+): Promise<EspnEvent | null> {
+  const id = eventId.trim();
+  if (!id) return null;
+  const timeoutMs = options?.timeoutMs ?? 8_000;
+  const res = await fetch(eventSummaryURL(id), { timeout: timeoutMs });
+  if (!res.ok) return null;
+  const json = (await res.json()) as { header?: { competitions?: EspnEvent["competitions"] }; id?: string };
+  const header = json.header;
+  if (!header?.competitions?.length) return null;
+  return { id: json.id ?? id, competitions: header.competitions };
+}
+
 /** True when ESPN reports the game canceled (not merely postponed). */
 export function espnCanceledStatus(name?: string, shortDetail?: string, detail?: string): boolean {
   const nameToken = espnStatusToken(name);
@@ -253,6 +276,28 @@ export function espnCompetitionCanceled(
 ): boolean {
   const type = competition.status?.type;
   return espnCanceledStatus(type?.name, type?.shortDetail, type?.detail);
+}
+
+/** True when ESPN reports the game postponed (not canceled). */
+export function espnPostponedStatus(name?: string, shortDetail?: string, detail?: string): boolean {
+  const nameToken = espnStatusToken(name);
+  if (nameToken) {
+    if (nameToken.includes("POSTPON")) return true;
+    if (nameToken.startsWith("STATUS_")) return false;
+  }
+  for (const raw of [shortDetail, detail]) {
+    const token = espnStatusToken(raw);
+    if (token?.includes("POSTPON")) return true;
+  }
+  return false;
+}
+
+export function espnCompetitionPostponed(
+  competition: NonNullable<EspnEvent["competitions"]>[0]
+): boolean {
+  const type = competition.status?.type;
+  if (espnCanceledStatus(type?.name, type?.shortDetail, type?.detail)) return false;
+  return espnPostponedStatus(type?.name, type?.shortDetail, type?.detail);
 }
 
 function competitionProgress(competition: NonNullable<EspnEvent["competitions"]>[0]): {

@@ -99,6 +99,31 @@ export function hasLockedSpread(game: {
   );
 }
 
+/** True when the favorite id is one of the two teams on the slate. */
+export function spreadTeamMatchesSlate(
+  spreadTeamId: string,
+  homeTeamId: string,
+  awayTeamId: string
+): boolean {
+  return spreadTeamId === homeTeamId || spreadTeamId === awayTeamId;
+}
+
+/**
+ * No-line bowl / pick'em: spread magnitude is zero. ATS grades like Straight Up —
+ * outright winner covers; a tie pushes. `spreadTeamId` placeholders like `-1` never cover.
+ */
+export function atsGradesAsOutrightWinner(game: {
+  homeTeamId?: string;
+  awayTeamId?: string;
+  spread?: unknown;
+  spreadTeamId?: unknown;
+  lockedSpread?: unknown;
+  lockedSpreadTeamId?: unknown;
+}): boolean {
+  const line = gradingLine(game);
+  return line.spread === 0;
+}
+
 /** Graded line. Legacy locked games with no snapshot fall back to `spread`. */
 export function gradingLine(game: {
   spread?: unknown;
