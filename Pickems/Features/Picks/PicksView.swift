@@ -14,6 +14,7 @@ struct PicksView: View {
     @State private var incompletePickemsAlertText = ""
     @State private var isRefreshing = false
     @State private var picksExpanded = false
+    @State private var kickoffDayExpansion = KickoffDaySectionExpansion()
     /// Pickems tab lazy-mount: first `.onAppear` must mirror `handleSelectedTabChange` snap/carry.
     @State private var didHandleInitialPickemsAppear = false
 
@@ -72,6 +73,12 @@ struct PicksView: View {
         }
         .pickemsRefreshable(isRefreshing: $isRefreshing) {
             await reloadPicks()
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            picksPinnedServiceErrors
+        }
+        .onChange(of: workspaceWeek?.id) { _, _ in
+            kickoffDayExpansion = KickoffDaySectionExpansion()
         }
         .alert("Submit your Pickems?", isPresented: submitConfirmPresented) {
             Button("Submit Pickems") {
@@ -158,15 +165,39 @@ struct PicksView: View {
             if kind == .pickems, appState.groupService.selectedGroup != nil {
                 pickemsSeasonLinks
             }
-
-            if let error = appState.pickService.errorMessage {
-                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
-            }
-            if let error = appState.groupService.errorMessage {
-                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
-            }
         }
         .padding(.vertical)
+    }
+
+    @ViewBuilder
+    private var picksPinnedServiceErrors: some View {
+        if appState.pickService.errorMessage != nil || appState.groupService.errorMessage != nil {
+            VStack(spacing: 8) {
+                if let error = appState.pickService.errorMessage {
+                    ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+                }
+                if let error = appState.groupService.errorMessage {
+                    ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .background(PickemsColors.background)
+        }
+    }
+
+    private func kickoffDaySections(for week: WeekSummary) -> [BowlPickListChrome.KickoffDaySection] {
+        BowlPickListChrome.kickoffDaySections(
+            games: appState.pickService.slateGames.sortedByKickoff
+        )
+    }
+
+    private func usesKickoffDaySections(for week: WeekSummary) -> Bool {
+        PickemsKickoffGrouping.usesKickoffDaySections(
+            games: appState.pickService.slateGames.sortedByKickoff,
+            bowlWeek: week,
+            bowlRules: appState.groupService.selectedGroup?.rules
+        )
     }
 
     private var submitPickemsAlertMessage: String {
@@ -659,7 +690,7 @@ struct PicksView: View {
                 subtitle: "Tap a team to pick. Tap again to clear that Pickem — the Selection stays on the slate.",
                 help: PickemsHelp.pickems(for: appState.selectedPickMode)
             ) {
-                pickemsDensityPicker
+                pickemsDensityAccessory(for: week)
             }
             .task(id: "\(week.id)-tallies") {
                 guard BowlPickListChrome.showsPickListChrome(week: week, rules: rules),
@@ -695,6 +726,7 @@ struct PicksView: View {
                 isDense: cardsAreDense,
                 bowlWeek: week,
                 bowlRules: appState.groupService.selectedGroup?.rules,
+                dayExpansion: $kickoffDayExpansion,
                 draftPicks: viewModel.draftPicks,
                 revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
                 allPicks: appState.pickService.allPicks
@@ -877,7 +909,7 @@ struct PicksView: View {
                 VStack(alignment: .leading, spacing: PickemsSpacing.xs) {
                     HStack {
                         Spacer(minLength: 8)
-                        pickemsDensityPicker
+                        pickemsDensityAccessory(for: week)
                     }
                     .padding(.top, 8)
                     PickemsGameList(
@@ -888,6 +920,7 @@ struct PicksView: View {
                         denseHorizontalPadding: 0,
                         bowlWeek: week,
                         bowlRules: appState.groupService.selectedGroup?.rules,
+                        dayExpansion: $kickoffDayExpansion,
                         draftPicks: viewModel.draftPicks,
                         revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
                         allPicks: appState.pickService.allPicks
@@ -918,6 +951,37 @@ struct PicksView: View {
             hint: "Dense shows more games on screen. Comfortable shows the larger cards."
         )
     }
+
+    @ViewBuilder
+    private func pickemsDensityAccessory(for week: WeekSummary) -> some View {
+        if usesKickoffDaySections(for: week) {
+            KickoffDaySectionsDensityAccessory(
+                isDense: $cardsAreDense,
+                densityAccessibilityLabel: "Pickems density",
+                densityHint: "Dense shows more games on screen. Comfortable shows the larger cards.",
+                weekId: week.id,
+                sections: kickoffDaySections(for: week),
+                expansion: $kickoffDayExpansion
+            )
+        } else {
+            pickemsDensityPicker
+        }
+    }
+}
+
+private enum PickemsKickoffGrouping {
+    static func usesKickoffDaySections(
+        games: [SlateGame],
+        bowlWeek: WeekSummary?,
+        bowlRules: GroupRules?
+    ) -> Bool {
+        let usesBowlChrome: Bool = {
+            guard let bowlWeek, let bowlRules else { return false }
+            return BowlPickListChrome.showsPickListChrome(week: bowlWeek, rules: bowlRules)
+        }()
+        if usesBowlChrome { return true }
+        return BowlPickListChrome.kickoffDaySections(games: games).count > 1
+    }
 }
 
 /// Comfortable cards stay separate. Dense rows share one rounded container with hairline dividers.
@@ -929,6 +993,7 @@ private struct PickemsGameList<Row: View>: View {
     var denseHorizontalPadding: CGFloat = 16
     var bowlWeek: WeekSummary?
     var bowlRules: GroupRules?
+    @Binding var dayExpansion: KickoffDaySectionExpansion
     var draftPicks: [String: String] = [:]
     var revealedPicksByGameId: [String: RevealedGamePicks] = [:]
     var allPicks: [UserPick] = []
@@ -936,7 +1001,6 @@ private struct PickemsGameList<Row: View>: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.calendar) private var calendar
-    @State private var dayExpansion = KickoffDaySectionExpansion()
 
     private var usesDense: Bool {
         isDense && !dynamicTypeSize.isAccessibilitySize
@@ -952,8 +1016,11 @@ private struct PickemsGameList<Row: View>: View {
     }
 
     private var usesKickoffDaySections: Bool {
-        if usesBowlChrome { return true }
-        return kickoffSections.count > 1
+        PickemsKickoffGrouping.usesKickoffDaySections(
+            games: games,
+            bowlWeek: bowlWeek,
+            bowlRules: bowlRules
+        )
     }
 
     var body: some View {
@@ -974,9 +1041,6 @@ private struct PickemsGameList<Row: View>: View {
             }
         }
         .animation(.snappy, value: usesDense)
-        .onChange(of: bowlWeek?.id) { _, _ in
-            dayExpansion = KickoffDaySectionExpansion()
-        }
     }
 
     private var kickoffDayGroupedList: some View {

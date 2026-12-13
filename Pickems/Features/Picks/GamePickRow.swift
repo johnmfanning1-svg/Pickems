@@ -176,7 +176,8 @@ struct GamePickRow: View {
                     liveText: liveCard?.liveSpreadLabel,
                     isLocked: true,
                     isFinal: displayedStatus == .final,
-                    font: .caption.weight(.semibold)
+                    font: .caption.weight(.semibold),
+                    lockedPillTitle: "Line locked"
                 )
                 .multilineTextAlignment(.trailing)
             }
