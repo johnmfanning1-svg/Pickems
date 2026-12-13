@@ -1,4 +1,4 @@
-import { gradingLine } from "./spreadLock";
+import { atsGradesAsOutrightWinner, gradingLine } from "./spreadLock";
 
 export interface SlateGameDoc {
   id: string;
@@ -123,7 +123,7 @@ export function coveredTeamId(
   awayScore: number,
   pickMode: PickMode = "ats"
 ): string | null {
-  if (pickMode === "straightUp") {
+  if (pickMode === "straightUp" || atsGradesAsOutrightWinner(game)) {
     if (homeScore === awayScore) return null;
     return homeScore > awayScore ? game.homeTeamId : game.awayTeamId;
   }
@@ -143,7 +143,9 @@ export function nearMissMargin(
   awayScore: number,
   pickMode: PickMode = "ats"
 ): number {
-  if (pickMode === "straightUp") return Math.abs(homeScore - awayScore);
+  if (pickMode === "straightUp" || atsGradesAsOutrightWinner(game)) {
+    return Math.abs(homeScore - awayScore);
+  }
   const line = gradingLine(game);
   return Math.abs(
     homeScore -

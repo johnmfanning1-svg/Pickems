@@ -3,6 +3,7 @@ import {
   espnDisruptionLabel,
   fetchScoreboard,
   espnCompetitionCanceled,
+  espnCompetitionPostponed,
   parseCompetitorScore,
   type EspnEvent,
 } from "./espn";
@@ -85,13 +86,15 @@ export function competitionHasNonzeroEspnScores(
   return false;
 }
 
-/** Permanent auto-void only when ESPN's canceled status is trustworthy. */
+/** Permanent auto-void when ESPN reports a credible cancel or postpone stub. */
 export function espnShouldAutoVoidCompetition(
   competition: NonNullable<EspnEvent["competitions"]>[0]
 ): boolean {
   const type = competition.status?.type;
   if (type?.state === "in") return false;
-  if (!espnCompetitionCanceled(competition)) return false;
+  const canceled = espnCompetitionCanceled(competition);
+  const postponed = espnCompetitionPostponed(competition);
+  if (!canceled && !postponed) return false;
   if (type?.completed === true && competitionHasNonzeroEspnScores(competition)) return false;
   return true;
 }

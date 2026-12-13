@@ -38,6 +38,8 @@ import { bowlGameAllowsEspnScoreUpdate, syncBowlCatalogSlate, type BowlCatalogSy
 import {
   buildScoreboardFetchTargets,
   bowlWeekCatalogEvents,
+  collectSlateEspnEventIds,
+  fillMissingEspnEventsFromSummaries,
   postseasonEspnWeeksForWeekDocs,
 } from "./scoreboardLoad";
 import { revertBowlStandingsToggleIfLocked } from "./bowlRulesGuard";
@@ -291,7 +293,9 @@ export const onWeekCreated = onDocumentCreated(
  * Nudge commissioners who haven't set a selection deadline, remind members
  * before it hits, and open Pickems when the deadline passes.
  */
-export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => {
+export const selectionDeadlineJobs = onSchedule(
+  { schedule: "every 15 minutes", memory: "512MiB" },
+  async () => {
   const nowMs = Date.now();
   const MS_PER_MIN = 60 * 1000;
   const MS_PER_HOUR = 60 * MS_PER_MIN;
@@ -562,7 +566,8 @@ export const selectionDeadlineJobs = onSchedule("every 15 minutes", async () => 
       });
     }
   }
-});
+  }
+);
 
 function logStaleOpenSkip(
   groupId: string,
@@ -801,10 +806,16 @@ export const lockAndScoreWeeks = onSchedule(
     activeWeeksByGroup.push({ groupDoc, memberIds, scoringWeeks, selectionWeeks });
   }
 
+  const scoringWeekRefs = activeWeeksByGroup.flatMap(({ scoringWeeks }) =>
+    scoringWeeks.map((weekDoc) => weekDoc.ref)
+  );
+  const slateEspnEventIds = await collectSlateEspnEventIds(scoringWeekRefs);
+
   const { byWeek, postseasonByEspnWeek, byId: eventById } = await loadScoreboardPages(
     weekNumbers,
     postseasonEspnWeeks
   );
+  await fillMissingEspnEventsFromSummaries(slateEspnEventIds, eventById, { log: logger });
 
   for (const { selectionWeeks, groupDoc } of activeWeeksByGroup) {
     const syncOptions = bowlCatalogSyncOptions(groupDoc.data()?.rules, postseasonByEspnWeek);

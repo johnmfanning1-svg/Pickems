@@ -108,6 +108,35 @@ describe("coveredTeamId", () => {
     expect(coveredTeamId(pickem, 17, 21)).toBe("away");
   });
 
+  it("grades no-line games as outright winner; spreadTeamId -1 never covers", () => {
+    const celebration = game({
+      id: "401874421",
+      espnEventId: "401874421",
+      homeTeamId: "2428",
+      awayTeamId: "2569",
+      spread: 0,
+      spreadTeamId: "-1",
+      lockedSpread: 0,
+      lockedSpreadTeamId: "-1",
+      homeScore: 51,
+      awayScore: 34,
+    });
+    expect(coveredTeamId(celebration, 51, 34)).toBe("2428");
+    expect(coveredTeamId(celebration, 34, 51)).toBe("2569");
+    expect(coveredTeamId(celebration, 40, 40)).toBeNull();
+    expect(coveredTeamId(celebration, 51, 34)).not.toBe("-1");
+    expect(scorePicks({ "401874421": "2428" }, [celebration])).toEqual({
+      wins: 1,
+      losses: 0,
+      pushes: 0,
+    });
+    expect(scorePicks({ "401874421": "2569" }, [celebration])).toEqual({
+      wins: 0,
+      losses: 1,
+      pushes: 0,
+    });
+  });
+
   // October audit found a NaN spread graded as an away cover. Fixed by #91:
   // gradingLine treats a non-finite spread as a pick'em, so the 35–0 winner covers.
   it("grades a non-finite spread as a pick'em, not an away cover", () => {
