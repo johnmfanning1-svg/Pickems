@@ -191,7 +191,7 @@ struct PicksView: View {
     }
 
     private func usesKickoffDaySections(for week: WeekSummary) -> Bool {
-        PickemsGameList.usesKickoffDaySections(
+        PickemsKickoffGrouping.usesKickoffDaySections(
             games: appState.pickService.slateGames.sortedByKickoff,
             bowlWeek: week,
             bowlRules: appState.groupService.selectedGroup?.rules
