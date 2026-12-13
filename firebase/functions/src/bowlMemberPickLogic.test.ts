@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { carryLockedPicksFromBefore, rejectedPickIds } from "./spreadLock";
 import {
   assertConfidenceChangeAllowed,
   assertLockTransitionAllowed,
@@ -61,9 +62,52 @@ describe("bowlMemberPickLogic", () => {
     expect(() => assertPickTeamsValid({ g1: "wrong" }, games)).toThrow(/must be one of the teams/);
   });
 
-  it("rejects unlock after submit", () => {
-    expect(() => assertLockTransitionAllowed(true, false)).toThrow(/cannot be unlocked/);
+  it("preserves submitted lock when client requests unlock (ceremonial submit)", () => {
+    expect(assertLockTransitionAllowed(true, false)).toBe(true);
     expect(assertLockTransitionAllowed(true, true)).toBe(true);
     expect(assertLockTransitionAllowed(false, false)).toBe(false);
+    expect(assertLockTransitionAllowed(false, true)).toBe(true);
+    expect(assertLockTransitionAllowed(false, undefined)).toBe(false);
+    expect(assertLockTransitionAllowed(true, undefined)).toBe(true);
+  });
+
+  it("allows unstarted pick changes on a submitted sheet; locked games stay fixed", () => {
+    const now = Date.parse("2026-12-20T20:00:00Z");
+    const past = now - 60_000;
+    const future = now + 60 * 60 * 1000;
+    const week = {
+      status: "picking",
+      pickLockMode: "rolling",
+      pickDeadline: past,
+      weekLockAt: future,
+    };
+    const games = [
+      { id: "started", kickoff: past, status: "inProgress" as const },
+      { id: "future", kickoff: future, status: "scheduled" as const },
+    ];
+    const before = { started: "homeA", future: "awayB" };
+    const clientAfter = { future: "homeB" };
+
+    expect(assertLockTransitionAllowed(true, false)).toBe(true);
+
+    expect(
+      rejectedPickIds({
+        week,
+        games,
+        before,
+        after: { ...clientAfter, started: "awayA" },
+        now,
+      })
+    ).toEqual(["started"]);
+
+    expect(
+      carryLockedPicksFromBefore({
+        week,
+        games,
+        before,
+        after: clientAfter,
+        now,
+      })
+    ).toEqual({ started: "homeA", future: "homeB" });
   });
 });

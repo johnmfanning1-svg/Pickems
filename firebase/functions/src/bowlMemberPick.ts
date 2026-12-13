@@ -173,6 +173,7 @@ export const writeMemberBowlPick = onCall(async (request) => {
   const beforeLocked = before?.isLocked === true;
   let isLocked: boolean;
   try {
+    // iOS may send isLocked: false on edits after ceremonial submit; server keeps submitted state.
     isLocked = assertLockTransitionAllowed(beforeLocked, data.isLocked);
   } catch (err) {
     mapCallableError(err);
