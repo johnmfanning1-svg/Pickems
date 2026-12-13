@@ -1795,11 +1795,12 @@ final class PickService {
 
         let generation = userPickWriteGeneration
         if let week, CFBBowlSeason.isBowlFullSlateWeek(week) {
+            let preservesLocked = userPick?.isLocked ?? false
             var payload: [String: Any] = [
                 "groupId": groupId,
                 "weekId": weekId,
                 "picks": trimmed,
-                "isLocked": false,
+                "isLocked": preservesLocked,
             ]
             if let trimmedConfidence {
                 payload["confidenceGameId"] = trimmedConfidence
@@ -1811,7 +1812,7 @@ final class PickService {
                 displayName: displayName,
                 picks: trimmed,
                 submittedAt: nil,
-                isLocked: false,
+                isLocked: preservesLocked,
                 confidenceGameId: trimmedConfidence
             )
             guard generation == userPickWriteGeneration else { return skipped }
@@ -1822,7 +1823,7 @@ final class PickService {
                 weekId: weekId,
                 userId: userId,
                 displayName: displayName,
-                isLocked: false,
+                isLocked: preservesLocked,
                 submittedAt: nil,
                 pickCount: trimmed.count
             )

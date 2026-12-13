@@ -9,6 +9,7 @@ struct LockedSpreadLabel: View {
     var isFinal: Bool = false
     var font: Font = .caption2.weight(.semibold)
     var lockedColor: Color = PickemsColors.textSecondary
+    var lockedPillTitle: String = "Locked"
 
     private var referenceCaption: String? {
         guard isLocked else { return nil }
@@ -58,7 +59,7 @@ struct LockedSpreadLabel: View {
     }
 
     private var lockedPill: some View {
-        Text("Locked")
+        Text(lockedPillTitle)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(PickemsColors.textSecondary)
             .padding(.horizontal, 7)

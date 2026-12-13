@@ -57,6 +57,78 @@ struct BowlKickoffDayHeader: View {
     }
 }
 
+/// Comfortable / Dense picker with an optional Expand all control aligned under the Dense side.
+struct KickoffDaySectionsDensityAccessory: View {
+    @Binding var isDense: Bool
+    var densityAccessibilityLabel: String
+    var densityHint: String
+    let weekId: String
+    let sections: [BowlPickListChrome.KickoffDaySection]
+    @Binding var expansion: KickoffDaySectionExpansion
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            DensityPicker(
+                isDense: $isDense,
+                accessibilityLabel: densityAccessibilityLabel,
+                hint: densityHint
+            )
+            if !sections.isEmpty {
+                KickoffDaySectionsExpansionButton(
+                    weekId: weekId,
+                    sections: sections,
+                    expansion: $expansion
+                )
+            }
+        }
+    }
+}
+
+struct KickoffDaySectionsExpansionButton: View {
+    @Environment(\.themePalette) private var theme
+    @Environment(\.calendar) private var calendar
+
+    let weekId: String
+    let sections: [BowlPickListChrome.KickoffDaySection]
+    @Binding var expansion: KickoffDaySectionExpansion
+
+    private var sectionKeys: Set<String> {
+        Set(sections.map { KickoffDaySectionExpansion.sectionKey(weekId: weekId, dayKey: $0.dayKey) })
+    }
+
+    private var allExpanded: Bool {
+        let now = Date()
+        return sections.allSatisfy { section in
+            let key = KickoffDaySectionExpansion.sectionKey(weekId: weekId, dayKey: section.dayKey)
+            let gameDay = section.games[0].kickoff
+            return expansion.isExpanded(
+                sectionKey: key,
+                gameDay: gameDay,
+                now: now,
+                calendar: calendar
+            )
+        }
+    }
+
+    var body: some View {
+        Button {
+            PickemsHaptics.selection()
+            withAnimation(.easeInOut(duration: 0.2)) {
+                expansion.setAll(sectionKeys, expanded: !allExpanded)
+            }
+        } label: {
+            Text(allExpanded ? "Collapse all" : "Expand all")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(theme.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(theme.accent.opacity(0.12), in: Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(allExpanded ? "Collapse all kickoff days" : "Expand all kickoff days")
+    }
+}
+
 struct BowlLivePickTallyStrip: View {
     let tally: BowlPickListChrome.LiveSideTally
 

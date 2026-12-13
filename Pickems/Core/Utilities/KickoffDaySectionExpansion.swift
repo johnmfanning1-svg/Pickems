@@ -51,4 +51,19 @@ struct KickoffDaySectionExpansion: Equatable {
             collapsedOverrides.remove(sectionKey)
         }
     }
+
+    /// Applies one expand/collapse state to every listed section, using explicit overrides only.
+    mutating func setAll(_ keys: Set<String>, expanded: Bool) {
+        if expanded {
+            for key in keys {
+                expandedOverrides.insert(key)
+                collapsedOverrides.remove(key)
+            }
+        } else {
+            for key in keys {
+                collapsedOverrides.insert(key)
+                expandedOverrides.remove(key)
+            }
+        }
+    }
 }

@@ -77,6 +77,46 @@ struct KickoffDaySectionExpansionTests {
         #expect(!KickoffDaySectionExpansion.defaultIsExpanded(gameDay: gameDay, now: earlyNextDay, calendar: cal))
     }
 
+    @Test func setAllCollapsesEverySection() {
+        let cal = eastern
+        var state = KickoffDaySectionExpansion()
+        let now = date(year: 2026, month: 12, day: 20, hour: 12, calendar: cal)
+        let future = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-28")
+        let past = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-18")
+        let futureDay = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
+        let pastDay = date(year: 2026, month: 12, day: 18, hour: 12, calendar: cal)
+        state.setAll([future, past], expanded: false)
+        #expect(!state.isExpanded(sectionKey: future, gameDay: futureDay, now: now, calendar: cal))
+        #expect(!state.isExpanded(sectionKey: past, gameDay: pastDay, now: now, calendar: cal))
+    }
+
+    @Test func setAllExpandsEverySection() {
+        let cal = eastern
+        var state = KickoffDaySectionExpansion()
+        let now = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
+        let future = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-28")
+        let past = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-20")
+        let futureDay = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
+        let pastDay = date(year: 2026, month: 12, day: 20, hour: 12, calendar: cal)
+        state.setAll([future, past], expanded: true)
+        #expect(state.isExpanded(sectionKey: future, gameDay: futureDay, now: now, calendar: cal))
+        #expect(state.isExpanded(sectionKey: past, gameDay: pastDay, now: now, calendar: cal))
+    }
+
+    @Test func perDayToggleAfterSetAll() {
+        let cal = eastern
+        var state = KickoffDaySectionExpansion()
+        let now = date(year: 2026, month: 12, day: 20, hour: 12, calendar: cal)
+        let a = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-28")
+        let b = KickoffDaySectionExpansion.sectionKey(weekId: "2026-BOWL", dayKey: "2026-12-29")
+        let dayA = date(year: 2026, month: 12, day: 28, hour: 12, calendar: cal)
+        let dayB = date(year: 2026, month: 12, day: 29, hour: 12, calendar: cal)
+        state.setAll([a, b], expanded: true)
+        state.toggle(sectionKey: a, gameDay: dayA, now: now, calendar: cal)
+        #expect(!state.isExpanded(sectionKey: a, gameDay: dayA, now: now, calendar: cal))
+        #expect(state.isExpanded(sectionKey: b, gameDay: dayB, now: now, calendar: cal))
+    }
+
     @Test func sectionKeysScopedByWeek() {
         let cal = eastern
         var state = KickoffDaySectionExpansion()
