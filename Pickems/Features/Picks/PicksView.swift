@@ -171,17 +171,19 @@ struct PicksView: View {
 
     @ViewBuilder
     private var picksPinnedServiceErrors: some View {
-        VStack(spacing: 8) {
-            if let error = appState.pickService.errorMessage {
-                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+        if appState.pickService.errorMessage != nil || appState.groupService.errorMessage != nil {
+            VStack(spacing: 8) {
+                if let error = appState.pickService.errorMessage {
+                    ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+                }
+                if let error = appState.groupService.errorMessage {
+                    ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
+                }
             }
-            if let error = appState.groupService.errorMessage {
-                ContextualTipBanner(icon: "exclamationmark.triangle.fill", message: error)
-            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .background(PickemsColors.background)
         }
-        .padding(.horizontal)
-        .padding(.bottom, 8)
-        .background(PickemsColors.background)
     }
 
     private func kickoffDaySections(for week: WeekSummary) -> [BowlPickListChrome.KickoffDaySection] {
