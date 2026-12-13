@@ -142,6 +142,7 @@ describe("notifySupportWebhook", () => {
       `sha256=${signSupportWebhookBody(rawBody, "whsec_test")}`
     );
     expect(headers.Authorization).toBe("Bearer whsec_test");
+    expect(init.redirect).toBe("error");
   });
 
   it("does not throw when fetch rejects, returns 500, or times out", async () => {

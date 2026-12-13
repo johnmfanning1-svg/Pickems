@@ -55,4 +55,24 @@ describe("storeSupportMessageAndNotify", () => {
     ).resolves.toBeUndefined();
     expect(supportAdd).toHaveBeenCalledTimes(1);
   });
+
+  it("resolves when adminConfig/support get rejects during webhook notify", async () => {
+    supportDocGet
+      .mockResolvedValueOnce({ data: () => ({}) })
+      .mockRejectedValueOnce(new Error("firestore unavailable"));
+
+    await expect(
+      storeSupportMessageAndNotify(
+        {
+          name: "Sam",
+          email: "sam@example.com",
+          subject: "",
+          message: "Persist ok",
+          honey: "",
+        },
+        "203.0.113.1"
+      )
+    ).resolves.toBeUndefined();
+    expect(supportAdd).toHaveBeenCalledTimes(1);
+  });
 });

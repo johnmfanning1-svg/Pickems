@@ -51,18 +51,18 @@ export async function notifySupportWebhook(
   docId: string,
   createdAt: string
 ): Promise<void> {
-  const config = await readSupportWebhookConfig();
-  if (!config) {
-    logger.debug("support webhook skipped");
-    return;
-  }
-
-  const rawBody = buildSupportWebhookBody(payload, docId, createdAt);
-  const signature = signSupportWebhookBody(rawBody, config.secret);
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
+    const config = await readSupportWebhookConfig();
+    if (!config) {
+      logger.debug("support webhook skipped");
+      return;
+    }
+
+    const rawBody = buildSupportWebhookBody(payload, docId, createdAt);
+    const signature = signSupportWebhookBody(rawBody, config.secret);
+
     const response = await fetch(config.url, {
       method: "POST",
       headers: {
@@ -71,6 +71,7 @@ export async function notifySupportWebhook(
         Authorization: `Bearer ${config.secret}`,
       },
       body: rawBody,
+      redirect: "error",
       signal: controller.signal,
     });
     if (!response.ok) {
