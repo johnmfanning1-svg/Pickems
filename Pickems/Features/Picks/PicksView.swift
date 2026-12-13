@@ -967,6 +967,21 @@ struct PicksView: View {
     }
 }
 
+private enum PickemsKickoffGrouping {
+    static func usesKickoffDaySections(
+        games: [SlateGame],
+        bowlWeek: WeekSummary?,
+        bowlRules: GroupRules?
+    ) -> Bool {
+        let usesBowlChrome: Bool = {
+            guard let bowlWeek, let bowlRules else { return false }
+            return BowlPickListChrome.showsPickListChrome(week: bowlWeek, rules: bowlRules)
+        }()
+        if usesBowlChrome { return true }
+        return BowlPickListChrome.kickoffDaySections(games: games).count > 1
+    }
+}
+
 /// Comfortable cards stay separate. Dense rows share one rounded container with hairline dividers.
 private struct PickemsGameList<Row: View>: View {
     let games: [SlateGame]
@@ -985,19 +1000,6 @@ private struct PickemsGameList<Row: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.calendar) private var calendar
 
-    static func usesKickoffDaySections(
-        games: [SlateGame],
-        bowlWeek: WeekSummary?,
-        bowlRules: GroupRules?
-    ) -> Bool {
-        let usesBowlChrome: Bool = {
-            guard let bowlWeek, let bowlRules else { return false }
-            return BowlPickListChrome.showsPickListChrome(week: bowlWeek, rules: bowlRules)
-        }()
-        if usesBowlChrome { return true }
-        return BowlPickListChrome.kickoffDaySections(games: games).count > 1
-    }
-
     private var usesDense: Bool {
         isDense && !dynamicTypeSize.isAccessibilitySize
     }
@@ -1012,7 +1014,11 @@ private struct PickemsGameList<Row: View>: View {
     }
 
     private var usesKickoffDaySections: Bool {
-        Self.usesKickoffDaySections(games: games, bowlWeek: bowlWeek, bowlRules: bowlRules)
+        PickemsKickoffGrouping.usesKickoffDaySections(
+            games: games,
+            bowlWeek: bowlWeek,
+            bowlRules: bowlRules
+        )
     }
 
     var body: some View {
