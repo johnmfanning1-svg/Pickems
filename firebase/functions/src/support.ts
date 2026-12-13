@@ -16,6 +16,7 @@ import {
   web3formsJson,
   type SupportPayload,
 } from "./supportPayload";
+import { notifySupportWebhook } from "./supportWebhook";
 
 /**
  * Optional. Empty default so scoring-function deploys are not blocked on Secret
@@ -115,8 +116,8 @@ async function persistSupportMessage(
   payload: SupportPayload,
   deliveredVia: string,
   ip: string
-): Promise<void> {
-  await db().collection("supportMessages").add({
+): Promise<string> {
+  const ref = await db().collection("supportMessages").add({
     name: payload.name || null,
     email: payload.email,
     subject: payload.subject || null,
@@ -125,6 +126,20 @@ async function persistSupportMessage(
     clientIp: ip,
     createdAt: FieldValue.serverTimestamp(),
   });
+  return ref.id;
+}
+
+/** After persist + mail: notify webhook; never throws (logged failures only). */
+export async function storeSupportMessageAndNotify(
+  payload: SupportPayload,
+  ip: string
+): Promise<void> {
+  const [inbox, web3Key] = await Promise.all([resolveInboxEmail(), resolveWeb3Key()]);
+  const deliveredVia = await deliverSupportMail(payload, web3Key, inbox);
+  const createdAt = new Date().toISOString();
+  const docId = await persistSupportMessage(payload, deliveredVia, ip);
+  logger.info("support message stored", { deliveredVia });
+  await notifySupportWebhook(payload, docId, createdAt);
 }
 
 export const submitSupport = onRequest(
@@ -181,10 +196,7 @@ export const submitSupport = onRequest(
     }
 
     try {
-      const [inbox, web3Key] = await Promise.all([resolveInboxEmail(), resolveWeb3Key()]);
-      const deliveredVia = await deliverSupportMail(payload, web3Key, inbox);
-      await persistSupportMessage(payload, deliveredVia, ip);
-      logger.info("support message stored", { deliveredVia });
+      await storeSupportMessageAndNotify(payload, ip);
     } catch (error) {
       logger.error("support submit failed", { error: String(error) });
       res.status(500).json({ ok: false, error: "Could not send that just now. Try again in a minute." });
