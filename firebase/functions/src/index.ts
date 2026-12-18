@@ -44,6 +44,11 @@ import {
 } from "./scoreboardLoad";
 import { revertBowlStandingsToggleIfLocked } from "./bowlRulesGuard";
 import {
+  bowlLeaderboardTotalsForRefresh,
+  bowlLeaderboardTotalsInTransaction,
+  memberScoresOnSlate,
+} from "./bowlLeaderboardTotals";
+import {
   COUNTS_TOWARD_SEASON_AT_SCORE,
   countsTowardSeasonStandingsAtScoreForNewlyScoredWeek,
 } from "./bowlStandingsStamp";
@@ -1455,17 +1460,15 @@ async function refreshLiveStandings(
     const deadline = weekSnap.data()?.pickDeadline;
   const mode = resolveWeekPickMode(weekSnap.data()?.pickMode ?? pickMode, rules.pickMode);
 
+  const liveMemberScores = memberScoresOnSlate(members, picks, games, {
+    allowLatePicks: !isRollingLock(weekSnap.data()?.pickLockMode) && rules.allowLatePicks === true,
+    latePickPenaltyWins: rules.latePickPenaltyWins,
+    deadline,
+    pickMode: mode,
+  });
+
   const entries = members.map((member) => {
-    const pick = picks.find((p) => p.userId === member.id);
-    const scored = applyLatePickPenalty(
-      scorePicks(pick?.picks ?? {}, games, pick?.confidenceGameId, { pickMode: mode }),
-      {
-        allowLatePicks: !isRollingLock(weekSnap.data()?.pickLockMode) && rules.allowLatePicks === true,
-        latePickPenaltyWins: rules.latePickPenaltyWins,
-        submittedAt: pick?.submittedAt,
-        deadline,
-      }
-    );
+    const scored = liveMemberScores.get(member.id) ?? { wins: 0, losses: 0 };
     return {
       id: member.id,
       displayName: member.displayName,
@@ -1478,17 +1481,38 @@ async function refreshLiveStandings(
   });
 
   const ranked = rankEntries(entries);
-  await db
-    .collection("groups")
-    .doc(groupId)
-    .collection("standings")
-    .doc("current")
-    .set({
+  const standingsRef = db.collection("groups").doc(groupId).collection("standings").doc("current");
+  await standingsRef.set({
+    groupId,
+    weekNumber,
+    entries: ranked,
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+
+  if (isBowlWeekId(weekId)) {
+    const weeksSnap = await db.collection("groups").doc(groupId).collection("weeks").get();
+    const groupWeeks = weeksSnap.docs.map((d) => ({ id: d.id, data: d.data() }));
+    const bowlTotals = await bowlLeaderboardTotalsForRefresh(
+      db,
       groupId,
-      weekNumber,
-      entries: ranked,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+      groupWeeks,
+      members,
+      rules,
+      mode,
+      weekId,
+      weekSnap.data()?.status,
+      liveMemberScores
+    );
+    const batch = db.batch();
+    for (const member of members) {
+      const bowl = bowlTotals.get(member.id) ?? { wins: 0, losses: 0 };
+      batch.update(db.collection("groups").doc(groupId).collection("members").doc(member.id), {
+        bowlWins: bowl.wins,
+        bowlLosses: bowl.losses,
+      });
+    }
+    await batch.commit();
+  }
 
   const weekData = weekSnap.data() ?? {};
   const recipients = tookTheLeadRecipients({
@@ -1601,25 +1625,37 @@ async function scoreWeek(
     const picks = picksSnap.docs.map((d) => ({ ...(d.data() as PickDoc), userId: d.id }));
     awards = computeWeekAwards(picks, games, mode);
 
+    const scoringWeekScores = memberScoresOnSlate(members, picks, games, {
+      allowLatePicks: !isRollingLock(week?.pickLockMode) && rules.allowLatePicks === true,
+      latePickPenaltyWins: rules.latePickPenaltyWins,
+      deadline,
+      pickMode: mode,
+    });
+
+    const bowlTotalsByMember = isBowl
+      ? await bowlLeaderboardTotalsInTransaction(
+          tx,
+          groupRef,
+          groupWeeks,
+          members,
+          rules,
+          mode,
+          weekId,
+          scoringWeekScores
+        )
+      : null;
+
     const weeklyEntries = [];
     for (const member of members) {
-      const pick = picks.find((p) => p.userId === member.id);
-      const scored = applyLatePickPenalty(
-        scorePicks(pick?.picks ?? {}, games, pick?.confidenceGameId, { pickMode: mode }),
-        {
-          allowLatePicks: !isRollingLock(week?.pickLockMode) && rules.allowLatePicks === true,
-          latePickPenaltyWins: rules.latePickPenaltyWins,
-          submittedAt: pick?.submittedAt,
-          deadline,
-        }
-      );
+      const scored = scoringWeekScores.get(member.id) ?? { wins: 0, losses: 0 };
       let seasonWins = member.seasonWins ?? 0;
       let seasonLosses = member.seasonLosses ?? 0;
       let bowlWins = member.bowlWins ?? 0;
       let bowlLosses = member.bowlLosses ?? 0;
       if (isBowl) {
-        bowlWins += scored.wins;
-        bowlLosses += scored.losses;
+        const bowl = bowlTotalsByMember?.get(member.id) ?? { wins: 0, losses: 0 };
+        bowlWins = bowl.wins;
+        bowlLosses = bowl.losses;
         if (bowlTowardSeason) {
           seasonWins += scored.wins;
           seasonLosses += scored.losses;
