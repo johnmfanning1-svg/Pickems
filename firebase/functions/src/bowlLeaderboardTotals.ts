@@ -6,7 +6,7 @@
  */
 
 import type { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
-import { isBowlWeekId } from "./bowlWeek";
+import { BOWL_SEASON_TYPE, isBowlWeekId } from "./bowlWeek";
 import { isRollingLock } from "./pickLock";
 import {
   applyLatePickPenalty,
@@ -17,13 +17,19 @@ import {
   type PickMode,
   type SlateGameDoc,
 } from "./scoring";
-import { accumulateMemberTotals, type MemberScore } from "./memberSeasonTotals";
+import type { MemberScore } from "./memberSeasonTotals";
 
 export type BowlWeekScoreBundle = {
   weekId: string;
   status: unknown;
+  seasonType?: number;
   memberScores: Map<string, MemberScore>;
 };
+
+/** Keep in sync with `scoreWeek` `isBowl` in `index.ts`. */
+export function weekCountsForBowlLeaderboard(weekId: string, weekData?: DocumentData): boolean {
+  return isBowlWeekId(weekId) || (weekData?.seasonType as number | undefined) === BOWL_SEASON_TYPE;
+}
 
 export function memberScoresOnSlate(
   members: MemberDoc[],
@@ -55,19 +61,21 @@ export function memberScoresOnSlate(
 
 /** Pure merge: scored bowl weeks + optional live in-progress week scores. */
 export function mergeBowlLeaderboardTotals(bundles: BowlWeekScoreBundle[]): Map<string, MemberScore> {
-  const scoreByWeek = new Map<string, Map<string, MemberScore>>();
-  const weekInputs: { weekId: string }[] = [];
+  const totals = new Map<string, MemberScore>();
   for (const bundle of bundles) {
-    if (!isBowlWeekId(bundle.weekId)) continue;
-  // Include scored weeks and in-progress weeks that supplied live scores.
+    if (!weekCountsForBowlLeaderboard(bundle.weekId, { seasonType: bundle.seasonType })) continue;
     const scored = bundle.status === "scored";
     const inProgress = bundle.status === "picking" || bundle.status === "locked";
     if (!scored && !inProgress) continue;
-    scoreByWeek.set(bundle.weekId, bundle.memberScores);
-    weekInputs.push({ weekId: bundle.weekId });
+    for (const [memberId, scoredWL] of bundle.memberScores) {
+      const running = totals.get(memberId) ?? { wins: 0, losses: 0 };
+      totals.set(memberId, {
+        wins: running.wins + scoredWL.wins,
+        losses: running.losses + scoredWL.losses,
+      });
+    }
   }
-  const { bowl } = accumulateMemberTotals({ bowlSeason: {} }, weekInputs, scoreByWeek);
-  return bowl;
+  return totals;
 }
 
 type WeekDoc = { id: string; data: DocumentData };
@@ -78,7 +86,7 @@ type RulesForLatePick = {
   pickMode?: unknown;
 };
 
-async function scoredBowlBundlesFromDb(
+export async function scoredBowlBundlesFromDb(
   loadWeek: (weekId: string) => Promise<{
     games: SlateGameDoc[];
     picks: PickDoc[];
@@ -98,11 +106,13 @@ async function scoredBowlBundlesFromDb(
 ): Promise<BowlWeekScoreBundle[]> {
   const bundles: BowlWeekScoreBundle[] = [];
   for (const week of groupWeeks) {
-    if (!isBowlWeekId(week.id)) continue;
+    if (!weekCountsForBowlLeaderboard(week.id, week.data)) continue;
+    const seasonType = week.data.seasonType as number | undefined;
     if (week.id === opts.treatWeekAsScoredId) {
       bundles.push({
         weekId: week.id,
         status: "scored",
+        seasonType,
         memberScores: opts.liveMemberScores,
       });
       continue;
@@ -112,6 +122,7 @@ async function scoredBowlBundlesFromDb(
       bundles.push({
         weekId: week.id,
         status: opts.liveWeekStatus,
+        seasonType,
         memberScores: opts.liveMemberScores,
       });
       continue;
@@ -125,7 +136,12 @@ async function scoredBowlBundlesFromDb(
       deadline: loaded.weekData.pickDeadline,
       pickMode,
     });
-    bundles.push({ weekId: week.id, status: "scored", memberScores });
+    bundles.push({
+      weekId: week.id,
+      status: "scored",
+      seasonType,
+      memberScores,
+    });
   }
   return bundles;
 }

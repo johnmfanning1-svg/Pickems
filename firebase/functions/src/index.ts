@@ -1487,7 +1487,11 @@ async function refreshLiveStandings(
     updatedAt: FieldValue.serverTimestamp(),
   });
 
-  if (isBowlWeekId(weekId)) {
+  const refreshWeekData = weekSnap.data() ?? {};
+  if (
+    isBowlWeekId(weekId) ||
+    (refreshWeekData.seasonType as number | undefined) === BOWL_SEASON_TYPE
+  ) {
     const weeksSnap = await db.collection("groups").doc(groupId).collection("weeks").get();
     const groupWeeks = weeksSnap.docs.map((d) => ({ id: d.id, data: d.data() }));
     const bowlTotals = await bowlLeaderboardTotalsForRefresh(
@@ -1498,18 +1502,24 @@ async function refreshLiveStandings(
       rules,
       mode,
       weekId,
-      weekSnap.data()?.status,
+      refreshWeekData.status,
       liveMemberScores
     );
     const batch = db.batch();
+    const membersCol = db.collection("groups").doc(groupId).collection("members");
+    let wroteBowlMemberTotals = false;
     for (const member of members) {
       const bowl = bowlTotals.get(member.id) ?? { wins: 0, losses: 0 };
-      batch.update(db.collection("groups").doc(groupId).collection("members").doc(member.id), {
+      const priorWins = member.bowlWins ?? 0;
+      const priorLosses = member.bowlLosses ?? 0;
+      if (priorWins === bowl.wins && priorLosses === bowl.losses) continue;
+      wroteBowlMemberTotals = true;
+      batch.update(membersCol.doc(member.id), {
         bowlWins: bowl.wins,
         bowlLosses: bowl.losses,
       });
     }
-    await batch.commit();
+    if (wroteBowlMemberTotals) await batch.commit();
   }
 
   const weekData = weekSnap.data() ?? {};
