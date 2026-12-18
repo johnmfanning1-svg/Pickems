@@ -7,7 +7,7 @@
 
 import type { DocumentData, DocumentReference, Firestore, Transaction } from "firebase-admin/firestore";
 import { isBowlWeekId } from "./bowlWeek";
-import { isRollingLock } from "./rollingLock";
+import { isRollingLock } from "./pickLock";
 import {
   applyLatePickPenalty,
   resolveWeekPickMode,
