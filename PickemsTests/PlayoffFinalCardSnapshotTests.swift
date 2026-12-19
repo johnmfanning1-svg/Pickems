@@ -39,28 +39,8 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         let base = try snapshotOutputDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        let variants: [(name: String, render: (ColorScheme) -> UIImage?)] = [
-            ("after", PlayoffFinalCardRenderer.renderComfortable),
-            ("after-dense", PlayoffFinalCardRenderer.renderDense),
-        ]
-
-        for variant in variants {
-            for scheme in [ColorScheme.light, ColorScheme.dark] {
-                guard let image = variant.render(scheme) else {
-                    XCTFail("Failed to render \(variant.name) \(scheme)")
-                    continue
-                }
-                XCTAssertGreaterThan(image.size.width, 100)
-                XCTAssertGreaterThan(image.size.height, 80)
-                guard let data = image.pngData() else {
-                    XCTFail("Missing PNG data for \(variant.name) \(scheme)")
-                    continue
-                }
-                let suffix = scheme == .dark ? "dark" : "light"
-                let name = "\(variant.name)-\(suffix).png"
-                try data.write(to: base.appendingPathComponent(name), options: .atomic)
-            }
-        }
+        try exportSnapshots(base: base, prefix: "after") { PlayoffFinalCardRenderer.renderComfortable(colorScheme: $0) }
+        try exportSnapshots(base: base, prefix: "after-dense") { PlayoffFinalCardRenderer.renderDense(colorScheme: $0) }
     }
 
     private func assertLockedPlayoffInkBrightness(
@@ -95,6 +75,28 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             file: file,
             line: line
         )
+    }
+
+    private func exportSnapshots(
+        base: URL,
+        prefix: String,
+        render: (ColorScheme) -> UIImage?
+    ) throws {
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            guard let image = render(scheme) else {
+                XCTFail("Failed to render \(prefix) \(scheme)")
+                continue
+            }
+            XCTAssertGreaterThan(image.size.width, 100)
+            XCTAssertGreaterThan(image.size.height, 80)
+            guard let data = image.pngData() else {
+                XCTFail("Missing PNG data for \(prefix) \(scheme)")
+                continue
+            }
+            let suffix = scheme == .dark ? "dark" : "light"
+            let name = "\(prefix)-\(suffix).png"
+            try data.write(to: base.appendingPathComponent(name), options: .atomic)
+        }
     }
 
     private func snapshotOutputDirectory() throws -> URL {
