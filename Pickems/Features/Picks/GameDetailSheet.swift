@@ -21,6 +21,7 @@ struct GameDetailSheet: View {
                 }
             }
             .pickemsScreenBackground()
+            .playoffSheenPhasePublisher()
         }
     }
 

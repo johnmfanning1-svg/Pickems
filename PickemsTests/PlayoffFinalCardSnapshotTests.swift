@@ -93,7 +93,10 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                     XCTFail("Failed to render \(export.slug) \(scheme)")
                     continue
                 }
-                guard let data = image.pngData() else { continue }
+                guard let data = image.pngData() else {
+                    XCTFail("Missing PNG data for \(export.slug) \(scheme)")
+                    continue
+                }
                 let suffix = scheme == .dark ? "dark" : "light"
                 try data.write(to: base.appendingPathComponent("\(export.slug)-\(suffix).png"), options: .atomic)
             }
@@ -253,57 +256,4 @@ private struct PlayoffFinalInkSampleRects {
         score: CGRect(x: 0.84, y: 0.42, width: 0.12, height: 0.28),
         homePickTitle: CGRect(x: 170.0 / 780.0, y: 72.0 / 160.0, width: 45.0 / 780.0, height: 16.0 / 160.0)
     )
-}
-
-private extension UIImage {
-    /// Peak gamma-encoded luma in a normalized top-left rect (samples via explicit bitmap rasterization).
-    func peakLuminance(in normalizedRect: CGRect) -> CGFloat {
-        guard let cgImage else { return 0 }
-        let pixelWidth = cgImage.width
-        let pixelHeight = cgImage.height
-        guard pixelWidth > 0, pixelHeight > 0 else { return 0 }
-
-        let sampleRect = CGRect(
-            x: normalizedRect.minX * CGFloat(pixelWidth),
-            y: normalizedRect.minY * CGFloat(pixelHeight),
-            width: normalizedRect.width * CGFloat(pixelWidth),
-            height: normalizedRect.height * CGFloat(pixelHeight)
-        ).integral
-
-        let width = Int(sampleRect.width)
-        let height = Int(sampleRect.height)
-        guard width > 0, height > 0 else { return 0 }
-
-        var rgba = [UInt8](repeating: 0, count: width * height * 4)
-        guard let context = CGContext(
-            data: &rgba,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return 0 }
-
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
-        context.draw(
-            cgImage,
-            in: CGRect(
-                x: -sampleRect.origin.x,
-                y: -sampleRect.origin.y,
-                width: CGFloat(pixelWidth),
-                height: CGFloat(pixelHeight)
-            )
-        )
-
-        var peak: CGFloat = 0
-        for index in stride(from: 0, to: rgba.count, by: 4) {
-            let r = CGFloat(rgba[index]) / 255
-            let g = CGFloat(rgba[index + 1]) / 255
-            let b = CGFloat(rgba[index + 2]) / 255
-            peak = max(peak, 0.2126 * r + 0.7152 * g + 0.0722 * b)
-        }
-        return peak
-    }
 }

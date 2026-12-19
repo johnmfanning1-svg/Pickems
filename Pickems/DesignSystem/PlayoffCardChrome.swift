@@ -4,6 +4,7 @@ import SwiftUI
 struct PlayoffCardChrome<Content: View>: View {
     let eventNote: String?
     var isCompleted: Bool = false
+    @Environment(\.colorScheme) private var hostAppearance
     private let padding = EdgeInsets(top: 13, leading: 15, bottom: 12, trailing: 15)
     private let content: Content
 
@@ -21,8 +22,11 @@ struct PlayoffCardChrome<Content: View>: View {
         .padding(padding)
         .background {
             ZStack {
-                PlayoffChrome.glassFill(completed: isCompleted)
-                PlayoffCardSheen.AnimatedSweep(completed: isCompleted)
+                PlayoffChrome.glassFill(completed: isCompleted, hostAppearance: hostAppearance)
+                PlayoffCardSheen.AnimatedSweep(
+                    hostAppearance: hostAppearance,
+                    completed: isCompleted
+                )
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -67,14 +71,18 @@ struct PlayoffCardChrome<Content: View>: View {
 struct PlayoffDenseRowChrome: ViewModifier {
     let isPlayoff: Bool
     var isCompleted: Bool = false
+    @Environment(\.colorScheme) private var hostAppearance
 
     func body(content: Content) -> some View {
         if isPlayoff {
             content
                 .background {
                     ZStack {
-                        PlayoffChrome.glassFill(completed: isCompleted)
-                        PlayoffCardSheen.AnimatedSweep(completed: isCompleted)
+                        PlayoffChrome.glassFill(completed: isCompleted, hostAppearance: hostAppearance)
+                        PlayoffCardSheen.AnimatedSweep(
+                            hostAppearance: hostAppearance,
+                            completed: isCompleted
+                        )
                     }
                 }
                 .environment(\.colorScheme, .dark)
@@ -132,7 +140,7 @@ enum PlayoffChrome {
             : ColorContrast.RGB(r: 0.11, g: 0.09, b: 0.063)
     }
 
-    static func glassFill(completed: Bool = false) -> LinearGradient {
+    static func glassFill(completed: Bool = false, hostAppearance: ColorScheme = .dark) -> LinearGradient {
         let points = (
             start: UnitPoint(x: 0.85, y: 0),
             end: UnitPoint(x: 0.15, y: 1)
@@ -149,10 +157,11 @@ enum PlayoffChrome {
                 endPoint: points.end
             )
         }
+        let midStopOpacity: CGFloat = hostAppearance == .light ? 1 : 0.36
         return LinearGradient(
             stops: [
                 .init(color: Color(red: 0.11, green: 0.09, blue: 0.063), location: 0),
-                .init(color: Color(red: 0.078, green: 0.075, blue: 0.094).opacity(0.36), location: 0.36),
+                .init(color: Color(red: 0.078, green: 0.075, blue: 0.094).opacity(midStopOpacity), location: 0.36),
                 .init(color: Color(red: 0.047, green: 0.047, blue: 0.055), location: 0.70),
                 .init(color: Color(red: 0.043, green: 0.043, blue: 0.051), location: 1)
             ],

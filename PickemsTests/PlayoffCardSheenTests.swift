@@ -3,95 +3,109 @@ import Testing
 import UIKit
 @testable import Pickems
 
+#if DEBUG
+/// Comfortable-row bands at 390×@2x with mid-sweep frozen (`PlayoffCardSheen.midSweepPhase`).
+private enum PlayoffCFPSheenContrastRects {
+    static let liveHomeName = CGRect(x: 0.56, y: 0.34, width: 0.36, height: 0.14)
+    static let liveHomeAbbrev = CGRect(x: 0.68, y: 0.46, width: 0.14, height: 0.10)
+    static let liveSpreadCaption = CGRect(x: 0.36, y: 0.50, width: 0.28, height: 0.24)
+
+    static let upcomingHomeName = CGRect(x: 0.56, y: 0.34, width: 0.36, height: 0.14)
+    static let upcomingHomeAbbrev = CGRect(x: 0.68, y: 0.46, width: 0.14, height: 0.10)
+
+    /// Chrome-only band for dark-mode sheen visibility (not label ink).
+    static let chromeBand = CGRect(x: 0.50, y: 0.16, width: 0.18, height: 0.40)
+}
+
 struct PlayoffCardSheenTests {
-    /// Normalized band on comfortable CFP card chrome (clear of team/score labels).
-    private static let sheenSample = CGRect(x: 0.52, y: 0.18, width: 0.14, height: 0.38)
+    private static let minimumWhiteContrast = ColorContrast.minimumAccentContrast
 
-    @Test @MainActor func metallicSheenVisibleInDarkHostAppearanceStaticFrame() {
-        assertSheenReadable(hostScheme: .dark)
+    @Test @MainActor func liveCFPWhiteTextMeetsContrastWhenBandCrossesLabelsLightMode() {
+        assertWhiteOnBackgroundContrast(
+            hostScheme: .light,
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            rects: [PlayoffCFPSheenContrastRects.liveHomeName, .liveHomeAbbrev, .liveSpreadCaption]
+        )
     }
 
-    @Test @MainActor func metallicSheenVisibleInLightHostAppearanceStaticFrame() {
-        assertSheenReadable(hostScheme: .light)
+    @Test @MainActor func liveCFPWhiteTextMeetsContrastWhenBandCrossesLabelsDarkMode() {
+        assertWhiteOnBackgroundContrast(
+            hostScheme: .dark,
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            rects: [PlayoffCFPSheenContrastRects.liveHomeName, .liveHomeAbbrev, .liveSpreadCaption]
+        )
     }
 
-    @MainActor
-    private func assertSheenReadable(hostScheme: ColorScheme) {
-        #if DEBUG
-        guard let image = renderFrozenSheenCard(hostScheme: hostScheme) else {
-            Issue.record("Failed to render CFP sheen regression card (\(hostScheme))")
-            return
-        }
-        let peak = image.peakLuminance(in: Self.sheenSample)
-        #expect(peak > 0.11, "Sheen band should exceed flat black (\(hostScheme)) peak=\(peak)")
-        #else
-        #endif
+    @Test @MainActor func upcomingCFPWhiteTextMeetsContrastWhenBandCrossesLabelsLightMode() {
+        assertWhiteOnBackgroundContrast(
+            hostScheme: .light,
+            game: PlayoffCFPCardSamples.upcomingBoiseTexas,
+            liveCard: nil,
+            selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
+            rects: [PlayoffCFPSheenContrastRects.upcomingHomeName, .upcomingHomeAbbrev]
+        )
     }
 
-    #if DEBUG
-    @MainActor
-    private func renderFrozenSheenCard(hostScheme: ColorScheme) -> UIImage? {
-        PlayoffFinalCardRenderer.renderComfortableCFP(
+    @Test @MainActor func upcomingCFPWhiteTextMeetsContrastWhenBandCrossesLabelsDarkMode() {
+        assertWhiteOnBackgroundContrast(
+            hostScheme: .dark,
+            game: PlayoffCFPCardSamples.upcomingBoiseTexas,
+            liveCard: nil,
+            selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
+            rects: [PlayoffCFPSheenContrastRects.upcomingHomeName, .upcomingHomeAbbrev]
+        )
+    }
+
+    @Test @MainActor func darkHostSheenRemainsVisibleAtMidSweep() {
+        guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
             game: PlayoffCFPCardSamples.liveIowaTennessee,
             liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
             selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
             isDisabled: false,
-            colorScheme: hostScheme
-        )
-    }
-    #endif
-}
-
-#if DEBUG
-private extension UIImage {
-    func peakLuminance(in normalizedRect: CGRect) -> CGFloat {
-        guard let cgImage else { return 0 }
-        let pixelWidth = cgImage.width
-        let pixelHeight = cgImage.height
-        guard pixelWidth > 0, pixelHeight > 0 else { return 0 }
-
-        let sampleRect = CGRect(
-            x: normalizedRect.minX * CGFloat(pixelWidth),
-            y: normalizedRect.minY * CGFloat(pixelHeight),
-            width: normalizedRect.width * CGFloat(pixelWidth),
-            height: normalizedRect.height * CGFloat(pixelHeight)
-        ).integral
-
-        let width = Int(sampleRect.width)
-        let height = Int(sampleRect.height)
-        guard width > 0, height > 0 else { return 0 }
-
-        var rgba = [UInt8](repeating: 0, count: width * height * 4)
-        guard let context = CGContext(
-            data: &rgba,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return 0 }
-
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
-        context.draw(
-            cgImage,
-            in: CGRect(
-                x: -sampleRect.origin.x,
-                y: -sampleRect.origin.y,
-                width: CGFloat(pixelWidth),
-                height: CGFloat(pixelHeight)
-            )
-        )
-
-        var peak: CGFloat = 0
-        for index in stride(from: 0, to: rgba.count, by: 4) {
-            let r = CGFloat(rgba[index]) / 255
-            let g = CGFloat(rgba[index + 1]) / 255
-            let b = CGFloat(rgba[index + 2]) / 255
-            peak = max(peak, 0.2126 * r + 0.7152 * g + 0.0722 * b)
+            colorScheme: .dark
+        ) else {
+            Issue.record("Failed to render dark sheen visibility card")
+            return
         }
-        return peak
+        let peak = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+        #expect(peak > 0.11, "Dark sheen should read above flat black (peak=\(peak))")
+    }
+
+    @MainActor
+    private func assertWhiteOnBackgroundContrast(
+        hostScheme: ColorScheme,
+        game: SlateGame,
+        liveCard: ESPNLiveGameCard?,
+        selected: String,
+        rects: [CGRect]
+    ) {
+        guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+            game: game,
+            liveCard: liveCard,
+            selectedTeamId: selected,
+            isDisabled: false,
+            colorScheme: hostScheme
+        ) else {
+            Issue.record("Failed to render CFP card for contrast (\(hostScheme))")
+            return
+        }
+
+        for rect in rects {
+            let peakBackground = image.peakBackgroundLuminance(in: rect)
+            let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(peakBackground)
+            #expect(
+                ratio >= Self.minimumWhiteContrast,
+                "White label contrast at band peak (\(hostScheme)) ratio=\(ratio) bgPeak=\(peakBackground)"
+            )
+            #expect(
+                peakBackground <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
+                "Background behind labels should stay under cap (\(hostScheme)) peak=\(peakBackground)"
+            )
+        }
     }
 }
 #endif
