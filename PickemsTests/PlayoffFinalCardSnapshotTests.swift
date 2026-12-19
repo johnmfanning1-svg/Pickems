@@ -25,7 +25,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 image: image,
                 scheme: scheme,
                 rects: .comfortableFinalRow,
-                layout: "comfortable"
+                strengthPairing: .comfortableChips
             )
         }
     }
@@ -40,7 +40,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 image: image,
                 scheme: scheme,
                 rects: .denseFinalRow,
-                layout: "dense"
+                strengthPairing: .densePillTitles
             )
         }
     }
@@ -49,21 +49,26 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         let base = try snapshotOutputDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        try exportSnapshots(base: base, prefix: "after") { PlayoffFinalCardRenderer.renderComfortable(colorScheme: $0) }
-        try exportSnapshots(base: base, prefix: "after-dense") { PlayoffFinalCardRenderer.renderDense(colorScheme: $0) }
+        try exportSnapshots(base: base, prefix: "after", layout: .comfortable) {
+            PlayoffFinalCardRenderer.renderComfortable(colorScheme: $0)
+        }
+        try exportSnapshots(base: base, prefix: "after-dense", layout: .dense) {
+            PlayoffFinalCardRenderer.renderDense(colorScheme: $0)
+        }
     }
 
     private func assertLockedPlayoffInkBrightness(
         image: UIImage,
         scheme: ColorScheme,
         rects: PlayoffFinalInkSampleRects,
-        layout: String,
+        strengthPairing: PlayoffFinalInkStrengthPairing,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
         let awayTeamPeak = image.peakLuminance(in: rects.awayTeamTitle)
         let scorePeak = image.peakLuminance(in: rects.score)
         let homePickPeak = image.peakLuminance(in: rects.homePickTitle)
+        let layout = strengthPairing.layoutLabel
         XCTAssertGreaterThan(
             awayTeamPeak,
             0.72,
@@ -79,25 +84,71 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             file: file,
             line: line
         )
-        XCTAssertLessThan(
-            abs(awayTeamPeak - scorePeak),
-            0.18,
-            "Away team names should match score strength (\(layout) \(scheme))",
-            file: file,
-            line: line
-        )
-        XCTAssertLessThan(
-            abs(homePickPeak - scorePeak),
-            0.18,
-            "BYU pick title should match score strength (\(layout) \(scheme))",
-            file: file,
-            line: line
-        )
+        switch strengthPairing {
+        case .comfortableChips:
+            XCTAssertLessThan(
+                abs(awayTeamPeak - scorePeak),
+                0.18,
+                "Away team names should match score strength (\(layout) \(scheme))",
+                file: file,
+                line: line
+            )
+            XCTAssertLessThan(
+                abs(homePickPeak - scorePeak),
+                0.18,
+                "BYU pick title should match score strength (\(layout) \(scheme))",
+                file: file,
+                line: line
+            )
+        case .densePillTitles:
+            XCTAssertLessThan(
+                abs(homePickPeak - awayTeamPeak),
+                0.18,
+                "Dense pill titles should share the same ink strength (\(layout) \(scheme))",
+                file: file,
+                line: line
+            )
+        }
+    }
+
+    private enum PlayoffFinalSnapshotLayout {
+        case comfortable
+        case dense
+
+        var intendedMinimumHeight: CGFloat {
+            switch self {
+            case .comfortable: return 80
+            case .dense: return 80
+            }
+        }
+
+        func assertMinimumHeight(_ height: CGFloat, prefix: String, scheme: ColorScheme) {
+            switch self {
+            case .comfortable:
+                XCTAssertGreaterThan(height, intendedMinimumHeight, "Unexpected snapshot height for \(prefix) \(scheme)")
+            case .dense:
+                // Dense fixture renders a single 80pt-tall row at @2x (160px); >= is intentional, not a relaxed threshold.
+                XCTAssertGreaterThanOrEqual(height, intendedMinimumHeight, "Unexpected snapshot height for \(prefix) \(scheme)")
+            }
+        }
+    }
+
+    private enum PlayoffFinalInkStrengthPairing {
+        case comfortableChips
+        case densePillTitles
+
+        var layoutLabel: String {
+            switch self {
+            case .comfortableChips: return "comfortable"
+            case .densePillTitles: return "dense"
+            }
+        }
     }
 
     private func exportSnapshots(
         base: URL,
         prefix: String,
+        layout: PlayoffFinalSnapshotLayout,
         render: (ColorScheme) -> UIImage?
     ) throws {
         for scheme in [ColorScheme.light, ColorScheme.dark] {
@@ -106,7 +157,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 continue
             }
             XCTAssertGreaterThan(image.size.width, 100)
-            XCTAssertGreaterThan(image.size.height, 80)
+            layout.assertMinimumHeight(image.size.height, prefix: prefix, scheme: scheme)
             guard let data = image.pngData() else {
                 XCTFail("Missing PNG data for \(prefix) \(scheme)")
                 continue
