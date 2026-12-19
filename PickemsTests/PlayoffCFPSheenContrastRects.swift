@@ -26,8 +26,8 @@ enum PlayoffCFPSheenContrastRects {
     static let liveComfortableLabels = [liveHomeName, liveHomeAbbrev, liveSpreadCaption]
     static let upcomingComfortableLabels = [upcomingHomeName, upcomingHomeAbbrev]
 
-    /// Chrome gap between header and pick row (right margin — no label ink at mid-sweep).
-    static let chromeBand = CGRect(x: 0.06, y: 0.40, width: 0.14, height: 0.10)
+    /// Chrome gap on card glass between playoff header and team row (avoids host screen padding).
+    static let chromeBand = CGRect(x: 0.38, y: 0.36, width: 0.18, height: 0.07)
 
     /// Meaningful visibility floor for sheen in non-text chrome (above pre-#256 ~0.11 dark peak).
     static let chromeBandMinimumPeak: CGFloat = 0.16
