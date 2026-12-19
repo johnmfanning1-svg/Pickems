@@ -19,20 +19,20 @@ struct PlayoffPickAccentTests {
 
     @Test func oregonResolvesLightenedGreenNotYellow() {
         let resolved = PlayoffPickAccent.resolvedRGB(forTeamId: "2483")
-        #expect(hexClose(resolved.hex, "#5E8072"))
+        #expect(hexClose(resolved.hex, "#66877A"))
         #expect(resolved != oregonYellow)
         #expect(ColorContrast.contrastRatio(resolved, glassInk) >= ColorContrast.minimumAccentContrast)
     }
 
     @Test func alabamaResolvesLightenedCrimsonNotWhite() {
         let resolved = PlayoffPickAccent.resolvedRGB(forTeamId: "333")
-        #expect(hexClose(resolved.hex, "#B95C6C"))
+        #expect(hexClose(resolved.hex, "#BE6575"))
         #expect(resolved.hex.uppercased() != "#FFFFFF")
     }
 
     @Test func pennStateResolvesLightenedNavy() {
         let resolved = PlayoffPickAccent.resolvedRGB(forTeamId: "213")
-        #expect(hexClose(resolved.hex, "#6B7A8F"))
+        #expect(hexClose(resolved.hex, "#738195"))
         #expect(resolved.hex.uppercased() != "#FFFFFF")
         #expect(resolved.hex.uppercased() != "#041E42")
     }

@@ -96,6 +96,7 @@ struct GamePickRowDense: View {
         GamePickRowPresentation.resolvedSelectedTeamId(selectedTeamId)
     }
 
+    /// Matches `GamePickRow.displayedStatus` / `isPlayoffCompleted` on comfortable rows.
     private var isFinal: Bool {
         (liveCard?.status ?? game.status) == .final
     }
@@ -116,6 +117,10 @@ struct GamePickRowDense: View {
 
     private var isPlayoffGame: Bool {
         game.isPlayoff == true
+    }
+
+    private var playoffLockedPickControls: Bool {
+        isPlayoffGame && isDisabled
     }
 
     var body: some View {
@@ -195,7 +200,7 @@ struct GamePickRowDense: View {
             }
             row
         }
-        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame))
+        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame, isCompleted: isFinal))
     }
 
     private var singleLine: some View {
@@ -261,12 +266,16 @@ struct GamePickRowDense: View {
     }
 
     private func pickAccent(for teamId: String) -> Color {
-        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+        isPlayoffGame
+            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isFinal)
+            : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
-        return ColorContrast.onAccent(for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId)).color
+        return ColorContrast.onAccent(
+            for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isFinal)
+        ).color
     }
 
     @ViewBuilder
@@ -319,7 +328,7 @@ struct GamePickRowDense: View {
                 isFinal: isFinal
             )
         )
-        return Button {
+        let pill = Button {
             guard !isDisabled else { return }
             PickemsHaptics.selection()
             onSelect(isSelected ? "" : teamId)
@@ -330,7 +339,7 @@ struct GamePickRowDense: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 8)
                 .frame(minHeight: 44)
-                .foregroundStyle(PickemsColors.textPrimary)
+                .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
                 .background(
                     isSelected
                         ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)
@@ -344,6 +353,12 @@ struct GamePickRowDense: View {
                             lineWidth: isSelected ? 1.5 : 1
                         )
                 )
+                .overlay {
+                    if isPlayoffGame, isSelected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if isSelected {
                         denseCheckmarkIcon(teamId: teamId, accent: accent)
@@ -354,10 +369,16 @@ struct GamePickRowDense: View {
                 }
                 .animation(.snappy(duration: 0.2), value: isSelected)
         }
-        .buttonStyle(.plain)
+
+        return Group {
+            if playoffLockedPickControls {
+                pill.buttonStyle(PlayoffLockedPickButtonStyle())
+            } else {
+                pill.buttonStyle(.plain)
+            }
+        }
         .disabled(isDisabled)
-        // Plain skips the system disabled fade. Comfortable uses the default style, which draws at half opacity.
-        .opacity(isDisabled ? 0.5 : 1)
+        .opacity(isPlayoffGame ? 1 : (isDisabled ? 0.5 : 1))
         .accessibilityLabel(pillLabel)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])
         .accessibilityHint(access.hint)

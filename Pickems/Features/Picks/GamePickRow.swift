@@ -63,10 +63,24 @@ struct GamePickRow: View {
         game.isPlayoff == true
     }
 
+    private var isPlayoffCompleted: Bool {
+        isPlayoffGame && displayedStatus == .final
+    }
+
+    /// Regular cards dim when locked; playoff rows keep foreground at full opacity.
+    private var dimsComfortableRowWhenDisabled: Bool {
+        isDisabled && !isPlayoffGame
+    }
+
+    /// Locked/final playoff picks: full-strength team marks and abbreviations (not system disabled gray).
+    private var playoffLockedPickControls: Bool {
+        isPlayoffGame && isDisabled
+    }
+
     var body: some View {
         Group {
             if isPlayoffGame {
-                PlayoffCardChrome(eventNote: game.eventNote) {
+                PlayoffCardChrome(eventNote: game.eventNote, isCompleted: isPlayoffCompleted) {
                     pickRowContent
                 }
             } else {
@@ -83,7 +97,7 @@ struct GamePickRow: View {
                 .animation(.easeOut(duration: 0.6), value: successPulse)
                 .allowsHitTesting(false)
         }
-        .opacity(isDisabled ? 0.55 : 1)
+        .opacity(dimsComfortableRowWhenDisabled ? 0.55 : 1)
         .accessibilityElement(children: .contain)
         .onAppear {
             watching = displayedStatus != .final
@@ -245,12 +259,14 @@ struct GamePickRow: View {
     }
 
     private func pickAccent(for teamId: String) -> Color {
-        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+        isPlayoffGame
+            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isPlayoffCompleted)
+            : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
-        let rgb = PlayoffPickAccent.resolvedRGB(forTeamId: teamId)
+        let rgb = PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isPlayoffCompleted)
         return ColorContrast.onAccent(for: rgb).color
     }
 
@@ -285,7 +301,7 @@ struct GamePickRow: View {
             lockedCaption: lockedCaption,
             showsSpread: showsSpread
         )
-        return Button {
+        let button = Button {
             guard !isDisabled else { return }
             PickemsHaptics.selection()
             // Tap again to clear the Pickem only — never the slate Selection.
@@ -298,11 +314,13 @@ struct GamePickRow: View {
                     teamId: teamId,
                     rank: rank,
                     size: 28,
-                    showsAbbreviationFallback: false
+                    showsAbbreviationFallback: false,
+                    primaryPlaceholderIcon: playoffLockedPickControls
                 )
                 Text(name)
                     .font(.body.weight(.semibold))
             }
+            .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
             .padding(.vertical, PickemsSpacing.xs)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 56)
@@ -318,6 +336,12 @@ struct GamePickRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
             }
+            .overlay {
+                if isPlayoffGame, isSelected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     checkmarkIcon(teamId: teamId, accent: accent)
@@ -327,10 +351,33 @@ struct GamePickRow: View {
             }
             .animation(.snappy(duration: 0.2), value: isSelected)
         }
+
+        return Group {
+            if playoffLockedPickControls {
+                button.buttonStyle(PlayoffLockedPickButtonStyle())
+            } else if isPlayoffGame {
+                button.buttonStyle(.plain)
+            } else {
+                button
+            }
+        }
         .disabled(isDisabled)
-        .foregroundStyle(PickemsColors.textPrimary)
         .accessibilityLabel(access.label)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])
         .accessibilityHint(access.hint)
     }
 }
+
+#if DEBUG
+#Preview("CFP final comfortable light", traits: .sizeThatFitsLayout) {
+    ScrollView {
+        PlayoffFinalCardRenderer.comfortableRow(colorScheme: .light)
+    }
+}
+
+#Preview("CFP final comfortable dark", traits: .sizeThatFitsLayout) {
+    ScrollView {
+        PlayoffFinalCardRenderer.comfortableRow(colorScheme: .dark)
+    }
+}
+#endif
