@@ -9,6 +9,11 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         XCTAssertNotNil(PlayoffFinalCardRenderer.renderComfortable(colorScheme: .dark))
     }
 
+    func testRendersFinalDenseCFPRow() {
+        XCTAssertNotNil(PlayoffFinalCardRenderer.renderDense(colorScheme: .light))
+        XCTAssertNotNil(PlayoffFinalCardRenderer.renderDense(colorScheme: .dark))
+    }
+
     /// Regression guard for disabled plain-button fade washing out locked playoff team labels.
     func testLockedPlayoffTeamNameGlyphsUsePrimaryInk() {
         for scheme in [ColorScheme.light, ColorScheme.dark] {
@@ -16,11 +21,17 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 XCTFail("Failed to render \(scheme)")
                 continue
             }
-            let awayTeamPeak = image.peakLuminance(in: CGRect(x: 0.06, y: 0.38, width: 0.28, height: 0.36))
-            let scorePeak = image.peakLuminance(in: CGRect(x: 0.40, y: 0.34, width: 0.22, height: 0.30))
-            XCTAssertGreaterThan(awayTeamPeak, 0.72, "Away team labels should not look disabled-gray (\(scheme))")
-            XCTAssertGreaterThan(scorePeak, 0.72, "Score ink baseline (\(scheme))")
-            XCTAssertLessThan(abs(awayTeamPeak - scorePeak), 0.18, "Team names should match score strength (\(scheme))")
+            assertLockedPlayoffInkBrightness(image: image, scheme: scheme)
+        }
+    }
+
+    func testLockedPlayoffDenseTeamNameGlyphsUsePrimaryInk() {
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            guard let image = PlayoffFinalCardRenderer.renderDense(colorScheme: scheme) else {
+                XCTFail("Failed to render dense \(scheme)")
+                continue
+            }
+            assertLockedPlayoffInkBrightness(image: image, scheme: scheme, layout: "dense")
         }
     }
 
@@ -28,20 +39,62 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         let base = try snapshotOutputDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        for scheme in [ColorScheme.light, ColorScheme.dark] {
-            guard let image = PlayoffFinalCardRenderer.renderComfortable(colorScheme: scheme) else {
-                XCTFail("Failed to render \(scheme)")
-                continue
+        let variants: [(name: String, render: (ColorScheme) -> UIImage?)] = [
+            ("after", PlayoffFinalCardRenderer.renderComfortable),
+            ("after-dense", PlayoffFinalCardRenderer.renderDense),
+        ]
+
+        for variant in variants {
+            for scheme in [ColorScheme.light, ColorScheme.dark] {
+                guard let image = variant.render(scheme) else {
+                    XCTFail("Failed to render \(variant.name) \(scheme)")
+                    continue
+                }
+                XCTAssertGreaterThan(image.size.width, 100)
+                XCTAssertGreaterThan(image.size.height, 80)
+                guard let data = image.pngData() else {
+                    XCTFail("Missing PNG data for \(variant.name) \(scheme)")
+                    continue
+                }
+                let suffix = scheme == .dark ? "dark" : "light"
+                let name = "\(variant.name)-\(suffix).png"
+                try data.write(to: base.appendingPathComponent(name), options: .atomic)
             }
-            XCTAssertGreaterThan(image.size.width, 100)
-            XCTAssertGreaterThan(image.size.height, 80)
-            guard let data = image.pngData() else {
-                XCTFail("Missing PNG data for \(scheme)")
-                continue
-            }
-            let name = scheme == .dark ? "after-dark.png" : "after-light.png"
-            try data.write(to: base.appendingPathComponent(name), options: .atomic)
         }
+    }
+
+    private func assertLockedPlayoffInkBrightness(
+        image: UIImage,
+        scheme: ColorScheme,
+        layout: String = "comfortable",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let awayTeamPeak = image.peakLuminance(in: CGRect(x: 0.06, y: 0.38, width: 0.28, height: 0.36))
+        let scorePeak = image.peakLuminance(in: CGRect(x: 0.40, y: 0.34, width: 0.22, height: 0.30))
+        let homePickPeak = image.peakLuminance(in: CGRect(x: 0.66, y: 0.38, width: 0.24, height: 0.36))
+        XCTAssertGreaterThan(
+            awayTeamPeak,
+            0.72,
+            "Away team labels should not look disabled-gray (\(layout) \(scheme))",
+            file: file,
+            line: line
+        )
+        XCTAssertGreaterThan(scorePeak, 0.72, "Score ink baseline (\(layout) \(scheme))", file: file, line: line)
+        XCTAssertGreaterThan(
+            homePickPeak,
+            0.72,
+            "BYU picked chip should not look disabled-gray (\(layout) \(scheme))",
+            file: file,
+            line: line
+        )
+        XCTAssertLessThan(
+            abs(awayTeamPeak - scorePeak),
+            0.18,
+            "Team names should match score strength (\(layout) \(scheme))",
+            file: file,
+            line: line
+        )
     }
 
     private func snapshotOutputDirectory() throws -> URL {
