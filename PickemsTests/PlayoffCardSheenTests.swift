@@ -5,13 +5,16 @@ import UIKit
 
 #if DEBUG
 /// Comfortable-row bands at 390×@2x with mid-sweep frozen (`PlayoffCardSheen.midSweepPhase`).
-private enum PlayoffCFPSheenContrastRects {
+private struct PlayoffCFPSheenContrastRects {
     static let liveHomeName = CGRect(x: 0.56, y: 0.34, width: 0.36, height: 0.14)
     static let liveHomeAbbrev = CGRect(x: 0.68, y: 0.46, width: 0.14, height: 0.10)
     static let liveSpreadCaption = CGRect(x: 0.36, y: 0.50, width: 0.28, height: 0.24)
 
     static let upcomingHomeName = CGRect(x: 0.56, y: 0.34, width: 0.36, height: 0.14)
     static let upcomingHomeAbbrev = CGRect(x: 0.68, y: 0.46, width: 0.14, height: 0.10)
+
+    static let liveComfortableLabels = [liveHomeName, liveHomeAbbrev, liveSpreadCaption]
+    static let upcomingComfortableLabels = [upcomingHomeName, upcomingHomeAbbrev]
 
     /// Chrome-only band for dark-mode sheen visibility (not label ink).
     static let chromeBand = CGRect(x: 0.50, y: 0.16, width: 0.18, height: 0.40)
@@ -26,7 +29,7 @@ struct PlayoffCardSheenTests {
             game: PlayoffCFPCardSamples.liveIowaTennessee,
             liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
             selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-            rects: [PlayoffCFPSheenContrastRects.liveHomeName, .liveHomeAbbrev, .liveSpreadCaption]
+            rects: PlayoffCFPSheenContrastRects.liveComfortableLabels
         )
     }
 
@@ -36,7 +39,7 @@ struct PlayoffCardSheenTests {
             game: PlayoffCFPCardSamples.liveIowaTennessee,
             liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
             selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-            rects: [PlayoffCFPSheenContrastRects.liveHomeName, .liveHomeAbbrev, .liveSpreadCaption]
+            rects: PlayoffCFPSheenContrastRects.liveComfortableLabels
         )
     }
 
@@ -46,7 +49,7 @@ struct PlayoffCardSheenTests {
             game: PlayoffCFPCardSamples.upcomingBoiseTexas,
             liveCard: nil,
             selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
-            rects: [PlayoffCFPSheenContrastRects.upcomingHomeName, .upcomingHomeAbbrev]
+            rects: PlayoffCFPSheenContrastRects.upcomingComfortableLabels
         )
     }
 
@@ -56,7 +59,7 @@ struct PlayoffCardSheenTests {
             game: PlayoffCFPCardSamples.upcomingBoiseTexas,
             liveCard: nil,
             selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
-            rects: [PlayoffCFPSheenContrastRects.upcomingHomeName, .upcomingHomeAbbrev]
+            rects: PlayoffCFPSheenContrastRects.upcomingComfortableLabels
         )
     }
 
