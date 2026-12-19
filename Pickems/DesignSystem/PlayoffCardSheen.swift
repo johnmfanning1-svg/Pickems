@@ -141,7 +141,7 @@ private struct PlayoffSheenLabelCorridorAttenuation: View {
 
     private func scaled(_ base: CGFloat) -> CGFloat {
         guard hostAppearance == .light else { return base }
-        return min(0.94, base * 1.42)
+        return min(0.96, base * 1.55)
     }
 
     private func attenuationBand(

@@ -63,20 +63,21 @@ enum PlayoffCFPSheenContrastRects {
         )
     }
 
-    static let liveHeader = band(centerX: 0.20, centerY: y(52, height: 16), width: 0.36, height: h(20))
-    static let liveVersus = band(centerX: 0.48, centerY: y(198, height: 14), width: w(56), height: h(18))
-    static let liveScore = band(centerX: 0.48, centerY: y(218, height: 22), width: w(120), height: h(28))
-    static let liveQuarterCaption = band(centerX: 0.48, centerY: y(248, height: 16), width: w(64), height: h(20))
-    static let liveAwayAbbrev = band(centerX: 0.20, centerY: y(258, height: 20), width: w(72), height: h(22))
-    static let liveAwayName = band(centerX: 0.20, centerY: y(232, height: 22), width: w(96), height: h(24))
-    static let liveHomeName = band(centerX: 0.81, centerY: y(232, height: 22), width: w(140), height: h(24))
-    static let liveHomeAbbrev = band(centerX: 0.80, centerY: y(258, height: 20), width: w(72), height: h(22))
-    static let liveKickoffDate = band(centerX: 0.24, centerY: y(306, height: 16), width: w(200), height: h(20))
-    static let liveSpreadLine = band(centerX: 0.64, centerY: y(308, height: 16), width: w(110), height: h(20))
+    /// Card interior only (excludes host screen padding); centers from CI sheen-on diagnostics.
+    static let liveHeader = band(centerX: 0.17, centerY: y(56, height: 14), width: w(132), height: h(16))
+    static let liveVersus = band(centerX: 0.485, centerY: y(198, height: 12), width: w(44), height: h(14))
+    static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
+    static let liveQuarterCaption = band(centerX: 0.485, centerY: y(248, height: 14), width: w(48), height: h(16))
+    static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(258, height: 18), width: w(56), height: h(18))
+    static let liveAwayName = band(centerX: 0.195, centerY: y(232, height: 18), width: w(72), height: h(20))
+    static let liveHomeName = band(centerX: 0.810, centerY: y(248, height: 18), width: w(96), height: h(20))
+    static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(268, height: 18), width: w(56), height: h(18))
+    static let liveKickoffDate = band(centerX: 0.22, centerY: y(306, height: 14), width: w(168), height: h(16))
+    static let liveSpreadLine = band(centerX: 0.64, centerY: y(308, height: 14), width: w(92), height: h(16))
     /// Legacy slug used in early #256 diagnostics.
     static let liveSpreadCaption = liveSpreadLine
-    static let liveLineLockedPill = band(centerX: 0.84, centerY: y(308, height: 16), width: w(92), height: h(22))
-    static let liveLineLockedPillBorder = band(centerX: 0.88, centerY: y(308, height: 16), width: w(24), height: h(22))
+    static let liveLineLockedPill = band(centerX: 0.84, centerY: y(308, height: 14), width: w(76), height: h(18))
+    static let liveLineLockedPillBorder = band(centerX: 0.905, centerY: y(308, height: 14), width: w(18), height: h(18))
 
     static let upcomingHomeName = liveHomeName
     static let upcomingHomeAbbrev = liveHomeAbbrev
@@ -109,7 +110,7 @@ enum PlayoffCFPSheenContrastRects {
     ]
 
     /// Chrome gap on card glass between playoff header and team row.
-    static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 20), width: w(96), height: h(24))
+    static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
 
     /// Meaningful visibility floor for sheen in non-text chrome (above pre-#256 ~0.11 dark peak).
     static let chromeBandMinimumPeak: CGFloat = 0.16

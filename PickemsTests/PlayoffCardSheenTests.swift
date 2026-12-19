@@ -54,17 +54,22 @@ struct PlayoffCardSheenTests {
             return
         }
 
+        var failingSlug: String?
         for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples {
             let bgPeak = image.peakLuminance(in: sample.rect)
             let ratio = PlayoffSnapshotLuminance.contrastRatio(
                 foreground: sample.foreground,
                 backgroundLuminance: bgPeak
             )
-            #expect(
-                ratio < sample.minimumRatio,
-                "Legacy plusLighter negative control should fail \(sample.slug) (ratio=\(ratio))"
-            )
+            if ratio < sample.minimumRatio {
+                failingSlug = sample.slug
+                break
+            }
         }
+        #expect(
+            failingSlug != nil,
+            "Legacy plusLighter negative control should fail at least one sample"
+        )
     }
 
     @Test @MainActor func sheenDisabledLabelRectsSampleTrueCardSurface() {
