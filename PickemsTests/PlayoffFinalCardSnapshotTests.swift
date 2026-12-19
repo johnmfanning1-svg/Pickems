@@ -192,11 +192,11 @@ private struct PlayoffFinalInkSampleRects {
         homePickTitle: CGRect(x: 0.72, y: 0.51, width: 0.08, height: 0.08)
     )
 
-    /// Dense one-line row: pill captions sit left of the status column (final score). Bands avoid the score + check stack.
+    /// Dense one-line row (780×160 @2x): IU abbrev ~x218–252, BYU abbrev ~x594–620; status score ~x748+.
     static let denseFinalRow = PlayoffFinalInkSampleRects(
-        awayTeamTitle: CGRect(x: 0.12, y: 0.48, width: 0.11, height: 0.14),
-        score: CGRect(x: 0.74, y: 0.40, width: 0.14, height: 0.28),
-        homePickTitle: CGRect(x: 0.40, y: 0.48, width: 0.11, height: 0.14)
+        awayTeamTitle: CGRect(x: 0.218, y: 0.52, width: 0.034, height: 0.08),
+        score: CGRect(x: 0.84, y: 0.42, width: 0.12, height: 0.28),
+        homePickTitle: CGRect(x: 0.762, y: 0.52, width: 0.034, height: 0.08)
     )
 }
 
