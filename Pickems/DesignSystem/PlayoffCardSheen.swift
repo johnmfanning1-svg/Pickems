@@ -38,23 +38,23 @@ struct PlayoffCardSheen: View {
         .accessibilityHidden(true)
     }
 
-    private var blendMode: BlendMode {
-        hostAppearance == .dark ? .plusLighter : .overlay
-    }
+    /// Keeps composited card ink under white labels ≤ `maxBackgroundLuminanceForWhiteText`.
+    private var blendMode: BlendMode { .softLight }
 
     private var surfaceOpacity: CGFloat {
-        let base = hostAppearance == .dark ? 0.52 : 0.20
+        let base = hostAppearance == .dark ? 0.13 : 0.10
         return completed ? base * 0.88 : base
     }
 
     private var sheenGradient: LinearGradient {
-        let core = hostAppearance == .dark ? 0.48 : 0.22
+        // Cool silver — avoid hot white that blows past the label luminance cap.
+        let core = hostAppearance == .dark ? 0.16 : 0.12
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
-                .init(color: Color(red: 0.82, green: 0.84, blue: 0.88).opacity(core * 0.22), location: 0.32),
-                .init(color: Color(red: 0.92, green: 0.93, blue: 0.96).opacity(core), location: 0.50),
-                .init(color: Color(red: 0.82, green: 0.84, blue: 0.88).opacity(core * 0.22), location: 0.68),
+                .init(color: Color(red: 0.68, green: 0.71, blue: 0.76).opacity(core * 0.35), location: 0.32),
+                .init(color: Color(red: 0.74, green: 0.76, blue: 0.80).opacity(core), location: 0.50),
+                .init(color: Color(red: 0.68, green: 0.71, blue: 0.76).opacity(core * 0.35), location: 0.68),
                 .init(color: Color.white.opacity(0), location: 1)
             ],
             startPoint: .top,

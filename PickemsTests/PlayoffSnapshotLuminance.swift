@@ -15,7 +15,7 @@ extension UIImage {
         rasterLuminanceValues(in: normalizedRect).max() ?? 0
     }
 
-    /// Peak luma among pixels treated as background (excludes near-white label ink).
+    /// Peak composited surface luma behind labels (excludes near-white glyph pixels).
     func peakBackgroundLuminance(in normalizedRect: CGRect, textLuminanceCutoff: CGFloat = 0.82) -> CGFloat {
         rasterLuminanceValues(in: normalizedRect)
             .filter { $0 < textLuminanceCutoff }
