@@ -7,14 +7,15 @@ struct PlayoffCardSheenTests {
     /// Normalized band on comfortable CFP card chrome (clear of team/score labels).
     private static let sheenSample = CGRect(x: 0.52, y: 0.18, width: 0.14, height: 0.38)
 
-    @Test func metallicSheenVisibleInDarkHostAppearanceStaticFrame() {
+    @Test @MainActor func metallicSheenVisibleInDarkHostAppearanceStaticFrame() {
         assertSheenReadable(hostScheme: .dark)
     }
 
-    @Test func metallicSheenVisibleInLightHostAppearanceStaticFrame() {
+    @Test @MainActor func metallicSheenVisibleInLightHostAppearanceStaticFrame() {
         assertSheenReadable(hostScheme: .light)
     }
 
+    @MainActor
     private func assertSheenReadable(hostScheme: ColorScheme) {
         #if DEBUG
         guard let image = renderFrozenSheenCard(hostScheme: hostScheme) else {
