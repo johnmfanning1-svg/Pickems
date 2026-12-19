@@ -1,48 +1,61 @@
 import SwiftUI
 
 enum PlayoffPickAccent {
-    /// Glass card ink — contrast target for playoff pick strokes and checks.
+    /// Darkest playoff glass tone — kept for legacy call sites.
     static let glassInk = PlayoffChrome.glassInk
     /// Primaries darker than this are "near-black navies": try a chromatic secondary first.
     static let nearBlackLuminance = 0.04
 
     private static let defaultAccent = PickemsSurfaces.dark.accent
 
-    static func resolved(forTeamId teamId: String) -> Color {
-        resolvedRGB(forTeamId: teamId).color
+    static func resolved(forTeamId teamId: String, glassCompleted: Bool = false) -> Color {
+        resolvedRGB(forTeamId: teamId, glassCompleted: glassCompleted).color
     }
 
-    static func resolvedRGB(forTeamId teamId: String) -> ColorContrast.RGB {
+    static func resolvedRGB(forTeamId teamId: String, glassCompleted: Bool = false) -> ColorContrast.RGB {
         guard !teamId.isEmpty, let team = TeamThemeCatalog.team(id: teamId) else {
             return defaultAccent
         }
         let primary = ColorContrast.RGB.from(hex: team.primaryHex)
         let secondary = ColorContrast.RGB.from(hex: team.secondaryHex)
-        return resolvedRGB(primary: primary, secondary: secondary)
+        let background = PlayoffChrome.glassLightestInk(completed: glassCompleted)
+        return resolvedRGB(primary: primary, secondary: secondary, onGlass: background)
     }
 
     static func resolvedRGB(primary: ColorContrast.RGB?, secondary: ColorContrast.RGB?) -> ColorContrast.RGB {
+        resolvedRGB(
+            primary: primary,
+            secondary: secondary,
+            onGlass: PlayoffChrome.glassLightestInk(completed: false)
+        )
+    }
+
+    static func resolvedRGB(
+        primary: ColorContrast.RGB?,
+        secondary: ColorContrast.RGB?,
+        onGlass background: ColorContrast.RGB
+    ) -> ColorContrast.RGB {
         guard primary != nil || secondary != nil else {
             return defaultAccent
         }
 
         if let primary {
-            if ColorContrast.contrastRatio(primary, glassInk) >= ColorContrast.minimumAccentContrast {
+            if ColorContrast.contrastRatio(primary, background) >= ColorContrast.minimumAccentContrast {
                 return primary
             }
             if primary.luminance < nearBlackLuminance,
                let secondary,
                ColorContrast.isChromaticAccent(secondary) {
-                if ColorContrast.contrastRatio(secondary, glassInk) >= ColorContrast.minimumAccentContrast {
+                if ColorContrast.contrastRatio(secondary, background) >= ColorContrast.minimumAccentContrast {
                     return secondary
                 }
-                return lightenedUntilReadable(secondary, against: glassInk)
+                return lightenedUntilReadable(secondary, against: background)
             }
-            return lightenedUntilReadable(primary, against: glassInk)
+            return lightenedUntilReadable(primary, against: background)
         }
 
         if let secondary, ColorContrast.isChromaticAccent(secondary) {
-            return lightenedUntilReadable(secondary, against: glassInk)
+            return lightenedUntilReadable(secondary, against: background)
         }
         return defaultAccent
     }

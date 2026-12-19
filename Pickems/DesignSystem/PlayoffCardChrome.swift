@@ -3,11 +3,13 @@ import SwiftUI
 /// Option B playoff card: black glass fill, 2 pt gold gradient border, seal, event-note header.
 struct PlayoffCardChrome<Content: View>: View {
     let eventNote: String?
+    var isCompleted: Bool = false
     private let padding = EdgeInsets(top: 13, leading: 15, bottom: 12, trailing: 15)
     private let content: Content
 
-    init(eventNote: String?, @ViewBuilder content: () -> Content) {
+    init(eventNote: String?, isCompleted: Bool = false, @ViewBuilder content: () -> Content) {
         self.eventNote = eventNote
+        self.isCompleted = isCompleted
         self.content = content()
     }
 
@@ -17,13 +19,13 @@ struct PlayoffCardChrome<Content: View>: View {
             content
         }
         .padding(padding)
-        .background { PlayoffChrome.glassFill }
+        .background { PlayoffChrome.glassFill(completed: isCompleted) }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(PlayoffChrome.goldBorderGradient, lineWidth: 2)
+                .strokeBorder(PlayoffChrome.goldBorderGradient(completed: isCompleted), lineWidth: 2)
         }
-        .shadow(color: Color(red: 0.79, green: 0.64, blue: 0.30).opacity(0.14), radius: 14, x: 0, y: 0)
+        .shadow(color: PlayoffChrome.goldGlow.opacity(isCompleted ? 0.08 : 0.14), radius: 14, x: 0, y: 0)
         // Card stays black-and-gold in light mode; force dark semantic colors for labels on glass.
         .environment(\.colorScheme, .dark)
     }
@@ -41,7 +43,7 @@ struct PlayoffCardChrome<Content: View>: View {
             if let note = trimmedEventNote {
                 Text(note)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(PlayoffChrome.goldHighlight)
+                    .foregroundStyle(PlayoffChrome.goldHighlight(completed: isCompleted))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -59,11 +61,12 @@ struct PlayoffCardChrome<Content: View>: View {
 /// Dense playoff rows use the same black glass surface as comfortable cards (even in light mode).
 struct PlayoffDenseRowChrome: ViewModifier {
     let isPlayoff: Bool
+    var isCompleted: Bool = false
 
     func body(content: Content) -> some View {
         if isPlayoff {
             content
-                .background { PlayoffChrome.glassFill }
+                .background { PlayoffChrome.glassFill(completed: isCompleted) }
                 .environment(\.colorScheme, .dark)
         } else {
             content
@@ -89,24 +92,67 @@ struct PlayoffDenseLeadingBar: View {
 
 enum PlayoffChrome {
     static let glassInk = ColorContrast.RGB.from(hex: "#0B0B0D")
-    static let goldHighlight = Color(red: 0.91, green: 0.82, blue: 0.48) // #E8D07A
+    static let goldGlow = Color(red: 0.79, green: 0.64, blue: 0.30)
     static let pickFillOpacity = 0.25
+    /// WCAG pick-stroke outline when a team accent still fails on the palest glass tone.
+    static let pickStrokeHalo = Color.white.opacity(0.42)
 
-    static var glassFill: LinearGradient {
-        LinearGradient(
+    static func goldHighlight(completed: Bool = false) -> Color {
+        completed
+            ? Color(red: 0.82, green: 0.73, blue: 0.42)
+            : Color(red: 0.91, green: 0.82, blue: 0.48) // #E8D07A
+    }
+
+    /// Top gradient stop — palest glass tone (contrast reference for foreground on the card).
+    static func glassLightestInk(completed: Bool) -> ColorContrast.RGB {
+        completed
+            ? ColorContrast.RGB(r: 0.085, g: 0.070, b: 0.050)
+            : ColorContrast.RGB(r: 0.11, g: 0.09, b: 0.063)
+    }
+
+    static func glassFill(completed: Bool = false) -> LinearGradient {
+        let points = (
+            start: UnitPoint(x: 0.85, y: 0),
+            end: UnitPoint(x: 0.15, y: 1)
+        )
+        if completed {
+            return LinearGradient(
+                stops: [
+                    .init(color: Color(red: 0.085, green: 0.070, blue: 0.050), location: 0),
+                    .init(color: Color(red: 0.056, green: 0.054, blue: 0.064), location: 0.36),
+                    .init(color: Color(red: 0.036, green: 0.036, blue: 0.043), location: 0.70),
+                    .init(color: Color(red: 0.031, green: 0.031, blue: 0.038), location: 1)
+                ],
+                startPoint: points.start,
+                endPoint: points.end
+            )
+        }
+        return LinearGradient(
             stops: [
                 .init(color: Color(red: 0.11, green: 0.09, blue: 0.063), location: 0),
                 .init(color: Color(red: 0.078, green: 0.075, blue: 0.094).opacity(0.36), location: 0.36),
                 .init(color: Color(red: 0.047, green: 0.047, blue: 0.055), location: 0.70),
                 .init(color: Color(red: 0.043, green: 0.043, blue: 0.051), location: 1)
             ],
-            startPoint: UnitPoint(x: 0.85, y: 0),
-            endPoint: UnitPoint(x: 0.15, y: 1)
+            startPoint: points.start,
+            endPoint: points.end
         )
     }
 
-    static var goldBorderGradient: LinearGradient {
-        LinearGradient(
+    static func goldBorderGradient(completed: Bool = false) -> LinearGradient {
+        if completed {
+            return LinearGradient(
+                stops: [
+                    .init(color: Color(red: 0.78, green: 0.69, blue: 0.40), location: 0),
+                    .init(color: Color(red: 0.64, green: 0.51, blue: 0.24), location: 0.40),
+                    .init(color: Color(red: 0.45, green: 0.35, blue: 0.13), location: 0.80),
+                    .init(color: Color(red: 0.78, green: 0.69, blue: 0.40), location: 1)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        return LinearGradient(
             stops: [
                 .init(color: Color(red: 0.91, green: 0.82, blue: 0.48), location: 0),
                 .init(color: Color(red: 0.79, green: 0.64, blue: 0.30), location: 0.40),

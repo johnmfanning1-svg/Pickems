@@ -22,7 +22,17 @@ jobs:
       - name: Select Xcode 26.6
         run: sudo xcode-select -s "$XCODE_APP" && xcodebuild -version
       - name: Run PickemsTests
+        env:
+          PLAYOFF_FINAL_CARD_SNAPSHOT_DIR: ${{ runner.temp }}/playoff-final-card
         run: scripts/ci-ios-tests.sh
+      - name: Upload playoff final card snapshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playoff-final-card-snapshots
+          path: ${{ runner.temp }}/playoff-final-card/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v4

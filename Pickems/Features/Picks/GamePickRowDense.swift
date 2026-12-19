@@ -195,7 +195,7 @@ struct GamePickRowDense: View {
             }
             row
         }
-        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame))
+        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame, isCompleted: isFinal))
     }
 
     private var singleLine: some View {
@@ -261,12 +261,16 @@ struct GamePickRowDense: View {
     }
 
     private func pickAccent(for teamId: String) -> Color {
-        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+        isPlayoffGame
+            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isFinal)
+            : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
-        return ColorContrast.onAccent(for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId)).color
+        return ColorContrast.onAccent(
+            for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isFinal)
+        ).color
     }
 
     @ViewBuilder
@@ -344,6 +348,12 @@ struct GamePickRowDense: View {
                             lineWidth: isSelected ? 1.5 : 1
                         )
                 )
+                .overlay {
+                    if isPlayoffGame, isSelected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if isSelected {
                         denseCheckmarkIcon(teamId: teamId, accent: accent)
@@ -356,8 +366,8 @@ struct GamePickRowDense: View {
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
-        // Plain skips the system disabled fade. Comfortable uses the default style, which draws at half opacity.
-        .opacity(isDisabled ? 0.5 : 1)
+        // Plain skips the system disabled fade. Playoff picks stay full strength when locked/final.
+        .opacity(isPlayoffGame ? 1 : (isDisabled ? 0.5 : 1))
         .accessibilityLabel(pillLabel)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])
         .accessibilityHint(access.hint)
