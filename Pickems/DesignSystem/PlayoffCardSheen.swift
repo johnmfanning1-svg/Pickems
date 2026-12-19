@@ -132,13 +132,11 @@ private struct PlayoffSheenLabelCorridorAttenuation: View {
                     size: size,
                     strength: scaled(0.60)
                 )
-                if hostAppearance == .dark {
-                    attenuationBand(
-                        normalized: CGRect(x: 0.34, y: 0.58, width: 0.32, height: 0.12),
-                        size: size,
-                        strength: 0.62
-                    )
-                }
+                attenuationBand(
+                    normalized: CGRect(x: 0.34, y: 0.56, width: 0.32, height: 0.16),
+                    size: size,
+                    strength: hostAppearance == .dark ? 0.82 : scaled(0.35)
+                )
             }
         }
         .blendMode(.multiply)

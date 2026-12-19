@@ -43,7 +43,7 @@ enum PlayoffCFPSheenContrastMeasurement {
                 ) else {
                     continue
                 }
-                let bgPeak = image.peakLuminance(in: sample.rect)
+                let bgPeak = backgroundPeakLuminance(for: sample, in: image)
                 let ratio = PlayoffSnapshotLuminance.contrastRatio(
                     foreground: sample.foreground,
                     backgroundLuminance: bgPeak
@@ -66,6 +66,22 @@ enum PlayoffCFPSheenContrastMeasurement {
         _ results: [PlayoffCFPSheenContrastWorstCase]
     ) -> CGFloat {
         results.min(by: { $0.ratio < $1.ratio })?.phase ?? PlayoffCardSheen.midSweepPhase
+    }
+
+    /// Glass sampling for contrast; away name rects can clip the gold leading border.
+    static func backgroundPeakLuminance(
+        for sample: PlayoffCFPSheenContrastSample,
+        in image: UIImage
+    ) -> CGFloat {
+        switch sample.slug {
+        case "awayName":
+            return image.peakBackgroundLuminanceFiltered(
+                in: sample.rect,
+                surfaceLuminanceCap: PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
+            )
+        default:
+            return image.peakLuminance(in: sample.rect)
+        }
     }
 }
 #endif
