@@ -23,13 +23,8 @@ struct LockedSpreadLabel: View {
     }
 
     var body: some View {
-        if hidesLabelTextForContrast {
-            Color.clear
-                .frame(width: 96, height: 28)
-                .accessibilityHidden(true)
-        } else {
-            spreadLabelBody
-        }
+        spreadLabelBody
+            .playoffContrastMeasurementClearInk(when: hidesLabelTextForContrast)
     }
 
     private var spreadLabelBody: some View {

@@ -50,29 +50,28 @@ struct PlayoffCardChrome<Content: View>: View {
     /// Always reserves seal space so matchup checkmarks never sit under the 34pt mark.
     private var playoffHeader: some View {
         HStack(alignment: .top, spacing: 8) {
-            if hidesLabelTextForContrast {
-                Color.clear
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .accessibilityHidden(true)
-            } else if let note = trimmedEventNote {
-                Text(note)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(PlayoffChrome.goldHighlight(completed: isCompleted))
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
+            Group {
+                if let note = trimmedEventNote {
+                    Text(note)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                }
             }
-            if hidesLabelTextForContrast {
-                Color.clear
-                    .frame(width: 34, height: 34)
-                    .accessibilityHidden(true)
-            } else {
-                PlayoffSeal(size: 34)
-                    .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
-            }
+            .foregroundStyle(
+                hidesLabelTextForContrast
+                    ? Color.clear
+                    : PlayoffChrome.goldHighlight(completed: isCompleted)
+            )
+
+            PlayoffSeal(size: 34)
+                .opacity(hidesLabelTextForContrast ? 0.001 : 1)
+                .shadow(color: hidesLabelTextForContrast ? .clear : .black.opacity(0.45), radius: 2, x: 0, y: 1)
+                .accessibilityHidden(hidesLabelTextForContrast)
         }
         .frame(minHeight: 34)
     }

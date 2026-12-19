@@ -1,4 +1,3 @@
-import Darwin
 import SwiftUI
 import XCTest
 @testable import Pickems
@@ -57,11 +56,12 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         }
 
         let bands: [SampleBand] = [
-            SampleBand(slug: "liveHomeName", rect: CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)),
-            SampleBand(slug: "liveHomeAbbrev", rect: CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05)),
-            SampleBand(slug: "liveSpreadCaption", rect: CGRect(x: 0.38, y: 0.62, width: 0.22, height: 0.08)),
-            SampleBand(slug: "upcomingHomeName", rect: CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)),
-            SampleBand(slug: "upcomingHomeAbbrev", rect: CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05))
+            SampleBand(slug: "liveHomeName", rect: PlayoffCFPSheenContrastRects.liveHomeName),
+            SampleBand(slug: "liveHomeAbbrev", rect: PlayoffCFPSheenContrastRects.liveHomeAbbrev),
+            SampleBand(slug: "liveSpreadCaption", rect: PlayoffCFPSheenContrastRects.liveSpreadCaption),
+            SampleBand(slug: "upcomingHomeName", rect: PlayoffCFPSheenContrastRects.upcomingHomeName),
+            SampleBand(slug: "upcomingHomeAbbrev", rect: PlayoffCFPSheenContrastRects.upcomingHomeAbbrev),
+            SampleBand(slug: "chromeBand", rect: PlayoffCFPSheenContrastRects.chromeBand)
         ]
 
         var report = "# CFP label-rect luminance diagnostics\n\n"
@@ -74,14 +74,10 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             selected: String,
             sheenDisabled: Bool
         ) throws {
-            setenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT", "1", 1)
-            if sheenDisabled {
-                setenv("PLAYOFF_SHEEN_DISABLED", "1", 1)
-            }
-            defer {
-                unsetenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT")
-                if sheenDisabled { unsetenv("PLAYOFF_SHEEN_DISABLED") }
-            }
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenDisabled: sheenDisabled
+            )
 
             for scheme in [ColorScheme.light, ColorScheme.dark] {
                 guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
@@ -89,7 +85,8 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                     liveCard: live,
                     selectedTeamId: selected,
                     isDisabled: false,
-                    colorScheme: scheme
+                    colorScheme: scheme,
+                    measurement: measurement
                 ) else {
                     XCTFail("Diagnostics render failed \(title) \(scheme)")
                     continue
@@ -141,6 +138,48 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         )
 
         try report.data(using: .utf8)?.write(to: base.appendingPathComponent("report.md"), options: .atomic)
+    }
+
+    func testExportsCFPSheenVisibilityMetricsWhenOnRunner() throws {
+        let base = try snapshotOutputDirectory().deletingLastPathComponent()
+            .appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        var lines = "# CFP sheen visibility + contrast metrics (mid-sweep)\n\n"
+        lines += "| Host | Chrome peak | Min visibility | Live TENN ratio | Live TENN bgPeak |\n"
+        lines += "|---|---:|---:|---:|---:|\n"
+
+        let labelMeasurement = PlayoffCFPRenderMeasurementOptions(hidesLabelText: true)
+
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: scheme
+            ),
+                let contrastImage = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: PlayoffCFPCardSamples.liveIowaTennessee,
+                    liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                    selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                    isDisabled: false,
+                    colorScheme: scheme,
+                    measurement: labelMeasurement
+                )
+            else {
+                XCTFail("Metrics render failed \(scheme)")
+                continue
+            }
+            let chromePeak = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+            let labelRect = PlayoffCFPSheenContrastRects.liveHomeName
+            let bgPeak = contrastImage.peakLuminance(in: labelRect)
+            let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(bgPeak)
+            let slug = scheme == .dark ? "dark" : "light"
+            lines += "| \(slug) | \(String(format: "%.4f", chromePeak)) | \(String(format: "%.2f", PlayoffCFPSheenContrastRects.chromeBandMinimumPeak)) | \(String(format: "%.2f", ratio)) | \(String(format: "%.4f", bgPeak)) |\n"
+        }
+
+        try lines.data(using: .utf8)?.write(to: base.appendingPathComponent("metrics.md"), options: .atomic)
     }
 
     func testExportsCFPSheenEvidenceWhenOnRunner() throws {

@@ -7,7 +7,39 @@ enum PlayoffContrastMeasurement {
     }
 }
 
+struct PlayoffCFPRenderMeasurementOptions: Sendable {
+    var hidesLabelText: Bool = false
+    var sheenDisabled: Bool = false
+    /// Replays pre-#256 `plusLighter` @ 0.58 sweep for negative contrast control.
+    var legacyNegativeControlSheen: Bool = false
+
+    static var fromProcessEnvironment: PlayoffCFPRenderMeasurementOptions {
+        PlayoffCFPRenderMeasurementOptions(
+            hidesLabelText: ProcessInfo.processInfo.environment["PLAYOFF_CONTRAST_HIDE_LABEL_TEXT"] == "1",
+            sheenDisabled: ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_DISABLED"] == "1",
+            legacyNegativeControlSheen: ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_CONTRAST_NEGATIVE_CONTROL"] == "1"
+        )
+    }
+
+    func mergedWithEnvironmentFallback() -> PlayoffCFPRenderMeasurementOptions {
+        let env = Self.fromProcessEnvironment
+        return PlayoffCFPRenderMeasurementOptions(
+            hidesLabelText: hidesLabelText || env.hidesLabelText,
+            sheenDisabled: sheenDisabled || env.sheenDisabled,
+            legacyNegativeControlSheen: legacyNegativeControlSheen || env.legacyNegativeControlSheen
+        )
+    }
+}
+
 private struct PlayoffContrastMeasurementHidesLabelTextKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct PlayoffSheenSuppressedForMeasurementKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct PlayoffSheenLegacyNegativeControlKey: EnvironmentKey {
     static let defaultValue = false
 }
 
@@ -16,17 +48,24 @@ extension EnvironmentValues {
         get { self[PlayoffContrastMeasurementHidesLabelTextKey.self] }
         set { self[PlayoffContrastMeasurementHidesLabelTextKey.self] = newValue }
     }
+
+    var playoffSheenSuppressedForMeasurement: Bool {
+        get { self[PlayoffSheenSuppressedForMeasurementKey.self] }
+        set { self[PlayoffSheenSuppressedForMeasurementKey.self] = newValue }
+    }
+
+    var playoffSheenLegacyNegativeControl: Bool {
+        get { self[PlayoffSheenLegacyNegativeControlKey.self] }
+        set { self[PlayoffSheenLegacyNegativeControlKey.self] = newValue }
+    }
 }
 
 extension View {
-    /// Preserves layout; `ImageRenderer` may still rasterize `.hidden()` — use near-zero opacity instead.
+    /// Keeps layout metrics; hides rasterized label ink for geometric background sampling.
     @ViewBuilder
-    func playoffContrastLabelInkHidden(when hidden: Bool) -> some View {
+    func playoffContrastMeasurementClearInk(when hidden: Bool) -> some View {
         if hidden {
-            self
-                .opacity(0.001)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+            self.foregroundStyle(.clear)
         } else {
             self
         }
