@@ -10,7 +10,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
     }
 
     func testExportsRenderedSnapshotsWhenOnRunner() throws {
-        guard let base = snapshotOutputDirectory() else { return }
+        let base = try snapshotOutputDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
         for scheme in [ColorScheme.light, ColorScheme.dark] {
@@ -29,14 +29,13 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         }
     }
 
-    private func snapshotOutputDirectory() -> URL? {
+    private func snapshotOutputDirectory() throws -> URL {
         if let custom = ProcessInfo.processInfo.environment["PLAYOFF_FINAL_CARD_SNAPSHOT_DIR"], !custom.isEmpty {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
-        if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
-           let temp = ProcessInfo.processInfo.environment["RUNNER_TEMP"], !temp.isEmpty {
-            return URL(fileURLWithPath: temp, isDirectory: true).appendingPathComponent("playoff-final-card")
-        }
-        return nil
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return repoRoot.appendingPathComponent("build/playoff-final-card", isDirectory: true)
     }
 }
