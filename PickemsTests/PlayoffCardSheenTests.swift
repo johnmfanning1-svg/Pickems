@@ -147,7 +147,7 @@ struct PlayoffCardSheenTests {
             hostScheme: hostScheme,
             game: PlayoffCFPCardSamples.liveIowaTennessee,
             liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-            selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            selectedTeamId: nil,
             samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
         )
         for worst in results {

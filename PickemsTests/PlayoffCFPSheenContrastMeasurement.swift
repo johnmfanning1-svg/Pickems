@@ -17,10 +17,11 @@ enum PlayoffCFPSheenContrastMeasurement {
         hostScheme: ColorScheme,
         game: SlateGame,
         liveCard: ESPNLiveGameCard?,
-        selectedTeamId: String,
+        selectedTeamId: String?,
         samples: [PlayoffCFPSheenContrastSample],
         phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
     ) -> [PlayoffCFPSheenContrastWorstCase] {
+        let selectionForGlassContrast = selectedTeamId ?? ""
         samples.map { sample in
             var worst = PlayoffCFPSheenContrastWorstCase(
                 sample: sample,
@@ -36,14 +37,14 @@ enum PlayoffCFPSheenContrastMeasurement {
                 guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
                     game: game,
                     liveCard: liveCard,
-                    selectedTeamId: selectedTeamId,
+                    selectedTeamId: selectionForGlassContrast,
                     isDisabled: false,
                     colorScheme: hostScheme,
                     measurement: measurement
                 ) else {
                     continue
                 }
-                let bgPeak = backgroundPeakLuminance(for: sample, in: image)
+                let bgPeak = image.peakLuminance(in: sample.rect)
                 let ratio = PlayoffSnapshotLuminance.contrastRatio(
                     foreground: sample.foreground,
                     backgroundLuminance: bgPeak
@@ -68,20 +69,5 @@ enum PlayoffCFPSheenContrastMeasurement {
         results.min(by: { $0.ratio < $1.ratio })?.phase ?? PlayoffCardSheen.midSweepPhase
     }
 
-    /// Glass sampling for contrast; away name rects can clip the gold leading border.
-    static func backgroundPeakLuminance(
-        for sample: PlayoffCFPSheenContrastSample,
-        in image: UIImage
-    ) -> CGFloat {
-        switch sample.slug {
-        case "awayName":
-            return image.peakBackgroundLuminanceFiltered(
-                in: sample.rect,
-                surfaceLuminanceCap: PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
-            )
-        default:
-            return image.peakLuminance(in: sample.rect)
-        }
-    }
 }
 #endif

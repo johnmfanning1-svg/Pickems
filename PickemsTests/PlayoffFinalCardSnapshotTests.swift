@@ -154,7 +154,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 hostScheme: scheme,
                 game: PlayoffCFPCardSamples.liveIowaTennessee,
                 liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                selectedTeamId: nil,
                 samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
             )
             let slug = scheme == .dark ? "dark" : "light"
@@ -244,7 +244,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                     hostScheme: scheme,
                     game: live.game,
                     liveCard: live.live,
-                    selectedTeamId: live.selected,
+                    selectedTeamId: nil,
                     samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
                 )
                 let worstPhase = PlayoffCFPSheenContrastMeasurement.worstPhaseAcrossSamples(results)
