@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// Shared fixture for final CFP comfortable-row previews, renders, and snapshot tests.
@@ -55,3 +56,4 @@ enum PlayoffFinalCardFixture {
         pickResult: .win
     )
 }
+#endif
