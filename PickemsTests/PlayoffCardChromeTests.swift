@@ -9,7 +9,7 @@ struct PlayoffCardChromeTests {
         let ink = PlayoffChrome.glassLightestInk(completed: false)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textPrimary, ink) >= minimum)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textSecondary, ink) >= minimum)
-        let gold = ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48)
+        let gold = PlayoffChrome.goldHighlightRGB(completed: false)
         #expect(ColorContrast.contrastRatio(gold, ink) >= minimum)
     }
 
@@ -17,7 +17,7 @@ struct PlayoffCardChromeTests {
         let ink = PlayoffChrome.glassLightestInk(completed: true)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textPrimary, ink) >= minimum)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textSecondary, ink) >= minimum)
-        let gold = ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
+        let gold = PlayoffChrome.goldHighlightRGB(completed: true)
         #expect(ColorContrast.contrastRatio(gold, ink) >= minimum)
     }
 

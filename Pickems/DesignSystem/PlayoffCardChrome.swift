@@ -97,10 +97,14 @@ enum PlayoffChrome {
     /// WCAG pick-stroke outline when a team accent still fails on the palest glass tone.
     static let pickStrokeHalo = Color.white.opacity(0.42)
 
-    static func goldHighlight(completed: Bool = false) -> Color {
+    static func goldHighlightRGB(completed: Bool = false) -> ColorContrast.RGB {
         completed
-            ? Color(red: 0.82, green: 0.73, blue: 0.42)
-            : Color(red: 0.91, green: 0.82, blue: 0.48) // #E8D07A
+            ? ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
+            : ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48) // #E8D07A
+    }
+
+    static func goldHighlight(completed: Bool = false) -> Color {
+        goldHighlightRGB(completed: completed).color
     }
 
     /// Top gradient stop — palest glass tone (contrast reference for foreground on the card).
