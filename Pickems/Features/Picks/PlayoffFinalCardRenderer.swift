@@ -30,5 +30,32 @@ enum PlayoffFinalCardRenderer {
             colorScheme: colorScheme
         )
     }
+
+    static func denseRow(colorScheme: ColorScheme) -> some View {
+        GamePickRowDense(
+            game: PlayoffFinalCardFixture.game,
+            selectedTeamId: "252",
+            isDisabled: true,
+            liveCard: PlayoffFinalCardFixture.liveCard,
+            lockedCaption: "Locked at kickoff",
+            showsSpread: true,
+            onSelect: { _ in }
+        )
+        .padding(16)
+        .pickemsScreenBackground()
+        .environment(\.colorScheme, colorScheme)
+        .preferredColorScheme(colorScheme)
+    }
+
+    static func renderDense(colorScheme: ColorScheme, width: CGFloat = 390) -> UIImage? {
+        let content = denseRow(colorScheme: colorScheme)
+            .frame(width: width)
+        return ShareCardRenderer.render(
+            content,
+            proposedSize: ProposedViewSize(width: width, height: nil),
+            scale: 2,
+            colorScheme: colorScheme
+        )
+    }
 }
 #endif
