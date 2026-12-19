@@ -1,3 +1,4 @@
+import Darwin
 import SwiftUI
 import Testing
 import UIKit
@@ -62,6 +63,46 @@ struct PlayoffCardSheenTests {
             selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
             rects: PlayoffCFPSheenContrastRects.upcomingComfortableLabels
         )
+    }
+
+    @Test @MainActor func sheenDisabledLabelRectsSampleTrueCardSurface() {
+        setenv("PLAYOFF_SHEEN_DISABLED", "1", 1)
+        defer { unsetenv("PLAYOFF_SHEEN_DISABLED") }
+
+        let cases: [(String, ColorScheme, [CGRect])] = [
+            ("live", .dark, PlayoffCFPSheenContrastRects.liveComfortableLabels),
+            ("live", .light, PlayoffCFPSheenContrastRects.liveComfortableLabels),
+            ("upcoming", .dark, PlayoffCFPSheenContrastRects.upcomingComfortableLabels),
+            ("upcoming", .light, PlayoffCFPSheenContrastRects.upcomingComfortableLabels)
+        ]
+
+        for (slug, scheme, rects) in cases {
+            let game = slug == "live"
+                ? PlayoffCFPCardSamples.liveIowaTennessee
+                : PlayoffCFPCardSamples.upcomingBoiseTexas
+            let live = slug == "live" ? PlayoffCFPCardSamples.liveIowaTennesseeCard : nil
+            let selected = game.awayTeamId
+
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: game,
+                liveCard: live,
+                selectedTeamId: selected,
+                isDisabled: false,
+                colorScheme: scheme
+            ) else {
+                Issue.record("Sheen-off baseline: failed to render \(slug) \(scheme)")
+                continue
+            }
+
+            for rect in rects {
+                let surfacePeak = image.peakBackgroundLuminance(in: rect)
+                let legacyPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: rect)
+                #expect(
+                    surfacePeak <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
+                    "Sheen-off \(slug) \(scheme) surface bgPeak=\(surfacePeak) legacy=\(legacyPeak)"
+                )
+            }
+        }
     }
 
     @Test @MainActor func darkHostSheenRemainsVisibleAtMidSweep() {

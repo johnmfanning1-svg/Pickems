@@ -1,3 +1,4 @@
+import Darwin
 import SwiftUI
 import XCTest
 @testable import Pickems
@@ -43,6 +44,106 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 strengthPairing: .densePillTitles
             )
         }
+    }
+
+    func testExportsLabelRectLuminanceDiagnosticsWhenOnRunner() throws {
+        let base = try snapshotOutputDirectory().deletingLastPathComponent()
+            .appendingPathComponent("playoff-cfp-sheen-diagnostics", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        struct SampleBand: Sendable {
+            let slug: String
+            let rect: CGRect
+        }
+
+        let bands: [SampleBand] = [
+            SampleBand(slug: "liveHomeName", rect: CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)),
+            SampleBand(slug: "liveHomeAbbrev", rect: CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05)),
+            SampleBand(slug: "liveSpreadCaption", rect: CGRect(x: 0.38, y: 0.62, width: 0.22, height: 0.08)),
+            SampleBand(slug: "upcomingHomeName", rect: CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)),
+            SampleBand(slug: "upcomingHomeAbbrev", rect: CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05))
+        ]
+
+        var report = "# CFP label-rect luminance diagnostics\n\n"
+
+        func appendDiagnostics(
+            title: String,
+            game: SlateGame,
+            live: ESPNLiveGameCard?,
+            selected: String,
+            sheenDisabled: Bool
+        ) throws {
+            if sheenDisabled {
+                setenv("PLAYOFF_SHEEN_DISABLED", "1", 1)
+            }
+            defer {
+                if sheenDisabled { unsetenv("PLAYOFF_SHEEN_DISABLED") }
+            }
+
+            for scheme in [ColorScheme.light, ColorScheme.dark] {
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: game,
+                    liveCard: live,
+                    selectedTeamId: selected,
+                    isDisabled: false,
+                    colorScheme: scheme
+                ) else {
+                    XCTFail("Diagnostics render failed \(title) \(scheme)")
+                    continue
+                }
+                let schemeSlug = scheme == .dark ? "dark" : "light"
+                let sheenSlug = sheenDisabled ? "sheen-off" : "sheen-on"
+                report += "## \(title) · \(schemeSlug) · \(sheenSlug)\n\n"
+                report += "Image \(Int(image.size.width * image.scale))×\(Int(image.size.height * image.scale)) px\n\n"
+
+                for band in bands {
+                    let legacy = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: band.rect)
+                    let surface = image.peakBackgroundLuminance(in: band.rect)
+                    let brightestLegacy = image.brightestPixel(in: band.rect, maxLuminance: 0.8199)
+                    let brightestSurface = image.brightestPixel(
+                        in: band.rect,
+                        maxLuminance: PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
+                    )
+                    report += "- **\(band.slug)**: legacyPeak=\(legacy) surfacePeak=\(surface)\n"
+                    if let brightestLegacy {
+                        report += "  - legacyBrightest: \(brightestLegacy.rgbDescription)\n"
+                    }
+                    if let brightestSurface {
+                        report += "  - surfaceBrightest: \(brightestSurface.rgbDescription)\n"
+                    }
+                    guard let crop = image.cropped(normalizedRect: band.rect),
+                          let data = crop.pngData() else { continue }
+                    let name = "\(title)-\(schemeSlug)-\(sheenSlug)-\(band.slug).png"
+                    try data.write(to: base.appendingPathComponent(name), options: .atomic)
+                    report += "  - crop: `\(name)`\n"
+                }
+                report += "\n"
+            }
+        }
+
+        try appendDiagnostics(
+            title: "live-iowa-tenn",
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            sheenDisabled: true
+        )
+        try appendDiagnostics(
+            title: "live-iowa-tenn",
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            sheenDisabled: false
+        )
+        try appendDiagnostics(
+            title: "upcoming-bois-tex",
+            game: PlayoffCFPCardSamples.upcomingBoiseTexas,
+            live: nil,
+            selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
+            sheenDisabled: true
+        )
+
+        try report.data(using: .utf8)?.write(to: base.appendingPathComponent("report.md"), options: .atomic)
     }
 
     func testExportsCFPSheenEvidenceWhenOnRunner() throws {

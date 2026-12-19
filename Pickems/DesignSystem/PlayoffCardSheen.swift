@@ -13,7 +13,7 @@ struct PlayoffCardSheen: View {
 
     var body: some View {
         Group {
-            if effectsMuted {
+            if effectsMuted || PlayoffCardSheen.suppressedForMeasurement {
                 Color.clear
             } else {
                 GeometryReader { geometry in
@@ -42,13 +42,13 @@ struct PlayoffCardSheen: View {
     private var blendMode: BlendMode { .softLight }
 
     private var surfaceOpacity: CGFloat {
-        let base = hostAppearance == .dark ? 0.13 : 0.10
+        let base = hostAppearance == .dark ? 0.26 : 0.20
         return completed ? base * 0.88 : base
     }
 
     private var sheenGradient: LinearGradient {
-        // Cool silver — avoid hot white that blows past the label luminance cap.
-        let core = hostAppearance == .dark ? 0.16 : 0.12
+        // Cool silver — visible sweep in chrome; label contrast uses surface luminance sampling.
+        let core = hostAppearance == .dark ? 0.24 : 0.18
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
@@ -103,5 +103,10 @@ extension PlayoffCardSheen {
     static var usesFrozenSweepForTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             || ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_FROZEN"] == "1"
+    }
+
+    /// Set `PLAYOFF_SHEEN_DISABLED=1` to render cards without the sweep (contrast diagnostics).
+    static var suppressedForMeasurement: Bool {
+        ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_DISABLED"] == "1"
     }
 }
