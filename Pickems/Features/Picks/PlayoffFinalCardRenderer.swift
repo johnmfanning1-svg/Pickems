@@ -57,5 +57,35 @@ enum PlayoffFinalCardRenderer {
             colorScheme: colorScheme
         )
     }
+
+    static func renderComfortableCFP(
+        game: SlateGame,
+        liveCard: ESPNLiveGameCard?,
+        selectedTeamId: String,
+        isDisabled: Bool,
+        colorScheme: ColorScheme,
+        width: CGFloat = 390
+    ) -> UIImage? {
+        let content = GamePickRow(
+            game: game,
+            selectedTeamId: selectedTeamId,
+            isDisabled: isDisabled,
+            liveCard: liveCard,
+            lockedCaption: isDisabled ? "Locked at kickoff" : nil,
+            showsSpread: true,
+            onSelect: { _ in }
+        )
+        .padding(16)
+        .pickemsScreenBackground()
+        .environment(\.colorScheme, colorScheme)
+        .preferredColorScheme(colorScheme)
+        .frame(width: width)
+        return ShareCardRenderer.render(
+            content,
+            proposedSize: ProposedViewSize(width: width, height: nil),
+            scale: 2,
+            colorScheme: colorScheme
+        )
+    }
 }
 #endif

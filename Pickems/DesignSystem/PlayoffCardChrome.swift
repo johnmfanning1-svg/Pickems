@@ -19,7 +19,12 @@ struct PlayoffCardChrome<Content: View>: View {
             content
         }
         .padding(padding)
-        .background { PlayoffChrome.glassFill(completed: isCompleted) }
+        .background {
+            ZStack {
+                PlayoffChrome.glassFill(completed: isCompleted)
+                PlayoffCardSheen.AnimatedSweep(completed: isCompleted)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -66,7 +71,12 @@ struct PlayoffDenseRowChrome: ViewModifier {
     func body(content: Content) -> some View {
         if isPlayoff {
             content
-                .background { PlayoffChrome.glassFill(completed: isCompleted) }
+                .background {
+                    ZStack {
+                        PlayoffChrome.glassFill(completed: isCompleted)
+                        PlayoffCardSheen.AnimatedSweep(completed: isCompleted)
+                    }
+                }
                 .environment(\.colorScheme, .dark)
         } else {
             content

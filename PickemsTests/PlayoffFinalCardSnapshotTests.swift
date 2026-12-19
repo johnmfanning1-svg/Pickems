@@ -45,6 +45,61 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         }
     }
 
+    func testExportsCFPSheenEvidenceWhenOnRunner() throws {
+        let base = try snapshotOutputDirectory().deletingLastPathComponent().appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        struct ExportCase {
+            let slug: String
+            let game: SlateGame
+            let live: ESPNLiveGameCard?
+            let selected: String
+            let disabled: Bool
+        }
+
+        let cases: [ExportCase] = [
+            ExportCase(
+                slug: "live-iowa-tenn",
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                disabled: false
+            ),
+            ExportCase(
+                slug: "upcoming-bois-tex",
+                game: PlayoffCFPCardSamples.upcomingBoiseTexas,
+                live: nil,
+                selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
+                disabled: false
+            ),
+            ExportCase(
+                slug: "final-iu-byu",
+                game: PlayoffCFPCardSamples.finalIUByu,
+                live: PlayoffCFPCardSamples.finalIUByuCard,
+                selected: "252",
+                disabled: true
+            )
+        ]
+
+        for export in cases {
+            for scheme in [ColorScheme.light, ColorScheme.dark] {
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: export.game,
+                    liveCard: export.live,
+                    selectedTeamId: export.selected,
+                    isDisabled: export.disabled,
+                    colorScheme: scheme
+                ) else {
+                    XCTFail("Failed to render \(export.slug) \(scheme)")
+                    continue
+                }
+                guard let data = image.pngData() else { continue }
+                let suffix = scheme == .dark ? "dark" : "light"
+                try data.write(to: base.appendingPathComponent("\(export.slug)-\(suffix).png"), options: .atomic)
+            }
+        }
+    }
+
     func testExportsRenderedSnapshotsWhenOnRunner() throws {
         let base = try snapshotOutputDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -192,11 +247,11 @@ private struct PlayoffFinalInkSampleRects {
         homePickTitle: CGRect(x: 0.72, y: 0.51, width: 0.08, height: 0.08)
     )
 
-    /// Dense one-line row (780×160 @2x): IU abbrev ~x218–252, BYU abbrev ~x594–620; status score ~x748+.
+    /// Dense one-line row (780×160 @2x): IU abbrev ~x70–90, BYU picked title ~x170–215, y ~72–88; score ~x748+.
     static let denseFinalRow = PlayoffFinalInkSampleRects(
-        awayTeamTitle: CGRect(x: 0.218, y: 0.52, width: 0.034, height: 0.08),
+        awayTeamTitle: CGRect(x: 70.0 / 780.0, y: 72.0 / 160.0, width: 20.0 / 780.0, height: 16.0 / 160.0),
         score: CGRect(x: 0.84, y: 0.42, width: 0.12, height: 0.28),
-        homePickTitle: CGRect(x: 0.762, y: 0.52, width: 0.034, height: 0.08)
+        homePickTitle: CGRect(x: 170.0 / 780.0, y: 72.0 / 160.0, width: 45.0 / 780.0, height: 16.0 / 160.0)
     )
 }
 
