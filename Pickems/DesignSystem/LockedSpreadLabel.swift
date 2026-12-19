@@ -10,6 +10,7 @@ struct LockedSpreadLabel: View {
     var font: Font = .caption2.weight(.semibold)
     var lockedColor: Color = PickemsColors.textSecondary
     var lockedPillTitle: String = "Locked"
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
 
     private var referenceCaption: String? {
         guard isLocked else { return nil }
@@ -54,8 +55,10 @@ struct LockedSpreadLabel: View {
                     .font(.caption2)
                     .foregroundStyle(PickemsColors.textSecondary)
                     .accessibilityHidden(true)
+                    .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             }
         }
+        .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
     }
 
     private var lockedPill: some View {

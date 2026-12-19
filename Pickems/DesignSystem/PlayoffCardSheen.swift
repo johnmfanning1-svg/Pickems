@@ -42,8 +42,11 @@ struct PlayoffCardSheen: View {
     private var blendMode: BlendMode { .softLight }
 
     private var surfaceOpacity: CGFloat {
-        // Dark host: keep label-region surface peak ≤ ~0.18 at mid-sweep (4.5:1 vs white).
-        let base = hostAppearance == .dark ? 0.21 : 0.20
+        if PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil {
+            return PlayoffCardSheen.contrastNegativeControlSheenOpacity!
+        }
+        // Dark host: keep geometric label-region surface peak ≤ ~0.18 at mid-sweep.
+        let base = hostAppearance == .dark ? 0.18 : 0.20
         return completed ? base * 0.88 : base
     }
 
@@ -109,5 +112,10 @@ extension PlayoffCardSheen {
     /// Set `PLAYOFF_SHEEN_DISABLED=1` to render cards without the sweep (contrast diagnostics).
     static var suppressedForMeasurement: Bool {
         ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_DISABLED"] == "1"
+    }
+
+    /// Forces an unrealistically bright sweep so contrast regression tests must fail.
+    static var contrastNegativeControlSheenOpacity: CGFloat? {
+        ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_CONTRAST_NEGATIVE_CONTROL"] == "1" ? 0.6 : nil
     }
 }

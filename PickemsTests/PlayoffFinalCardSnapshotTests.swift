@@ -65,6 +65,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         ]
 
         var report = "# CFP label-rect luminance diagnostics\n\n"
+        report += "Geometric sampling: `PLAYOFF_CONTRAST_HIDE_LABEL_TEXT=1`, full rect `peakLuminance` (no cutoff).\n\n"
 
         func appendDiagnostics(
             title: String,
@@ -73,10 +74,12 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             selected: String,
             sheenDisabled: Bool
         ) throws {
+            setenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT", "1", 1)
             if sheenDisabled {
                 setenv("PLAYOFF_SHEEN_DISABLED", "1", 1)
             }
             defer {
+                unsetenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT")
                 if sheenDisabled { unsetenv("PLAYOFF_SHEEN_DISABLED") }
             }
 
@@ -97,19 +100,13 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 report += "Image \(Int(image.size.width * image.scale))×\(Int(image.size.height * image.scale)) px\n\n"
 
                 for band in bands {
+                    let geometric = image.peakLuminance(in: band.rect)
                     let legacy = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: band.rect)
-                    let surface = image.peakBackgroundLuminance(in: band.rect)
-                    let brightestLegacy = image.brightestPixel(in: band.rect, maxLuminance: 0.8199)
-                    let brightestSurface = image.brightestPixel(
-                        in: band.rect,
-                        maxLuminance: PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
-                    )
-                    report += "- **\(band.slug)**: legacyPeak=\(legacy) surfacePeak=\(surface)\n"
-                    if let brightestLegacy {
-                        report += "  - legacyBrightest: \(brightestLegacy.rgbDescription)\n"
-                    }
-                    if let brightestSurface {
-                        report += "  - surfaceBrightest: \(brightestSurface.rgbDescription)\n"
+                    let filtered = image.peakBackgroundLuminanceFiltered(in: band.rect)
+                    let brightestGeometric = image.brightestPixel(in: band.rect, maxLuminance: nil)
+                    report += "- **\(band.slug)**: geometricPeak=\(geometric) legacyFilteredPeak=\(legacy) luminanceFilteredPeak=\(filtered)\n"
+                    if let brightestGeometric {
+                        report += "  - geometricBrightest: \(brightestGeometric.rgbDescription)\n"
                     }
                     guard let crop = image.cropped(normalizedRect: band.rect),
                           let data = crop.pngData() else { continue }

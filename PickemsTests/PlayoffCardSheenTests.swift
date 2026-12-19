@@ -5,9 +5,8 @@ import UIKit
 @testable import Pickems
 
 #if DEBUG
-/// Comfortable-row bands at 390×@2x with mid-sweep frozen (`PlayoffCardSheen.midSweepPhase`).
+/// Comfortable-row label bands at 390×@2x with mid-sweep frozen (`PlayoffCardSheen.midSweepPhase`).
 private struct PlayoffCFPSheenContrastRects {
-    /// Mid-sweep crosses the right pill; sample margins above/below/beside glyphs (not glyph centers).
     static let liveHomeName = CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)
     static let liveHomeAbbrev = CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05)
     static let liveSpreadCaption = CGRect(x: 0.38, y: 0.62, width: 0.22, height: 0.08)
@@ -65,9 +64,42 @@ struct PlayoffCardSheenTests {
         )
     }
 
+    @Test @MainActor func deliberatelyBrightSheenFailsGeometricContrastCheck() {
+        setenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT", "1", 1)
+        setenv("PLAYOFF_SHEEN_CONTRAST_NEGATIVE_CONTROL", "1", 1)
+        defer {
+            unsetenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT")
+            unsetenv("PLAYOFF_SHEEN_CONTRAST_NEGATIVE_CONTROL")
+        }
+
+        guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            isDisabled: false,
+            colorScheme: .dark
+        ) else {
+            Issue.record("Negative control: failed to render")
+            return
+        }
+
+        for rect in PlayoffCFPSheenContrastRects.liveComfortableLabels {
+            let bgPeak = image.peakLuminance(in: rect)
+            let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(bgPeak)
+            #expect(
+                ratio < Self.minimumWhiteContrast,
+                "Negative control should fail contrast (ratio=\(ratio) bgPeak=\(bgPeak))"
+            )
+        }
+    }
+
     @Test @MainActor func sheenDisabledLabelRectsSampleTrueCardSurface() {
         setenv("PLAYOFF_SHEEN_DISABLED", "1", 1)
-        defer { unsetenv("PLAYOFF_SHEEN_DISABLED") }
+        setenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT", "1", 1)
+        defer {
+            unsetenv("PLAYOFF_SHEEN_DISABLED")
+            unsetenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT")
+        }
 
         let cases: [(String, ColorScheme, [CGRect])] = [
             ("live", .dark, PlayoffCFPSheenContrastRects.liveComfortableLabels),
@@ -95,11 +127,11 @@ struct PlayoffCardSheenTests {
             }
 
             for rect in rects {
-                let surfacePeak = image.peakBackgroundLuminance(in: rect)
-                let legacyPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: rect)
+                let geometricPeak = image.peakLuminance(in: rect)
+                let legacyFilteredPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: rect)
                 #expect(
-                    surfacePeak <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
-                    "Sheen-off \(slug) \(scheme) surface bgPeak=\(surfacePeak) legacy=\(legacyPeak)"
+                    geometricPeak <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
+                    "Sheen-off \(slug) \(scheme) geometric bgPeak=\(geometricPeak) legacyFiltered=\(legacyFilteredPeak)"
                 )
             }
         }
@@ -128,6 +160,9 @@ struct PlayoffCardSheenTests {
         selected: String,
         rects: [CGRect]
     ) {
+        setenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT", "1", 1)
+        defer { unsetenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT") }
+
         guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
             game: game,
             liveCard: liveCard,
@@ -140,7 +175,7 @@ struct PlayoffCardSheenTests {
         }
 
         for rect in rects {
-            let peakBackground = image.peakBackgroundLuminance(in: rect)
+            let peakBackground = image.peakLuminance(in: rect)
             let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(peakBackground)
             #expect(
                 ratio >= Self.minimumWhiteContrast,

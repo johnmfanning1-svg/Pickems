@@ -5,6 +5,7 @@ struct PlayoffCardChrome<Content: View>: View {
     let eventNote: String?
     var isCompleted: Bool = false
     @Environment(\.colorScheme) private var hostAppearance
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
     private let padding = EdgeInsets(top: 13, leading: 15, bottom: 12, trailing: 15)
     private let content: Content
 
@@ -55,6 +56,7 @@ struct PlayoffCardChrome<Content: View>: View {
                     .foregroundStyle(PlayoffChrome.goldHighlight(completed: isCompleted))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             } else {
                 Color.clear
                     .frame(maxWidth: .infinity)

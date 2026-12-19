@@ -28,6 +28,7 @@ struct GamePickRow: View {
     let onSelect: (String) -> Void
     @Environment(\.themePalette) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
     @State private var watching = false
     @State private var bounceToken = 0
     @State private var successPulse = false
@@ -160,16 +161,19 @@ struct GamePickRow: View {
             Text(game.matchupSeparator)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(PickemsColors.textSecondary)
+                .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             if let scoreColumn {
                 if !scoreColumn.score.isEmpty {
                     Text(scoreColumn.score)
                         .font(.title3.weight(.bold).monospacedDigit())
                         .foregroundStyle(PickemsColors.textPrimary)
                         .fixedSize()
+                        .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
                 }
                 Text(scoreColumn.caption)
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(scoreColumn.captionIsLive ? PickemsColors.warning : PickemsColors.textSecondary)
+                    .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             }
         }
         .accessibilityElement(children: .combine)
@@ -182,6 +186,7 @@ struct GamePickRow: View {
                 .foregroundStyle(PickemsColors.textSecondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             if showsResultBadge, let result = liveCard?.pickResult {
                 pickResultBadge(result)
             } else if showsSpread {
@@ -319,6 +324,7 @@ struct GamePickRow: View {
                 )
                 Text(name)
                     .font(.body.weight(.semibold))
+                    .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             }
             .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
             .padding(.vertical, PickemsSpacing.xs)
@@ -343,7 +349,7 @@ struct GamePickRow: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if isSelected {
+                if isSelected, !hidesLabelTextForContrast {
                     checkmarkIcon(teamId: teamId, accent: accent)
                         .padding(PickemsSpacing.xxs)
                         .accessibilityHidden(true)

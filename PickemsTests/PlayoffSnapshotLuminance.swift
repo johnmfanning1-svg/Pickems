@@ -33,8 +33,8 @@ extension UIImage {
         rasterSnapshot(in: normalizedRect).luminances.max() ?? 0
     }
 
-    /// Peak composited **card-surface** luma behind labels (excludes glyph/band/halos above the contrast cap).
-    func peakBackgroundLuminance(
+    /// Diagnostic: luminance-filtered peak (not used for pass/fail — avoids circular band exclusion).
+    func peakBackgroundLuminanceFiltered(
         in normalizedRect: CGRect,
         surfaceLuminanceCap: CGFloat = PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
     ) -> CGFloat {
