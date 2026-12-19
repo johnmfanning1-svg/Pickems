@@ -296,7 +296,7 @@ struct GamePickRow: View {
             lockedCaption: lockedCaption,
             showsSpread: showsSpread
         )
-        return Button {
+        let button = Button {
             guard !isDisabled else { return }
             PickemsHaptics.selection()
             // Tap again to clear the Pickem only — never the slate Selection.
@@ -344,7 +344,14 @@ struct GamePickRow: View {
             }
             .animation(.snappy(duration: 0.2), value: isSelected)
         }
-        .buttonStyle(isPlayoffGame ? PlainButtonStyle() : DefaultButtonStyle())
+
+        return Group {
+            if isPlayoffGame {
+                button.buttonStyle(.plain)
+            } else {
+                button
+            }
+        }
         .disabled(isDisabled)
         .foregroundStyle(PickemsColors.textPrimary)
         .accessibilityLabel(access.label)
