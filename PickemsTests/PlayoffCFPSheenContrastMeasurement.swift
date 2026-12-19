@@ -1,5 +1,6 @@
 #if DEBUG
 import CoreGraphics
+import SwiftUI
 import UIKit
 @testable import Pickems
 

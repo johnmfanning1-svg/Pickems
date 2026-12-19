@@ -263,7 +263,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 let suffix = scheme == .dark ? "dark" : "light"
                 try data.write(
                     to: base.appendingPathComponent("\(live.slug)-\(suffix)-worst-phase-\(String(format: "%.2f", worstPhase)).png"),
-                    options: .atomic
+                    options: Data.WritingOptions.atomic
                 )
             }
         }
