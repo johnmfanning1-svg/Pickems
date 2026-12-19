@@ -77,10 +77,10 @@ extension PlayoffCardSheen {
         @Environment(\.playoffSheenPhase) private var sharedPhase
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-        @Environment(\.accessibilityContrast) private var accessibilityContrast
+        @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
         private var effectsMuted: Bool {
-            reduceTransparency || accessibilityContrast == .increased
+            reduceTransparency || colorSchemeContrast == .increased
         }
 
         private var resolvedPhase: CGFloat {
