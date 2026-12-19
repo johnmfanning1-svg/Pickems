@@ -72,6 +72,11 @@ struct GamePickRow: View {
         isDisabled && !isPlayoffGame
     }
 
+    /// Locked/final playoff picks: full-strength team marks and abbreviations (not system disabled gray).
+    private var playoffLockedPickControls: Bool {
+        isPlayoffGame && isDisabled
+    }
+
     var body: some View {
         Group {
             if isPlayoffGame {
@@ -309,11 +314,13 @@ struct GamePickRow: View {
                     teamId: teamId,
                     rank: rank,
                     size: 28,
-                    showsAbbreviationFallback: false
+                    showsAbbreviationFallback: false,
+                    primaryPlaceholderIcon: playoffLockedPickControls
                 )
                 Text(name)
                     .font(.body.weight(.semibold))
             }
+            .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
             .padding(.vertical, PickemsSpacing.xs)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 56)
@@ -346,14 +353,15 @@ struct GamePickRow: View {
         }
 
         return Group {
-            if isPlayoffGame {
+            if playoffLockedPickControls {
+                button.buttonStyle(PlayoffLockedPickButtonStyle())
+            } else if isPlayoffGame {
                 button.buttonStyle(.plain)
             } else {
                 button
             }
         }
         .disabled(isDisabled)
-        .foregroundStyle(PickemsColors.textPrimary)
         .accessibilityLabel(access.label)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])
         .accessibilityHint(access.hint)

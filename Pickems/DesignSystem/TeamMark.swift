@@ -13,6 +13,8 @@ struct TeamMark: View {
     var size: CGFloat = 32
     /// When true and logo is missing, show abbreviation as the mark (live scoreboard style).
     var showsAbbreviationFallback: Bool = true
+    /// When true, the football placeholder uses primary ink instead of secondary (playoff glass locked rows).
+    var primaryPlaceholderIcon: Bool = false
 
     private var displayRank: Int? {
         TeamDisplay.top25Rank(rank)
@@ -79,7 +81,7 @@ struct TeamMark: View {
                 .resizable()
                 .scaledToFit()
                 .padding(size * 0.15)
-                .foregroundStyle(PickemsColors.textSecondary)
+                .foregroundStyle(primaryPlaceholderIcon ? PickemsColors.textPrimary : PickemsColors.textSecondary)
         }
     }
 

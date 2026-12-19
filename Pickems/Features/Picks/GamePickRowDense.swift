@@ -119,6 +119,10 @@ struct GamePickRowDense: View {
         game.isPlayoff == true
     }
 
+    private var playoffLockedPickControls: Bool {
+        isPlayoffGame && isDisabled
+    }
+
     var body: some View {
         Group {
             if dynamicTypeSize >= .xxxLarge {
@@ -335,7 +339,7 @@ struct GamePickRowDense: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 8)
                 .frame(minHeight: 44)
-                .foregroundStyle(PickemsColors.textPrimary)
+                .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
                 .background(
                     isSelected
                         ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)
@@ -365,9 +369,8 @@ struct GamePickRowDense: View {
                 }
                 .animation(.snappy(duration: 0.2), value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(playoffLockedPickControls ? PlayoffLockedPickButtonStyle() : .plain)
         .disabled(isDisabled)
-        // Plain skips the system disabled fade. Playoff picks stay full strength when locked/final.
         .opacity(isPlayoffGame ? 1 : (isDisabled ? 0.5 : 1))
         .accessibilityLabel(pillLabel)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])

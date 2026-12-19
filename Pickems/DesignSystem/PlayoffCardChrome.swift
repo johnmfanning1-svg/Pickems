@@ -90,10 +90,18 @@ struct PlayoffDenseLeadingBar: View {
     }
 }
 
+/// Plain pick controls stay full-strength when `.disabled(true)` on playoff glass (system still dims plain buttons).
+struct PlayoffLockedPickButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(1)
+    }
+}
+
 enum PlayoffChrome {
     static let glassInk = ColorContrast.RGB.from(hex: "#0B0B0D")
     static let goldGlow = Color(red: 0.79, green: 0.64, blue: 0.30)
     static let pickFillOpacity = 0.25
+    static let teamNameInk = PickemsSurfaces.dark.textPrimary.color
     /// WCAG pick-stroke outline when a team accent still fails on the palest glass tone.
     static let pickStrokeHalo = Color.white.opacity(0.42)
 
