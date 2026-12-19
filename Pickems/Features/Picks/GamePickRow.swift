@@ -161,7 +161,11 @@ struct GamePickRow: View {
         return VStack(spacing: 2) {
             Text(game.matchupSeparator)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(inkHidden ? Color.clear : PickemsColors.textSecondary)
+                .foregroundStyle(
+                    inkHidden
+                        ? Color.clear
+                        : (isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary)
+                )
             if let scoreColumn {
                 if !scoreColumn.score.isEmpty {
                     Text(scoreColumn.score)

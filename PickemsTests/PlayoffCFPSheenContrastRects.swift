@@ -69,7 +69,8 @@ enum PlayoffCFPSheenContrastRects {
     static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
     static let liveQuarterCaption = band(centerX: 0.485, centerY: y(248, height: 14), width: w(48), height: h(16))
     static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(258, height: 18), width: w(56), height: h(18))
-    static let liveAwayName = band(centerX: 0.195, centerY: y(232, height: 18), width: w(72), height: h(20))
+    /// Inset from gold leading border (diagnostics brightest @ ~(0.15, 0.62) on border, not name ink).
+    static let liveAwayName = band(centerX: 0.24, centerY: y(232, height: 18), width: w(64), height: h(18))
     static let liveHomeName = band(centerX: 0.810, centerY: y(248, height: 18), width: w(96), height: h(20))
     static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(268, height: 18), width: w(56), height: h(18))
     static let liveKickoffDate = band(centerX: 0.22, centerY: y(306, height: 14), width: w(168), height: h(16))
@@ -91,7 +92,7 @@ enum PlayoffCFPSheenContrastRects {
             rect: liveHeader,
             foreground: PlayoffChrome.goldHighlightRGB()
         ),
-        PlayoffCFPSheenContrastSample(slug: "versus", rect: liveVersus, foreground: ink.textSecondary),
+        PlayoffCFPSheenContrastSample(slug: "versus", rect: liveVersus, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "score", rect: liveScore, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "quarterCaption", rect: liveQuarterCaption, foreground: ink.warning),
         PlayoffCFPSheenContrastSample(slug: "awayAbbrev", rect: liveAwayAbbrev, foreground: ink.textPrimary),
