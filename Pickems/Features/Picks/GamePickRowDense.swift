@@ -261,12 +261,16 @@ struct GamePickRowDense: View {
     }
 
     private func pickAccent(for teamId: String) -> Color {
-        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+        isPlayoffGame
+            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isFinal)
+            : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
-        return ColorContrast.onAccent(for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId)).color
+        return ColorContrast.onAccent(
+            for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isFinal)
+        ).color
     }
 
     @ViewBuilder
@@ -344,6 +348,12 @@ struct GamePickRowDense: View {
                             lineWidth: isSelected ? 1.5 : 1
                         )
                 )
+                .overlay {
+                    if isPlayoffGame, isSelected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if isSelected {
                         denseCheckmarkIcon(teamId: teamId, accent: accent)

@@ -5,45 +5,40 @@ import Testing
 struct PlayoffCardChromeTests {
     private let minimum = ColorContrast.minimumAccentContrast
 
-    @Test func activeGlassUsesOpaqueStops() {
-        let ink = PlayoffChrome.activeGlassInk
+    @Test func activeGlassLightestStopMeetsForegroundContrast() {
+        let ink = PlayoffChrome.glassLightestInk(completed: false)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textPrimary, ink) >= minimum)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textSecondary, ink) >= minimum)
-    }
-
-    @Test func completedGlassMeetsForegroundContrast() {
-        let ink = PlayoffChrome.completedGlassInk
-        #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textPrimary, ink) >= minimum)
-        #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textSecondary, ink) >= minimum)
-        let gold = ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
-        #expect(ColorContrast.contrastRatio(gold, ink) >= minimum)
-    }
-
-    @Test func completedGoldHighlightContrast() {
-        let ink = PlayoffChrome.completedGlassInk
-        let gold = ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
-        #expect(ColorContrast.contrastRatio(gold, ink) >= minimum)
-    }
-
-    @Test func activeGoldHighlightContrast() {
-        let ink = PlayoffChrome.activeGlassInk
         let gold = ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48)
         #expect(ColorContrast.contrastRatio(gold, ink) >= minimum)
     }
 
-    @Test func byuPickAccentOnActiveAndCompletedGlass() {
-        let accent = PlayoffPickAccent.resolvedRGB(forTeamId: "252")
-        #expect(ColorContrast.contrastRatio(accent, PlayoffChrome.activeGlassInk) >= minimum)
-        #expect(ColorContrast.contrastRatio(accent, PlayoffChrome.completedGlassInk) >= minimum)
+    @Test func completedGlassLightestStopMeetsForegroundContrast() {
+        let ink = PlayoffChrome.glassLightestInk(completed: true)
+        #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textPrimary, ink) >= minimum)
+        #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.textSecondary, ink) >= minimum)
+        let gold = ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
+        #expect(ColorContrast.contrastRatio(gold, ink) >= minimum)
     }
 
-    @Test func successBadgeContrastOnPlayoffGlass() {
-        let ink = PlayoffChrome.completedGlassInk
+    @Test func byuPickAccentOnLightestGlassStops() {
+        let accentActive = PlayoffPickAccent.resolvedRGB(forTeamId: "252", glassCompleted: false)
+        let accentDone = PlayoffPickAccent.resolvedRGB(forTeamId: "252", glassCompleted: true)
+        #expect(
+            ColorContrast.contrastRatio(accentActive, PlayoffChrome.glassLightestInk(completed: false)) >= minimum
+        )
+        #expect(
+            ColorContrast.contrastRatio(accentDone, PlayoffChrome.glassLightestInk(completed: true)) >= minimum
+        )
+    }
+
+    @Test func successBadgeContrastOnCompletedLightestGlass() {
+        let ink = PlayoffChrome.glassLightestInk(completed: true)
         #expect(ColorContrast.contrastRatio(PickemsSurfaces.dark.success, ink) >= minimum)
     }
 
-    @Test func glassBackgroundInkMatchesCompletionState() {
-        #expect(PlayoffChrome.glassBackgroundInk(completed: false) == PlayoffChrome.activeGlassInk)
-        #expect(PlayoffChrome.glassBackgroundInk(completed: true) == PlayoffChrome.completedGlassInk)
+    @Test func glassLightestInkTracksCompletionState() {
+        #expect(PlayoffChrome.glassLightestInk(completed: false).hex == "#1C1710")
+        #expect(PlayoffChrome.glassLightestInk(completed: true).hex == "#16120D")
     }
 }

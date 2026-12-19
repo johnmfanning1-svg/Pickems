@@ -92,12 +92,10 @@ struct PlayoffDenseLeadingBar: View {
 
 enum PlayoffChrome {
     static let glassInk = ColorContrast.RGB.from(hex: "#0B0B0D")
-    /// WCAG reference surface for labels on active playoff glass (opaque stops only).
-    static let activeGlassInk = ColorContrast.RGB.from(hex: "#0C0B0E")
-    /// Slightly darker ink for completed playoff cards.
-    static let completedGlassInk = ColorContrast.RGB.from(hex: "#08080A")
     static let goldGlow = Color(red: 0.79, green: 0.64, blue: 0.30)
     static let pickFillOpacity = 0.25
+    /// WCAG pick-stroke outline when a team accent still fails on the palest glass tone.
+    static let pickStrokeHalo = Color.white.opacity(0.42)
 
     static func goldHighlight(completed: Bool = false) -> Color {
         completed
@@ -105,8 +103,11 @@ enum PlayoffChrome {
             : Color(red: 0.91, green: 0.82, blue: 0.48) // #E8D07A
     }
 
-    static func glassBackgroundInk(completed: Bool) -> ColorContrast.RGB {
-        completed ? completedGlassInk : activeGlassInk
+    /// Top gradient stop — palest glass tone (contrast reference for foreground on the card).
+    static func glassLightestInk(completed: Bool) -> ColorContrast.RGB {
+        completed
+            ? ColorContrast.RGB(r: 0.085, g: 0.070, b: 0.050)
+            : ColorContrast.RGB(r: 0.11, g: 0.09, b: 0.063)
     }
 
     static func glassFill(completed: Bool = false) -> LinearGradient {
@@ -129,7 +130,7 @@ enum PlayoffChrome {
         return LinearGradient(
             stops: [
                 .init(color: Color(red: 0.11, green: 0.09, blue: 0.063), location: 0),
-                .init(color: Color(red: 0.056, green: 0.054, blue: 0.066), location: 0.36),
+                .init(color: Color(red: 0.078, green: 0.075, blue: 0.094).opacity(0.36), location: 0.36),
                 .init(color: Color(red: 0.047, green: 0.047, blue: 0.055), location: 0.70),
                 .init(color: Color(red: 0.043, green: 0.043, blue: 0.051), location: 1)
             ],

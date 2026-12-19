@@ -254,12 +254,14 @@ struct GamePickRow: View {
     }
 
     private func pickAccent(for teamId: String) -> Color {
-        isPlayoffGame ? PlayoffPickAccent.resolved(forTeamId: teamId) : theme.accent
+        isPlayoffGame
+            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isPlayoffCompleted)
+            : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
-        let rgb = PlayoffPickAccent.resolvedRGB(forTeamId: teamId)
+        let rgb = PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isPlayoffCompleted)
         return ColorContrast.onAccent(for: rgb).color
     }
 
@@ -327,6 +329,12 @@ struct GamePickRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
             }
+            .overlay {
+                if isPlayoffGame, isSelected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     checkmarkIcon(teamId: teamId, accent: accent)
@@ -336,6 +344,7 @@ struct GamePickRow: View {
             }
             .animation(.snappy(duration: 0.2), value: isSelected)
         }
+        .buttonStyle(isPlayoffGame ? .plain : .automatic)
         .disabled(isDisabled)
         .foregroundStyle(PickemsColors.textPrimary)
         .accessibilityLabel(access.label)
@@ -345,83 +354,15 @@ struct GamePickRow: View {
 }
 
 #if DEBUG
-private enum PlayoffFinalComfortablePreview {
-    static let kickoff = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 2, hour: 20)) ?? Date()
-
-    static let game = SlateGame(
-        id: "cfp-final-iu-byu",
-        espnEventId: "cfp-final-iu-byu",
-        homeTeamId: "252",
-        homeTeamName: "BYU",
-        homeTeamAbbreviation: "BYU",
-        homeTeamLogoURL: nil,
-        awayTeamId: "84",
-        awayTeamName: "Indiana",
-        awayTeamAbbreviation: "IU",
-        awayTeamLogoURL: nil,
-        spread: 3.5,
-        spreadTeamId: "252",
-        kickoff: kickoff,
-        status: .final,
-        homeScore: 31,
-        awayScore: 21,
-        winnerTeamId: "252",
-        isNeutralSite: true,
-        isPlayoff: true,
-        playoffRound: "quarterfinal",
-        eventNote: "College Football Playoff Quarterfinal"
-    )
-
-    static let liveCard = ESPNLiveGameCard(
-        id: game.id,
-        espnEventId: game.espnEventId,
-        awayTeamId: game.awayTeamId,
-        awayTeamName: game.awayTeamName,
-        awayTeamAbbreviation: game.awayTeamAbbreviation,
-        awayTeamLogoURL: nil,
-        homeTeamId: game.homeTeamId,
-        homeTeamName: game.homeTeamName,
-        homeTeamAbbreviation: game.homeTeamAbbreviation,
-        homeTeamLogoURL: nil,
-        awayScore: 21,
-        homeScore: 31,
-        spreadLabel: game.favoriteSpreadDisplay,
-        status: .final,
-        statusDetail: "Final",
-        kickoff: kickoff,
-        isSlateGame: true,
-        homeCuratedRank: nil,
-        awayCuratedRank: nil,
-        homeConferenceId: nil,
-        awayConferenceId: nil,
-        userPickTeamAbbreviation: "BYU",
-        pickResult: .win
-    )
-
-    @ViewBuilder
-    static func row(colorScheme: ColorScheme) -> some View {
-        ScrollView {
-            GamePickRow(
-                game: game,
-                selectedTeamId: "252",
-                isDisabled: true,
-                liveCard: liveCard,
-                lockedCaption: "Locked at kickoff",
-                showsSpread: true,
-                onSelect: { _ in }
-            )
-            .padding()
-        }
-        .pickemsScreenBackground()
-        .preferredColorScheme(colorScheme)
+#Preview("CFP final comfortable light", traits: .sizeThatFitsLayout) {
+    ScrollView {
+        PlayoffFinalCardRenderer.comfortableRow(colorScheme: .light)
     }
 }
 
-#Preview("CFP final comfortable light", traits: .sizeThatFitsLayout) {
-    PlayoffFinalComfortablePreview.row(colorScheme: .light)
-}
-
 #Preview("CFP final comfortable dark", traits: .sizeThatFitsLayout) {
-    PlayoffFinalComfortablePreview.row(colorScheme: .dark)
+    ScrollView {
+        PlayoffFinalCardRenderer.comfortableRow(colorScheme: .dark)
+    }
 }
 #endif
