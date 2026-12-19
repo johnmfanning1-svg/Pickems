@@ -21,7 +21,12 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 XCTFail("Failed to render \(scheme)")
                 continue
             }
-            assertLockedPlayoffInkBrightness(image: image, scheme: scheme)
+            assertLockedPlayoffInkBrightness(
+                image: image,
+                scheme: scheme,
+                rects: .comfortableFinalRow,
+                layout: "comfortable"
+            )
         }
     }
 
@@ -31,7 +36,12 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 XCTFail("Failed to render dense \(scheme)")
                 continue
             }
-            assertLockedPlayoffInkBrightness(image: image, scheme: scheme, layout: "dense")
+            assertLockedPlayoffInkBrightness(
+                image: image,
+                scheme: scheme,
+                rects: .denseFinalRow,
+                layout: "dense"
+            )
         }
     }
 
@@ -46,13 +56,14 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
     private func assertLockedPlayoffInkBrightness(
         image: UIImage,
         scheme: ColorScheme,
-        layout: String = "comfortable",
+        rects: PlayoffFinalInkSampleRects,
+        layout: String,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let awayTeamPeak = image.peakLuminance(in: CGRect(x: 0.06, y: 0.38, width: 0.28, height: 0.36))
-        let scorePeak = image.peakLuminance(in: CGRect(x: 0.40, y: 0.34, width: 0.22, height: 0.30))
-        let homePickPeak = image.peakLuminance(in: CGRect(x: 0.66, y: 0.38, width: 0.24, height: 0.36))
+        let awayTeamPeak = image.peakLuminance(in: rects.awayTeamTitle)
+        let scorePeak = image.peakLuminance(in: rects.score)
+        let homePickPeak = image.peakLuminance(in: rects.homePickTitle)
         XCTAssertGreaterThan(
             awayTeamPeak,
             0.72,
@@ -71,7 +82,14 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         XCTAssertLessThan(
             abs(awayTeamPeak - scorePeak),
             0.18,
-            "Team names should match score strength (\(layout) \(scheme))",
+            "Away team names should match score strength (\(layout) \(scheme))",
+            file: file,
+            line: line
+        )
+        XCTAssertLessThan(
+            abs(homePickPeak - scorePeak),
+            0.18,
+            "BYU pick title should match score strength (\(layout) \(scheme))",
             file: file,
             line: line
         )
@@ -108,6 +126,27 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             .deletingLastPathComponent()
         return repoRoot.appendingPathComponent("build/playoff-final-card", isDirectory: true)
     }
+}
+
+/// Normalized top-left sample bands tuned per layout (see #255 review / CI snapshots).
+private struct PlayoffFinalInkSampleRects {
+    let awayTeamTitle: CGRect
+    let score: CGRect
+    let homePickTitle: CGRect
+
+    /// Comfortable chips: center score column; BYU band samples the abbrev only (excludes top-trailing checkmark).
+    static let comfortableFinalRow = PlayoffFinalInkSampleRects(
+        awayTeamTitle: CGRect(x: 0.06, y: 0.38, width: 0.28, height: 0.36),
+        score: CGRect(x: 0.40, y: 0.34, width: 0.22, height: 0.30),
+        homePickTitle: CGRect(x: 0.72, y: 0.51, width: 0.08, height: 0.08)
+    )
+
+    /// Dense one-line row: pill captions sit left of the status column (final score). Bands avoid the score + check stack.
+    static let denseFinalRow = PlayoffFinalInkSampleRects(
+        awayTeamTitle: CGRect(x: 0.12, y: 0.48, width: 0.11, height: 0.14),
+        score: CGRect(x: 0.74, y: 0.40, width: 0.14, height: 0.28),
+        homePickTitle: CGRect(x: 0.40, y: 0.48, width: 0.11, height: 0.14)
+    )
 }
 
 private extension UIImage {
