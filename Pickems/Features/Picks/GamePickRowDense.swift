@@ -96,6 +96,7 @@ struct GamePickRowDense: View {
         GamePickRowPresentation.resolvedSelectedTeamId(selectedTeamId)
     }
 
+    /// Matches `GamePickRow.displayedStatus` / `isPlayoffCompleted` on comfortable rows.
     private var isFinal: Bool {
         (liveCard?.status ?? game.status) == .final
     }
