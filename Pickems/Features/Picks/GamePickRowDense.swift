@@ -195,7 +195,7 @@ struct GamePickRowDense: View {
             }
             row
         }
-        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame))
+        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame, isCompleted: isFinal))
     }
 
     private var singleLine: some View {
@@ -356,8 +356,8 @@ struct GamePickRowDense: View {
         }
         .buttonStyle(.plain)
         .disabled(isDisabled)
-        // Plain skips the system disabled fade. Comfortable uses the default style, which draws at half opacity.
-        .opacity(isDisabled ? 0.5 : 1)
+        // Plain skips the system disabled fade. Playoff picks stay full strength when locked/final.
+        .opacity(isPlayoffGame ? 1 : (isDisabled ? 0.5 : 1))
         .accessibilityLabel(pillLabel)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])
         .accessibilityHint(access.hint)

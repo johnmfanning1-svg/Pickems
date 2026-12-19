@@ -63,10 +63,19 @@ struct GamePickRow: View {
         game.isPlayoff == true
     }
 
+    private var isPlayoffCompleted: Bool {
+        isPlayoffGame && displayedStatus == .final
+    }
+
+    /// Regular cards dim when locked; playoff rows keep foreground at full opacity.
+    private var dimsComfortableRowWhenDisabled: Bool {
+        isDisabled && !isPlayoffGame
+    }
+
     var body: some View {
         Group {
             if isPlayoffGame {
-                PlayoffCardChrome(eventNote: game.eventNote) {
+                PlayoffCardChrome(eventNote: game.eventNote, isCompleted: isPlayoffCompleted) {
                     pickRowContent
                 }
             } else {
@@ -83,7 +92,7 @@ struct GamePickRow: View {
                 .animation(.easeOut(duration: 0.6), value: successPulse)
                 .allowsHitTesting(false)
         }
-        .opacity(isDisabled ? 0.55 : 1)
+        .opacity(dimsComfortableRowWhenDisabled ? 0.55 : 1)
         .accessibilityElement(children: .contain)
         .onAppear {
             watching = displayedStatus != .final
@@ -334,3 +343,85 @@ struct GamePickRow: View {
         .accessibilityHint(access.hint)
     }
 }
+
+#if DEBUG
+private enum PlayoffFinalComfortablePreview {
+    static let kickoff = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 2, hour: 20)) ?? Date()
+
+    static let game = SlateGame(
+        id: "cfp-final-iu-byu",
+        espnEventId: "cfp-final-iu-byu",
+        homeTeamId: "252",
+        homeTeamName: "BYU",
+        homeTeamAbbreviation: "BYU",
+        homeTeamLogoURL: nil,
+        awayTeamId: "84",
+        awayTeamName: "Indiana",
+        awayTeamAbbreviation: "IU",
+        awayTeamLogoURL: nil,
+        spread: 3.5,
+        spreadTeamId: "252",
+        kickoff: kickoff,
+        status: .final,
+        homeScore: 31,
+        awayScore: 21,
+        winnerTeamId: "252",
+        isNeutralSite: true,
+        isPlayoff: true,
+        playoffRound: "quarterfinal",
+        eventNote: "College Football Playoff Quarterfinal"
+    )
+
+    static let liveCard = ESPNLiveGameCard(
+        id: game.id,
+        espnEventId: game.espnEventId,
+        awayTeamId: game.awayTeamId,
+        awayTeamName: game.awayTeamName,
+        awayTeamAbbreviation: game.awayTeamAbbreviation,
+        awayTeamLogoURL: nil,
+        homeTeamId: game.homeTeamId,
+        homeTeamName: game.homeTeamName,
+        homeTeamAbbreviation: game.homeTeamAbbreviation,
+        homeTeamLogoURL: nil,
+        awayScore: 21,
+        homeScore: 31,
+        spreadLabel: game.favoriteSpreadDisplay,
+        status: .final,
+        statusDetail: "Final",
+        kickoff: kickoff,
+        isSlateGame: true,
+        homeCuratedRank: nil,
+        awayCuratedRank: nil,
+        homeConferenceId: nil,
+        awayConferenceId: nil,
+        userPickTeamAbbreviation: "BYU",
+        pickResult: .win
+    )
+
+    @ViewBuilder
+    static func row(colorScheme: ColorScheme) -> some View {
+        ScrollView {
+            GamePickRow(
+                game: game,
+                selectedTeamId: "252",
+                isDisabled: true,
+                liveCard: liveCard,
+                lockedCaption: "Locked at kickoff",
+                showsSpread: true,
+                onSelect: { _ in }
+            )
+            .padding()
+        }
+        .pickemsScreenBackground()
+        .preferredColorScheme(colorScheme)
+    }
+}
+
+#Preview("CFP final comfortable light", traits: .sizeThatFitsLayout) {
+    PlayoffFinalComfortablePreview.row(colorScheme: .light)
+}
+
+#Preview("CFP final comfortable dark", traits: .sizeThatFitsLayout) {
+    PlayoffFinalComfortablePreview.row(colorScheme: .dark)
+}
+#endif

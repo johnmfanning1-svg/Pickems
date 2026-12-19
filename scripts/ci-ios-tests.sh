@@ -67,7 +67,7 @@ set -e
 # Bowl Season slate UX + LGTM fixes (TBD pool, stacked preview) adds 5 tests.
 # TBD bowl rows + placeholder rank guards (#243) adds 4 tests.
 # Collapsible kickoff-day section headers adds 7 tests.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1117}"
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1124}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
