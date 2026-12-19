@@ -50,20 +50,29 @@ struct PlayoffCardChrome<Content: View>: View {
     /// Always reserves seal space so matchup checkmarks never sit under the 34pt mark.
     private var playoffHeader: some View {
         HStack(alignment: .top, spacing: 8) {
-            if let note = trimmedEventNote {
+            if hidesLabelTextForContrast {
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .accessibilityHidden(true)
+            } else if let note = trimmedEventNote {
                 Text(note)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(PlayoffChrome.goldHighlight(completed: isCompleted))
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             } else {
                 Color.clear
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
             }
-            PlayoffSeal(size: 34)
-                .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
+            if hidesLabelTextForContrast {
+                Color.clear
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
+            } else {
+                PlayoffSeal(size: 34)
+                    .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
+            }
         }
         .frame(minHeight: 34)
     }

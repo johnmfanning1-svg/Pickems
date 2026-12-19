@@ -19,11 +19,14 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Preserves layout while omitting visible label copy for contrast raster sampling.
+    /// Preserves layout; `ImageRenderer` may still rasterize `.hidden()` — use near-zero opacity instead.
     @ViewBuilder
     func playoffContrastLabelInkHidden(when hidden: Bool) -> some View {
         if hidden {
-            self.hidden()
+            self
+                .opacity(0.001)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
         } else {
             self
         }

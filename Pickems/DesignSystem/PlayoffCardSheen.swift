@@ -16,30 +16,51 @@ struct PlayoffCardSheen: View {
             if effectsMuted || PlayoffCardSheen.suppressedForMeasurement {
                 Color.clear
             } else {
-                GeometryReader { geometry in
-                    let size = geometry.size
-                    let travel = size.width + size.height
-                    let offset = (resolvedPhase * 2 - 0.5) * travel
-                    let band = max(size.width, size.height) * 0.22
+                ZStack {
+                    GeometryReader { geometry in
+                        let size = geometry.size
+                        let travel = size.width + size.height
+                        let offset = (resolvedPhase * 2 - 0.5) * travel
+                        let band = max(size.width, size.height) * 0.22
 
-                    Rectangle()
-                        .fill(sheenGradient)
-                        .frame(width: band, height: travel * 1.6)
-                        .rotationEffect(.degrees(-32))
-                        .offset(x: offset - size.width * 0.35, y: -size.height * 0.2)
-                        .frame(width: size.width, height: size.height)
-                        .clipped()
+                        Rectangle()
+                            .fill(sheenGradient)
+                            .frame(width: band, height: travel * 1.6)
+                            .rotationEffect(.degrees(-32))
+                            .offset(x: offset - size.width * 0.35, y: -size.height * 0.2)
+                            .frame(width: size.width, height: size.height)
+                            .clipped()
+                    }
+                    .blendMode(blendMode)
+                    .opacity(surfaceOpacity)
+
+                    if PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil {
+                        Rectangle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(0),
+                                        Color.white.opacity(0.65),
+                                        Color.white.opacity(0)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .blendMode(.screen)
+                            .opacity(0.85)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .blendMode(blendMode)
-                .opacity(surfaceOpacity)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    /// Keeps composited card ink under white labels ≤ `maxBackgroundLuminanceForWhiteText`.
-    private var blendMode: BlendMode { .softLight }
+    private var blendMode: BlendMode {
+        PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil ? .screen : .softLight
+    }
 
     private var surfaceOpacity: CGFloat {
         if PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil {

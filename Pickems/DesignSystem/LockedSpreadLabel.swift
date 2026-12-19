@@ -23,6 +23,16 @@ struct LockedSpreadLabel: View {
     }
 
     var body: some View {
+        if hidesLabelTextForContrast {
+            Color.clear
+                .frame(width: 96, height: 28)
+                .accessibilityHidden(true)
+        } else {
+            spreadLabelBody
+        }
+    }
+
+    private var spreadLabelBody: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .center, spacing: 6) {
                 // Combined locked-line label; info button stays its own element so VoiceOver can open it.
@@ -55,10 +65,8 @@ struct LockedSpreadLabel: View {
                     .font(.caption2)
                     .foregroundStyle(PickemsColors.textSecondary)
                     .accessibilityHidden(true)
-                    .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
             }
         }
-        .playoffContrastLabelInkHidden(when: hidesLabelTextForContrast)
     }
 
     private var lockedPill: some View {
