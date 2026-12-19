@@ -22,7 +22,7 @@ enum PlayoffCFPSheenContrastMeasurement {
         phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
     ) -> [PlayoffCFPSheenContrastWorstCase] {
         let selectionForGlassContrast = selectedTeamId ?? ""
-        samples.map { sample in
+        return samples.map { sample in
             var worst = PlayoffCFPSheenContrastWorstCase(
                 sample: sample,
                 phase: phases.first ?? PlayoffCardSheen.midSweepPhase,
