@@ -328,7 +328,7 @@ struct GamePickRowDense: View {
                 isFinal: isFinal
             )
         )
-        return Button {
+        let pill = Button {
             guard !isDisabled else { return }
             PickemsHaptics.selection()
             onSelect(isSelected ? "" : teamId)
@@ -369,7 +369,14 @@ struct GamePickRowDense: View {
                 }
                 .animation(.snappy(duration: 0.2), value: isSelected)
         }
-        .buttonStyle(playoffLockedPickControls ? PlayoffLockedPickButtonStyle() : .plain)
+
+        return Group {
+            if playoffLockedPickControls {
+                pill.buttonStyle(PlayoffLockedPickButtonStyle())
+            } else {
+                pill.buttonStyle(.plain)
+            }
+        }
         .disabled(isDisabled)
         .opacity(isPlayoffGame ? 1 : (isDisabled ? 0.5 : 1))
         .accessibilityLabel(pillLabel)
