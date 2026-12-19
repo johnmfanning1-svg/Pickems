@@ -4,9 +4,19 @@ import UIKit
 enum PlayoffSnapshotLuminance {
     /// WCAG contrast ratio for white (#FFF) on a gamma-encoded background luma.
     static func contrastRatioWhiteOnBackground(_ backgroundLuminance: CGFloat) -> CGFloat {
-        let foreground = 1.0
+        contrastRatio(
+            foreground: ColorContrast.RGB(r: 1, g: 1, b: 1),
+            backgroundLuminance: backgroundLuminance
+        )
+    }
+
+    /// Contrast ratio using foreground relative luminance vs gamma-encoded background sample.
+    static func contrastRatio(foreground: ColorContrast.RGB, backgroundLuminance: CGFloat) -> CGFloat {
         let background = min(1, max(0, backgroundLuminance))
-        return (foreground + 0.05) / (background + 0.05)
+        let foregroundLuminance = foreground.luminance
+        let lighter = max(foregroundLuminance, background)
+        let darker = min(foregroundLuminance, background)
+        return CGFloat((lighter + 0.05) / (darker + 0.05))
     }
 }
 

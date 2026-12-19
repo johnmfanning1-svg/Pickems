@@ -55,14 +55,12 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             let rect: CGRect
         }
 
-        let bands: [SampleBand] = [
-            SampleBand(slug: "liveHomeName", rect: PlayoffCFPSheenContrastRects.liveHomeName),
-            SampleBand(slug: "liveHomeAbbrev", rect: PlayoffCFPSheenContrastRects.liveHomeAbbrev),
-            SampleBand(slug: "liveSpreadCaption", rect: PlayoffCFPSheenContrastRects.liveSpreadCaption),
-            SampleBand(slug: "upcomingHomeName", rect: PlayoffCFPSheenContrastRects.upcomingHomeName),
-            SampleBand(slug: "upcomingHomeAbbrev", rect: PlayoffCFPSheenContrastRects.upcomingHomeAbbrev),
-            SampleBand(slug: "chromeBand", rect: PlayoffCFPSheenContrastRects.chromeBand)
-        ]
+        var bands: [SampleBand] = PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples.map {
+            SampleBand(slug: $0.slug, rect: $0.rect)
+        }
+        bands.append(SampleBand(slug: "chromeBand", rect: PlayoffCFPSheenContrastRects.chromeBand))
+        bands.append(SampleBand(slug: "upcomingHomeName", rect: PlayoffCFPSheenContrastRects.upcomingHomeName))
+        bands.append(SampleBand(slug: "upcomingHomeAbbrev", rect: PlayoffCFPSheenContrastRects.upcomingHomeAbbrev))
 
         var report = "# CFP label-rect luminance diagnostics\n\n"
         report += "Geometric sampling: `PLAYOFF_CONTRAST_HIDE_LABEL_TEXT=1`, full rect `peakLuminance` (no cutoff).\n\n"
@@ -145,38 +143,39 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             .appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        var lines = "# CFP sheen visibility + contrast metrics (mid-sweep)\n\n"
-        lines += "| Host | Chrome peak | Min visibility | Live TENN ratio | Live TENN bgPeak |\n"
-        lines += "|---|---:|---:|---:|---:|\n"
-
-        let labelMeasurement = PlayoffCFPRenderMeasurementOptions(hidesLabelText: true)
+        var lines = "# CFP sheen visibility + worst-case contrast (live Iowa–Tenn)\n\n"
+        lines += "Sweep phases: \(PlayoffCFPSheenContrastRects.sweepPhaseSteps) steps across the cycle. "
+        lines += "Each row is the **worst** ratio for that rect across phases.\n\n"
+        lines += "| Host | Sample | Worst phase | bgPeak | Ratio | Min |\n"
+        lines += "|---|---|---|---:|---:|---:|\n"
 
         for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
+                hostScheme: scheme,
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
+            )
+            let slug = scheme == .dark ? "dark" : "light"
+            for worst in results {
+                lines += "| \(slug) | \(worst.sample.slug) | \(String(format: "%.3f", worst.phase)) | "
+                lines += "\(String(format: "%.4f", worst.backgroundPeak)) | \(String(format: "%.2f", worst.ratio)) | "
+                lines += "\(String(format: "%.1f", worst.sample.minimumRatio)) |\n"
+            }
             guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
                 game: PlayoffCFPCardSamples.liveIowaTennessee,
                 liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
                 selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
                 isDisabled: false,
                 colorScheme: scheme
-            ),
-                let contrastImage = PlayoffFinalCardRenderer.renderComfortableCFP(
-                    game: PlayoffCFPCardSamples.liveIowaTennessee,
-                    liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-                    selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-                    isDisabled: false,
-                    colorScheme: scheme,
-                    measurement: labelMeasurement
-                )
-            else {
-                XCTFail("Metrics render failed \(scheme)")
-                continue
-            }
-            let chromePeak = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
-            let labelRect = PlayoffCFPSheenContrastRects.liveHomeName
-            let bgPeak = contrastImage.peakLuminance(in: labelRect)
-            let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(bgPeak)
-            let slug = scheme == .dark ? "dark" : "light"
-            lines += "| \(slug) | \(String(format: "%.4f", chromePeak)) | \(String(format: "%.2f", PlayoffCFPSheenContrastRects.chromeBandMinimumPeak)) | \(String(format: "%.2f", ratio)) | \(String(format: "%.4f", bgPeak)) |\n"
+            ) else { continue }
+            let chromePeak = image.brightestPixel(
+                in: PlayoffCFPSheenContrastRects.chromeBand,
+                maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
+            )?.luminance ?? 0
+            lines += "| \(slug) | chromeBand | mid | \(String(format: "%.4f", chromePeak)) | — | "
+            lines += "\(String(format: "%.2f", PlayoffCFPSheenContrastRects.chromeBandMinimumPeak)) |\n"
         }
 
         try lines.data(using: .utf8)?.write(to: base.appendingPathComponent("metrics.md"), options: .atomic)
@@ -236,6 +235,36 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 }
                 let suffix = scheme == .dark ? "dark" : "light"
                 try data.write(to: base.appendingPathComponent("\(export.slug)-\(suffix).png"), options: .atomic)
+            }
+        }
+
+        if let live = cases.first(where: { $0.slug == "live-iowa-tenn" }) {
+            for scheme in [ColorScheme.light, ColorScheme.dark] {
+                let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
+                    hostScheme: scheme,
+                    game: live.game,
+                    liveCard: live.live,
+                    selectedTeamId: live.selected,
+                    samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
+                )
+                let worstPhase = PlayoffCFPSheenContrastMeasurement.worstPhaseAcrossSamples(results)
+                let measurement = PlayoffCFPRenderMeasurementOptions(sheenPhase: worstPhase)
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: live.game,
+                    liveCard: live.live,
+                    selectedTeamId: live.selected,
+                    isDisabled: live.disabled,
+                    colorScheme: scheme,
+                    measurement: measurement
+                ), let data = image.pngData() else {
+                    XCTFail("Failed worst-phase render \(scheme)")
+                    continue
+                }
+                let suffix = scheme == .dark ? "dark" : "light"
+                try data.write(
+                    to: base.appendingPathComponent("\(live.slug)-\(suffix)-worst-phase-\(String(format: "%.2f", worstPhase)).png"),
+                    options: .atomic
+                )
             }
         }
     }

@@ -9,28 +9,16 @@ struct PlayoffCardSheenTests {
 
     private static let measurementHideInk = PlayoffCFPRenderMeasurementOptions(hidesLabelText: true)
 
-    @Test @MainActor func liveCFPWhiteTextMeetsContrastWhenBandCrossesLabelsLightMode() {
-        assertWhiteOnBackgroundContrast(
-            hostScheme: .light,
-            game: PlayoffCFPCardSamples.liveIowaTennessee,
-            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-            rects: PlayoffCFPSheenContrastRects.liveComfortableLabels
-        )
+    @Test @MainActor func liveIowaTennesseeAllInkMeetsContrastAcrossSweepLightHost() {
+        assertAllSamplesMeetContrastAcrossSweep(hostScheme: .light)
     }
 
-    @Test @MainActor func liveCFPWhiteTextMeetsContrastWhenBandCrossesLabelsDarkMode() {
-        assertWhiteOnBackgroundContrast(
-            hostScheme: .dark,
-            game: PlayoffCFPCardSamples.liveIowaTennessee,
-            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-            rects: PlayoffCFPSheenContrastRects.liveComfortableLabels
-        )
+    @Test @MainActor func liveIowaTennesseeAllInkMeetsContrastAcrossSweepDarkHost() {
+        assertAllSamplesMeetContrastAcrossSweep(hostScheme: .dark)
     }
 
-    @Test @MainActor func upcomingCFPWhiteTextMeetsContrastWhenBandCrossesLabelsLightMode() {
-        assertWhiteOnBackgroundContrast(
+    @Test @MainActor func upcomingCFPCompactLabelsMeetContrastAcrossSweepLightMode() {
+        assertCompactLabelsMeetContrastAcrossSweep(
             hostScheme: .light,
             game: PlayoffCFPCardSamples.upcomingBoiseTexas,
             liveCard: nil,
@@ -39,8 +27,8 @@ struct PlayoffCardSheenTests {
         )
     }
 
-    @Test @MainActor func upcomingCFPWhiteTextMeetsContrastWhenBandCrossesLabelsDarkMode() {
-        assertWhiteOnBackgroundContrast(
+    @Test @MainActor func upcomingCFPCompactLabelsMeetContrastAcrossSweepDarkMode() {
+        assertCompactLabelsMeetContrastAcrossSweep(
             hostScheme: .dark,
             game: PlayoffCFPCardSamples.upcomingBoiseTexas,
             liveCard: nil,
@@ -66,12 +54,15 @@ struct PlayoffCardSheenTests {
             return
         }
 
-        for rect in PlayoffCFPSheenContrastRects.liveComfortableLabels {
-            let bgPeak = image.peakLuminance(in: rect)
-            let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(bgPeak)
+        for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples {
+            let bgPeak = image.peakLuminance(in: sample.rect)
+            let ratio = PlayoffSnapshotLuminance.contrastRatio(
+                foreground: sample.foreground,
+                backgroundLuminance: bgPeak
+            )
             #expect(
-                ratio < Self.minimumWhiteContrast,
-                "Legacy plusLighter negative control should fail contrast (ratio=\(ratio) bgPeak=\(bgPeak))"
+                ratio < sample.minimumRatio,
+                "Legacy plusLighter negative control should fail \(sample.slug) (ratio=\(ratio))"
             )
         }
     }
@@ -110,10 +101,9 @@ struct PlayoffCardSheenTests {
 
             for rect in rects {
                 let geometricPeak = image.peakLuminance(in: rect)
-                let legacyFilteredPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: rect)
                 #expect(
                     geometricPeak <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
-                    "Sheen-off \(slug) \(scheme) geometric bgPeak=\(geometricPeak) legacyFiltered=\(legacyFilteredPeak)"
+                    "Sheen-off \(slug) \(scheme) geometric bgPeak=\(geometricPeak)"
                 )
             }
         }
@@ -147,6 +137,59 @@ struct PlayoffCardSheenTests {
     }
 
     @MainActor
+    private func assertAllSamplesMeetContrastAcrossSweep(hostScheme: ColorScheme) {
+        let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
+            hostScheme: hostScheme,
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
+        )
+        for worst in results {
+            #expect(
+                Double(worst.ratio) >= worst.sample.minimumRatio,
+                "\(hostScheme) \(worst.sample.slug) worst ratio=\(worst.ratio) bgPeak=\(worst.backgroundPeak) @ phase \(worst.phase)"
+            )
+            if worst.sample.foreground == PickemsSurfaces.dark.textPrimary {
+                #expect(
+                    worst.backgroundPeak <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
+                    "White pick ink cap (\(hostScheme)) \(worst.sample.slug) peak=\(worst.backgroundPeak)"
+                )
+            }
+        }
+    }
+
+    @MainActor
+    private func assertCompactLabelsMeetContrastAcrossSweep(
+        hostScheme: ColorScheme,
+        game: SlateGame,
+        liveCard: ESPNLiveGameCard?,
+        selected: String,
+        rects: [CGRect]
+    ) {
+        let samples = rects.enumerated().map { index, rect in
+            PlayoffCFPSheenContrastSample(
+                slug: "label-\(index)",
+                rect: rect,
+                foreground: PickemsSurfaces.dark.textPrimary
+            )
+        }
+        let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
+            hostScheme: hostScheme,
+            game: game,
+            liveCard: liveCard,
+            selectedTeamId: selected,
+            samples: samples
+        )
+        for worst in results {
+            #expect(
+                Double(worst.ratio) >= Self.minimumWhiteContrast,
+                "Upcoming \(hostScheme) ratio=\(worst.ratio) bgPeak=\(worst.backgroundPeak)"
+            )
+        }
+    }
+
+    @MainActor
     private func assertSheenChromeBandVisible(hostScheme: ColorScheme) {
         guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
             game: PlayoffCFPCardSamples.liveIowaTennessee,
@@ -158,45 +201,14 @@ struct PlayoffCardSheenTests {
             Issue.record("Failed to render \(hostScheme) sheen visibility card")
             return
         }
-        let peak = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+        let peak = image.brightestPixel(
+            in: PlayoffCFPSheenContrastRects.chromeBand,
+            maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
+        )?.luminance ?? 0
         #expect(
             peak > PlayoffCFPSheenContrastRects.chromeBandMinimumPeak,
             "\(hostScheme) sheen chrome band peak=\(peak)"
         )
-    }
-
-    @MainActor
-    private func assertWhiteOnBackgroundContrast(
-        hostScheme: ColorScheme,
-        game: SlateGame,
-        liveCard: ESPNLiveGameCard?,
-        selected: String,
-        rects: [CGRect]
-    ) {
-        guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
-            game: game,
-            liveCard: liveCard,
-            selectedTeamId: selected,
-            isDisabled: false,
-            colorScheme: hostScheme,
-            measurement: Self.measurementHideInk
-        ) else {
-            Issue.record("Failed to render CFP card for contrast (\(hostScheme))")
-            return
-        }
-
-        for rect in rects {
-            let peakBackground = image.peakLuminance(in: rect)
-            let ratio = PlayoffSnapshotLuminance.contrastRatioWhiteOnBackground(peakBackground)
-            #expect(
-                ratio >= Self.minimumWhiteContrast,
-                "White label contrast at band peak (\(hostScheme)) ratio=\(ratio) bgPeak=\(peakBackground)"
-            )
-            #expect(
-                peakBackground <= PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02,
-                "Background behind labels should stay under cap (\(hostScheme)) peak=\(peakBackground)"
-            )
-        }
     }
 }
 #endif

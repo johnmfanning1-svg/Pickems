@@ -12,6 +12,8 @@ struct PlayoffCFPRenderMeasurementOptions: Sendable {
     var sheenDisabled: Bool = false
     /// Replays pre-#256 `plusLighter` @ 0.58 sweep for negative contrast control.
     var legacyNegativeControlSheen: Bool = false
+    /// When set, pins sheen sweep for contrast sweeps across animation cycle.
+    var sheenPhase: CGFloat? = nil
 
     static var fromProcessEnvironment: PlayoffCFPRenderMeasurementOptions {
         PlayoffCFPRenderMeasurementOptions(
@@ -23,10 +25,18 @@ struct PlayoffCFPRenderMeasurementOptions: Sendable {
 
     func mergedWithEnvironmentFallback() -> PlayoffCFPRenderMeasurementOptions {
         let env = Self.fromProcessEnvironment
+        var resolvedPhase = sheenPhase
+        if resolvedPhase == nil,
+           let raw = ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_PHASE"],
+           let value = Double(raw)
+        {
+            resolvedPhase = CGFloat(min(1, max(0, value)))
+        }
         return PlayoffCFPRenderMeasurementOptions(
             hidesLabelText: hidesLabelText || env.hidesLabelText,
             sheenDisabled: sheenDisabled || env.sheenDisabled,
-            legacyNegativeControlSheen: legacyNegativeControlSheen || env.legacyNegativeControlSheen
+            legacyNegativeControlSheen: legacyNegativeControlSheen || env.legacyNegativeControlSheen,
+            sheenPhase: resolvedPhase
         )
     }
 }
@@ -43,6 +53,10 @@ private struct PlayoffSheenLegacyNegativeControlKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct PlayoffSheenMeasurementPhaseKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
 extension EnvironmentValues {
     var playoffContrastMeasurementHidesLabelText: Bool {
         get { self[PlayoffContrastMeasurementHidesLabelTextKey.self] }
@@ -57,6 +71,11 @@ extension EnvironmentValues {
     var playoffSheenLegacyNegativeControl: Bool {
         get { self[PlayoffSheenLegacyNegativeControlKey.self] }
         set { self[PlayoffSheenLegacyNegativeControlKey.self] = newValue }
+    }
+
+    var playoffSheenMeasurementPhase: CGFloat? {
+        get { self[PlayoffSheenMeasurementPhaseKey.self] }
+        set { self[PlayoffSheenMeasurementPhaseKey.self] = newValue }
     }
 }
 
