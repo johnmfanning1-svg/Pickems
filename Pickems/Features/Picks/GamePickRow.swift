@@ -344,7 +344,7 @@ struct GamePickRow: View {
             }
             .animation(.snappy(duration: 0.2), value: isSelected)
         }
-        .buttonStyle(isPlayoffGame ? .plain : .automatic)
+        .buttonStyle(isPlayoffGame ? PlainButtonStyle() : DefaultButtonStyle())
         .disabled(isDisabled)
         .foregroundStyle(PickemsColors.textPrimary)
         .accessibilityLabel(access.label)
