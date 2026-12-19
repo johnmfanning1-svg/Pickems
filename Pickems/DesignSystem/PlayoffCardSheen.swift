@@ -42,13 +42,14 @@ struct PlayoffCardSheen: View {
     private var blendMode: BlendMode { .softLight }
 
     private var surfaceOpacity: CGFloat {
-        let base = hostAppearance == .dark ? 0.26 : 0.20
+        // Dark host: keep label-region surface peak ≤ ~0.18 at mid-sweep (4.5:1 vs white).
+        let base = hostAppearance == .dark ? 0.21 : 0.20
         return completed ? base * 0.88 : base
     }
 
     private var sheenGradient: LinearGradient {
         // Cool silver — visible sweep in chrome; label contrast uses surface luminance sampling.
-        let core = hostAppearance == .dark ? 0.24 : 0.18
+        let core = hostAppearance == .dark ? 0.20 : 0.18
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
