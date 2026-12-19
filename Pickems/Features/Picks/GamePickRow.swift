@@ -28,6 +28,7 @@ struct GamePickRow: View {
     let onSelect: (String) -> Void
     @Environment(\.themePalette) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
     @State private var watching = false
     @State private var bounceToken = 0
     @State private var successPulse = false
@@ -143,7 +144,7 @@ struct GamePickRow: View {
                 .disabled(isDisabled)
             }
 
-            if let lockedCaption {
+            if let lockedCaption, !hidesLabelTextForContrast {
                 Label(lockedCaption, systemImage: "lock.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(PickemsColors.textSecondary)
@@ -156,35 +157,49 @@ struct GamePickRow: View {
     }
 
     private var centerColumn: some View {
-        VStack(spacing: 2) {
-            Text(game.matchupSeparator)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(PickemsColors.textSecondary)
-            if let scoreColumn {
-                if !scoreColumn.score.isEmpty {
-                    Text(scoreColumn.score)
-                        .font(.title3.weight(.bold).monospacedDigit())
-                        .foregroundStyle(PickemsColors.textPrimary)
-                        .fixedSize()
+        Group {
+            if hidesLabelTextForContrast {
+                Color.clear
+                    .frame(width: 44, height: 52)
+                    .accessibilityHidden(true)
+            } else {
+                VStack(spacing: 2) {
+                    Text(game.matchupSeparator)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PickemsColors.textSecondary)
+                    if let scoreColumn {
+                        if !scoreColumn.score.isEmpty {
+                            Text(scoreColumn.score)
+                                .font(.title3.weight(.bold).monospacedDigit())
+                                .foregroundStyle(PickemsColors.textPrimary)
+                                .fixedSize()
+                        }
+                        Text(scoreColumn.caption)
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(scoreColumn.captionIsLive ? PickemsColors.warning : PickemsColors.textSecondary)
+                    }
                 }
-                Text(scoreColumn.caption)
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(scoreColumn.captionIsLive ? PickemsColors.warning : PickemsColors.textSecondary)
+                .accessibilityElement(children: .combine)
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var metaRow: some View {
         HStack(alignment: .center, spacing: PickemsSpacing.xs) {
-            Text(game.kickoffMetaLine)
-                .font(.caption)
-                .foregroundStyle(PickemsColors.textSecondary)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if hidesLabelTextForContrast {
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 14)
+                    .accessibilityHidden(true)
+            } else {
+                Text(game.kickoffMetaLine)
+                    .font(.caption)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if showsResultBadge, let result = liveCard?.pickResult {
                 pickResultBadge(result)
-            } else if showsSpread {
+            } else if showsSpread, !hidesLabelTextForContrast {
                 LockedSpreadLabel(
                     lockedText: game.favoriteSpreadDisplay,
                     liveText: liveCard?.liveSpreadLabel,
@@ -308,17 +323,29 @@ struct GamePickRow: View {
             onSelect(isSelected ? "" : teamId)
         } label: {
             VStack(spacing: 2) {
-                TeamMark(
-                    logoURL: logo,
-                    abbreviation: name,
-                    teamId: teamId,
-                    rank: rank,
-                    size: 28,
-                    showsAbbreviationFallback: false,
-                    primaryPlaceholderIcon: playoffLockedPickControls
-                )
-                Text(name)
-                    .font(.body.weight(.semibold))
+                if hidesLabelTextForContrast {
+                    Color.clear
+                        .frame(width: 28, height: 28)
+                        .accessibilityHidden(true)
+                } else {
+                    TeamMark(
+                        logoURL: logo,
+                        abbreviation: name,
+                        teamId: teamId,
+                        rank: rank,
+                        size: 28,
+                        showsAbbreviationFallback: false,
+                        primaryPlaceholderIcon: playoffLockedPickControls
+                    )
+                }
+                if hidesLabelTextForContrast {
+                    Color.clear
+                        .frame(maxWidth: .infinity, minHeight: 20)
+                        .accessibilityHidden(true)
+                } else {
+                    Text(name)
+                        .font(.body.weight(.semibold))
+                }
             }
             .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
             .padding(.vertical, PickemsSpacing.xs)
@@ -337,13 +364,13 @@ struct GamePickRow: View {
                     .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
             }
             .overlay {
-                if isPlayoffGame, isSelected {
+                if isPlayoffGame, isSelected, !hidesLabelTextForContrast {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if isSelected {
+                if isSelected, !hidesLabelTextForContrast {
                     checkmarkIcon(teamId: teamId, accent: accent)
                         .padding(PickemsSpacing.xxs)
                         .accessibilityHidden(true)

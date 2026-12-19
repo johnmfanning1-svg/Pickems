@@ -10,6 +10,7 @@ struct LockedSpreadLabel: View {
     var font: Font = .caption2.weight(.semibold)
     var lockedColor: Color = PickemsColors.textSecondary
     var lockedPillTitle: String = "Locked"
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
 
     private var referenceCaption: String? {
         guard isLocked else { return nil }
@@ -22,6 +23,16 @@ struct LockedSpreadLabel: View {
     }
 
     var body: some View {
+        if hidesLabelTextForContrast {
+            Color.clear
+                .frame(width: 96, height: 28)
+                .accessibilityHidden(true)
+        } else {
+            spreadLabelBody
+        }
+    }
+
+    private var spreadLabelBody: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .center, spacing: 6) {
                 // Combined locked-line label; info button stays its own element so VoiceOver can open it.

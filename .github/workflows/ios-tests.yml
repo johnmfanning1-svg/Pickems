@@ -31,6 +31,22 @@ jobs:
           path: build/playoff-final-card/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Upload CFP sheen evidence snapshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playoff-cfp-sheen-evidence
+          path: build/playoff-cfp-sheen/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload CFP sheen label-rect diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playoff-cfp-sheen-diagnostics
+          path: build/playoff-cfp-sheen-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v4

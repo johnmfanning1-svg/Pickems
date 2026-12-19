@@ -4,6 +4,8 @@ import SwiftUI
 struct PlayoffCardChrome<Content: View>: View {
     let eventNote: String?
     var isCompleted: Bool = false
+    @Environment(\.colorScheme) private var hostAppearance
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
     private let padding = EdgeInsets(top: 13, leading: 15, bottom: 12, trailing: 15)
     private let content: Content
 
@@ -19,7 +21,15 @@ struct PlayoffCardChrome<Content: View>: View {
             content
         }
         .padding(padding)
-        .background { PlayoffChrome.glassFill(completed: isCompleted) }
+        .background {
+            ZStack {
+                PlayoffChrome.glassFill(completed: isCompleted, hostAppearance: hostAppearance)
+                PlayoffCardSheen.AnimatedSweep(
+                    hostAppearance: hostAppearance,
+                    completed: isCompleted
+                )
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -40,7 +50,11 @@ struct PlayoffCardChrome<Content: View>: View {
     /// Always reserves seal space so matchup checkmarks never sit under the 34pt mark.
     private var playoffHeader: some View {
         HStack(alignment: .top, spacing: 8) {
-            if let note = trimmedEventNote {
+            if hidesLabelTextForContrast {
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .accessibilityHidden(true)
+            } else if let note = trimmedEventNote {
                 Text(note)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(PlayoffChrome.goldHighlight(completed: isCompleted))
@@ -51,8 +65,14 @@ struct PlayoffCardChrome<Content: View>: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
             }
-            PlayoffSeal(size: 34)
-                .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
+            if hidesLabelTextForContrast {
+                Color.clear
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
+            } else {
+                PlayoffSeal(size: 34)
+                    .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
+            }
         }
         .frame(minHeight: 34)
     }
@@ -62,11 +82,20 @@ struct PlayoffCardChrome<Content: View>: View {
 struct PlayoffDenseRowChrome: ViewModifier {
     let isPlayoff: Bool
     var isCompleted: Bool = false
+    @Environment(\.colorScheme) private var hostAppearance
 
     func body(content: Content) -> some View {
         if isPlayoff {
             content
-                .background { PlayoffChrome.glassFill(completed: isCompleted) }
+                .background {
+                    ZStack {
+                        PlayoffChrome.glassFill(completed: isCompleted, hostAppearance: hostAppearance)
+                        PlayoffCardSheen.AnimatedSweep(
+                            hostAppearance: hostAppearance,
+                            completed: isCompleted
+                        )
+                    }
+                }
                 .environment(\.colorScheme, .dark)
         } else {
             content
@@ -122,7 +151,7 @@ enum PlayoffChrome {
             : ColorContrast.RGB(r: 0.11, g: 0.09, b: 0.063)
     }
 
-    static func glassFill(completed: Bool = false) -> LinearGradient {
+    static func glassFill(completed: Bool = false, hostAppearance: ColorScheme = .dark) -> LinearGradient {
         let points = (
             start: UnitPoint(x: 0.85, y: 0),
             end: UnitPoint(x: 0.15, y: 1)
@@ -139,10 +168,11 @@ enum PlayoffChrome {
                 endPoint: points.end
             )
         }
+        let midStopOpacity: CGFloat = hostAppearance == .light ? 1 : 0.36
         return LinearGradient(
             stops: [
                 .init(color: Color(red: 0.11, green: 0.09, blue: 0.063), location: 0),
-                .init(color: Color(red: 0.078, green: 0.075, blue: 0.094).opacity(0.36), location: 0.36),
+                .init(color: Color(red: 0.078, green: 0.075, blue: 0.094).opacity(midStopOpacity), location: 0.36),
                 .init(color: Color(red: 0.047, green: 0.047, blue: 0.055), location: 0.70),
                 .init(color: Color(red: 0.043, green: 0.043, blue: 0.051), location: 1)
             ],

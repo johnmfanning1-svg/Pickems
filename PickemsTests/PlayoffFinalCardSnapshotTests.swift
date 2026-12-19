@@ -1,3 +1,4 @@
+import Darwin
 import SwiftUI
 import XCTest
 @testable import Pickems
@@ -42,6 +43,161 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 rects: .denseFinalRow,
                 strengthPairing: .densePillTitles
             )
+        }
+    }
+
+    func testExportsLabelRectLuminanceDiagnosticsWhenOnRunner() throws {
+        let base = try snapshotOutputDirectory().deletingLastPathComponent()
+            .appendingPathComponent("playoff-cfp-sheen-diagnostics", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        struct SampleBand: Sendable {
+            let slug: String
+            let rect: CGRect
+        }
+
+        let bands: [SampleBand] = [
+            SampleBand(slug: "liveHomeName", rect: CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)),
+            SampleBand(slug: "liveHomeAbbrev", rect: CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05)),
+            SampleBand(slug: "liveSpreadCaption", rect: CGRect(x: 0.38, y: 0.62, width: 0.22, height: 0.08)),
+            SampleBand(slug: "upcomingHomeName", rect: CGRect(x: 0.58, y: 0.33, width: 0.30, height: 0.05)),
+            SampleBand(slug: "upcomingHomeAbbrev", rect: CGRect(x: 0.70, y: 0.57, width: 0.10, height: 0.05))
+        ]
+
+        var report = "# CFP label-rect luminance diagnostics\n\n"
+        report += "Geometric sampling: `PLAYOFF_CONTRAST_HIDE_LABEL_TEXT=1`, full rect `peakLuminance` (no cutoff).\n\n"
+
+        func appendDiagnostics(
+            title: String,
+            game: SlateGame,
+            live: ESPNLiveGameCard?,
+            selected: String,
+            sheenDisabled: Bool
+        ) throws {
+            setenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT", "1", 1)
+            if sheenDisabled {
+                setenv("PLAYOFF_SHEEN_DISABLED", "1", 1)
+            }
+            defer {
+                unsetenv("PLAYOFF_CONTRAST_HIDE_LABEL_TEXT")
+                if sheenDisabled { unsetenv("PLAYOFF_SHEEN_DISABLED") }
+            }
+
+            for scheme in [ColorScheme.light, ColorScheme.dark] {
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: game,
+                    liveCard: live,
+                    selectedTeamId: selected,
+                    isDisabled: false,
+                    colorScheme: scheme
+                ) else {
+                    XCTFail("Diagnostics render failed \(title) \(scheme)")
+                    continue
+                }
+                let schemeSlug = scheme == .dark ? "dark" : "light"
+                let sheenSlug = sheenDisabled ? "sheen-off" : "sheen-on"
+                report += "## \(title) · \(schemeSlug) · \(sheenSlug)\n\n"
+                report += "Image \(Int(image.size.width * image.scale))×\(Int(image.size.height * image.scale)) px\n\n"
+
+                for band in bands {
+                    let geometric = image.peakLuminance(in: band.rect)
+                    let legacy = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: band.rect)
+                    let filtered = image.peakBackgroundLuminanceFiltered(in: band.rect)
+                    let brightestGeometric = image.brightestPixel(in: band.rect, maxLuminance: nil)
+                    report += "- **\(band.slug)**: geometricPeak=\(geometric) legacyFilteredPeak=\(legacy) luminanceFilteredPeak=\(filtered)\n"
+                    if let brightestGeometric {
+                        report += "  - geometricBrightest: \(brightestGeometric.rgbDescription)\n"
+                    }
+                    guard let crop = image.cropped(normalizedRect: band.rect),
+                          let data = crop.pngData() else { continue }
+                    let name = "\(title)-\(schemeSlug)-\(sheenSlug)-\(band.slug).png"
+                    try data.write(to: base.appendingPathComponent(name), options: .atomic)
+                    report += "  - crop: `\(name)`\n"
+                }
+                report += "\n"
+            }
+        }
+
+        try appendDiagnostics(
+            title: "live-iowa-tenn",
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            sheenDisabled: true
+        )
+        try appendDiagnostics(
+            title: "live-iowa-tenn",
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            sheenDisabled: false
+        )
+        try appendDiagnostics(
+            title: "upcoming-bois-tex",
+            game: PlayoffCFPCardSamples.upcomingBoiseTexas,
+            live: nil,
+            selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
+            sheenDisabled: true
+        )
+
+        try report.data(using: .utf8)?.write(to: base.appendingPathComponent("report.md"), options: .atomic)
+    }
+
+    func testExportsCFPSheenEvidenceWhenOnRunner() throws {
+        let base = try snapshotOutputDirectory().deletingLastPathComponent().appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        struct ExportCase {
+            let slug: String
+            let game: SlateGame
+            let live: ESPNLiveGameCard?
+            let selected: String
+            let disabled: Bool
+        }
+
+        let cases: [ExportCase] = [
+            ExportCase(
+                slug: "live-iowa-tenn",
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                disabled: false
+            ),
+            ExportCase(
+                slug: "upcoming-bois-tex",
+                game: PlayoffCFPCardSamples.upcomingBoiseTexas,
+                live: nil,
+                selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
+                disabled: false
+            ),
+            ExportCase(
+                slug: "final-iu-byu",
+                game: PlayoffCFPCardSamples.finalIUByu,
+                live: PlayoffCFPCardSamples.finalIUByuCard,
+                selected: "252",
+                disabled: true
+            )
+        ]
+
+        for export in cases {
+            for scheme in [ColorScheme.light, ColorScheme.dark] {
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: export.game,
+                    liveCard: export.live,
+                    selectedTeamId: export.selected,
+                    isDisabled: export.disabled,
+                    colorScheme: scheme
+                ) else {
+                    XCTFail("Failed to render \(export.slug) \(scheme)")
+                    continue
+                }
+                guard let data = image.pngData() else {
+                    XCTFail("Missing PNG data for \(export.slug) \(scheme)")
+                    continue
+                }
+                let suffix = scheme == .dark ? "dark" : "light"
+                try data.write(to: base.appendingPathComponent("\(export.slug)-\(suffix).png"), options: .atomic)
+            }
         }
     }
 
@@ -192,63 +348,10 @@ private struct PlayoffFinalInkSampleRects {
         homePickTitle: CGRect(x: 0.72, y: 0.51, width: 0.08, height: 0.08)
     )
 
-    /// Dense one-line row (780×160 @2x): IU abbrev ~x218–252, BYU abbrev ~x594–620; status score ~x748+.
+    /// Dense one-line row (780×160 @2x): IU abbrev ~x70–90, BYU picked title ~x170–215, y ~72–88; score ~x748+.
     static let denseFinalRow = PlayoffFinalInkSampleRects(
-        awayTeamTitle: CGRect(x: 0.218, y: 0.52, width: 0.034, height: 0.08),
+        awayTeamTitle: CGRect(x: 70.0 / 780.0, y: 72.0 / 160.0, width: 20.0 / 780.0, height: 16.0 / 160.0),
         score: CGRect(x: 0.84, y: 0.42, width: 0.12, height: 0.28),
-        homePickTitle: CGRect(x: 0.762, y: 0.52, width: 0.034, height: 0.08)
+        homePickTitle: CGRect(x: 170.0 / 780.0, y: 72.0 / 160.0, width: 45.0 / 780.0, height: 16.0 / 160.0)
     )
-}
-
-private extension UIImage {
-    /// Peak gamma-encoded luma in a normalized top-left rect (samples via explicit bitmap rasterization).
-    func peakLuminance(in normalizedRect: CGRect) -> CGFloat {
-        guard let cgImage else { return 0 }
-        let pixelWidth = cgImage.width
-        let pixelHeight = cgImage.height
-        guard pixelWidth > 0, pixelHeight > 0 else { return 0 }
-
-        let sampleRect = CGRect(
-            x: normalizedRect.minX * CGFloat(pixelWidth),
-            y: normalizedRect.minY * CGFloat(pixelHeight),
-            width: normalizedRect.width * CGFloat(pixelWidth),
-            height: normalizedRect.height * CGFloat(pixelHeight)
-        ).integral
-
-        let width = Int(sampleRect.width)
-        let height = Int(sampleRect.height)
-        guard width > 0, height > 0 else { return 0 }
-
-        var rgba = [UInt8](repeating: 0, count: width * height * 4)
-        guard let context = CGContext(
-            data: &rgba,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return 0 }
-
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
-        context.draw(
-            cgImage,
-            in: CGRect(
-                x: -sampleRect.origin.x,
-                y: -sampleRect.origin.y,
-                width: CGFloat(pixelWidth),
-                height: CGFloat(pixelHeight)
-            )
-        )
-
-        var peak: CGFloat = 0
-        for index in stride(from: 0, to: rgba.count, by: 4) {
-            let r = CGFloat(rgba[index]) / 255
-            let g = CGFloat(rgba[index + 1]) / 255
-            let b = CGFloat(rgba[index + 2]) / 255
-            peak = max(peak, 0.2126 * r + 0.7152 * g + 0.0722 * b)
-        }
-        return peak
-    }
 }
