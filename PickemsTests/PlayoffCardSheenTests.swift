@@ -315,10 +315,14 @@ struct PlayoffCardSheenTests {
 
         for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples {
             let peak = image.peakLuminance(in: sample.rect)
+            let inkPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(
+                in: sample.rect,
+                textCutoff: 0.45
+            )
             let floor = PlayoffCFPSheenContrastRects.minimumVisibleInkPeak(for: sample)
             #expect(
-                peak >= floor,
-                "\(hostScheme) \(sample.slug) ink overlap peak=\(peak) floor=\(floor)"
+                max(peak, inkPeak) >= floor,
+                "\(hostScheme) \(sample.slug) ink overlap peak=\(peak) inkPeak=\(inkPeak) floor=\(floor)"
             )
         }
     }

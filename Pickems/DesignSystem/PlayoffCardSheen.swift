@@ -57,7 +57,7 @@ struct PlayoffCardSheen: View {
         if legacyNegativeControl {
             return completed ? 0.58 * 0.88 : 0.58
         }
-        let base = hostAppearance == .dark ? 0.44 : 0.34
+        let base = hostAppearance == .dark ? 0.39 : 0.31
         return completed ? base * 0.88 : base
     }
 
@@ -75,7 +75,7 @@ struct PlayoffCardSheen: View {
                 endPoint: .bottom
             )
         }
-        let core = hostAppearance == .dark ? 0.52 : 0.40
+        let core = hostAppearance == .dark ? 0.48 : 0.38
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
@@ -130,7 +130,7 @@ private struct PlayoffSheenLabelCorridorAttenuation: View {
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.28, y: 0.40, width: 0.44, height: 0.42),
                     size: size,
-                    strength: scaled(0.86)
+                    strength: scaled(0.90)
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.66, y: 0.45, width: 0.34, height: 0.40),

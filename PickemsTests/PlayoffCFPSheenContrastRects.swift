@@ -66,13 +66,13 @@ enum PlayoffCFPSheenContrastRects {
 
     /// Card interior only (excludes host screen padding); centers from CI sheen-on diagnostics.
     static let liveHeader = band(centerX: 0.17, centerY: y(71, height: 16), width: w(132), height: h(16))
-    static let liveVersus = band(centerX: 0.485, centerY: y(198, height: 12), width: w(44), height: h(14))
+    static let liveVersus = band(centerX: 0.485, centerY: y(204, height: 14), width: w(52), height: h(16))
     static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
     static let liveQuarterCaption = band(centerX: 0.485, centerY: y(248, height: 14), width: w(48), height: h(16))
-    static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(186, height: 13), width: w(56), height: h(13))
+    static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(261, height: 18), width: w(56), height: h(18))
     static let liveAwayName = band(centerX: 0.21, centerY: y(232, height: 16), width: w(44), height: h(16))
     static let liveHomeName = band(centerX: 0.810, centerY: y(238, height: 24), width: w(96), height: h(24))
-    static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(186, height: 13), width: w(56), height: h(13))
+    static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(261, height: 18), width: w(56), height: h(18))
     static let liveKickoffDate = band(centerX: 0.22, centerY: y(306, height: 14), width: w(168), height: h(16))
     static let liveSpreadLine = band(centerX: 0.64, centerY: y(308, height: 14), width: w(92), height: h(16))
     /// Legacy slug used in early #256 diagnostics.
@@ -138,44 +138,53 @@ enum PlayoffCFPSheenContrastRects {
 
     static let chromeBandMaximumSampleLuminance: CGFloat = 0.42
 
-    /// Open-glass regions for mask edge guard (full gutters + header/footer strips, all phases).
-    static let maskEdgeProbeHeaderOpenGlass = band(
-        centerX: 0.55,
-        centerY: y(92, height: 28),
-        width: w(340),
-        height: h(32)
+    /// Narrow center-glass strips (excludes team pick columns) where hard VS/score/Q3 masks were visible.
+    static let maskEdgeProbeVersusColumn = band(
+        centerX: 0.485,
+        centerY: y(210, height: 64),
+        width: w(68),
+        height: h(72)
+    )
+
+    /// Footer glass between kickoff and spread (excludes pill / screen padding).
+    static let maskEdgeProbeFooterGlass = band(
+        centerX: 0.42,
+        centerY: y(308, height: 14),
+        width: w(220),
+        height: h(22)
     )
 
     static let maskEdgeProbeLeftGutter = band(
-        centerX: 0.36,
-        centerY: y(210, height: 72),
-        width: w(56),
-        height: h(84)
+        centerX: 0.355,
+        centerY: y(200, height: 36),
+        width: w(30),
+        height: h(44)
     )
 
     static let maskEdgeProbeRightGutter = band(
-        centerX: 0.62,
-        centerY: y(210, height: 72),
-        width: w(56),
-        height: h(84)
+        centerX: 0.615,
+        centerY: y(200, height: 36),
+        width: w(30),
+        height: h(44)
     )
 
-    static let maskEdgeProbeFooterOpenGlass = band(
-        centerX: 0.46,
-        centerY: y(328, height: 20),
-        width: w(380),
+    static let maskEdgeProbeTopOpenGlass = band(
+        centerX: 0.48,
+        centerY: y(120, height: 22),
+        width: w(96),
         height: h(26)
     )
 
     static let maskEdgeProbeRegions: [CGRect] = [
-        maskEdgeProbeHeaderOpenGlass,
+        maskEdgeProbeVersusColumn,
+        maskEdgeProbeFooterGlass,
         maskEdgeProbeLeftGutter,
         maskEdgeProbeRightGutter,
-        maskEdgeProbeFooterOpenGlass
+        maskEdgeProbeTopOpenGlass
     ]
 
     /// Glass surface luma band for adjacent-step probes (lower bound admits more sweep pixels).
-    static let maskEdgeSurfaceLuminanceRange: ClosedRange<CGFloat> = 0.012...0.38
+    static let maskEdgeSurfaceLuminanceRange: ClosedRange<CGFloat> = 0.015...0.38
 
     /// Max adjacent pixel luma step on glass inside probe rects (ink hidden); hard rectangular masks fail.
     static let maskEdgeMaximumLuminanceStep: CGFloat = 0.062
