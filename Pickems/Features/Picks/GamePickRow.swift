@@ -194,7 +194,11 @@ struct GamePickRow: View {
         HStack(alignment: .center, spacing: PickemsSpacing.xs) {
             Text(game.kickoffMetaLine)
                 .font(.caption)
-                .foregroundStyle(hidesLabelTextForContrast ? Color.clear : PickemsColors.textSecondary)
+                .foregroundStyle(
+                    hidesLabelTextForContrast
+                        ? Color.clear
+                        : (isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary)
+                )
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(hidesLabelTextForContrast)
@@ -207,6 +211,7 @@ struct GamePickRow: View {
                     isLocked: true,
                     isFinal: displayedStatus == .final,
                     font: .caption.weight(.semibold),
+                    lockedColor: isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary,
                     lockedPillTitle: "Line locked"
                 )
                 .multilineTextAlignment(.trailing)

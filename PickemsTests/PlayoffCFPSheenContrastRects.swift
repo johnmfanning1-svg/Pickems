@@ -102,8 +102,8 @@ enum PlayoffCFPSheenContrastRects {
         PlayoffCFPSheenContrastSample(slug: "awayName", rect: liveAwayName, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "homeAbbrev", rect: liveHomeAbbrev, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "homeName", rect: liveHomeName, foreground: ink.textPrimary),
-        PlayoffCFPSheenContrastSample(slug: "kickoffDate", rect: liveKickoffDate, foreground: ink.textSecondary),
-        PlayoffCFPSheenContrastSample(slug: "spreadLine", rect: liveSpreadLine, foreground: ink.textSecondary),
+        PlayoffCFPSheenContrastSample(slug: "kickoffDate", rect: liveKickoffDate, foreground: ink.textPrimary),
+        PlayoffCFPSheenContrastSample(slug: "spreadLine", rect: liveSpreadLine, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "lineLockedPill", rect: liveLineLockedPill, foreground: ink.textSecondary),
         PlayoffCFPSheenContrastSample(
             slug: "lineLockedPillBorder",
