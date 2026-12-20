@@ -212,7 +212,10 @@ struct GamePickRow: View {
                     isFinal: displayedStatus == .final,
                     font: .caption.weight(.semibold),
                     lockedColor: isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary,
-                    lockedPillTitle: "Line locked"
+                    lockedPillTitle: "Line locked",
+                    pillStrokeOpacity: isPlayoffGame
+                        ? PlayoffChrome.lockedSpreadPillStrokeOpacity
+                        : 0.55
                 )
                 .multilineTextAlignment(.trailing)
             }
@@ -328,6 +331,7 @@ struct GamePickRow: View {
             // Tap again to clear the Pickem only — never the slate Selection.
             onSelect(isSelected ? "" : teamId)
         } label: {
+            let inkHidden = hidesLabelTextForContrast
             VStack(spacing: 2) {
                 TeamMark(
                     logoURL: logo,
@@ -338,11 +342,13 @@ struct GamePickRow: View {
                     showsAbbreviationFallback: false,
                     primaryPlaceholderIcon: playoffLockedPickControls
                 )
+                .opacity(inkHidden ? 0.001 : 1)
+                .accessibilityHidden(inkHidden)
                 Text(name)
                     .font(.body.weight(.semibold))
             }
             .foregroundStyle(
-                hidesLabelTextForContrast
+                inkHidden
                     ? Color.clear
                     : (playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
             )
@@ -350,25 +356,31 @@ struct GamePickRow: View {
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 56)
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(
-                        isSelected
-                            ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)
-                            : Color.clear
-                    )
+                if inkHidden {
+                    Color.clear
+                } else {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            isSelected
+                                ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)
+                                : Color.clear
+                        )
+                }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
+                if !inkHidden {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
+                }
             }
             .overlay {
-                if isPlayoffGame, isSelected, !hidesLabelTextForContrast {
+                if isPlayoffGame, isSelected, !inkHidden {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(PlayoffChrome.pickStrokeHalo, lineWidth: 1)
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if isSelected, !hidesLabelTextForContrast {
+                if isSelected, !inkHidden {
                     checkmarkIcon(teamId: teamId, accent: accent)
                         .padding(PickemsSpacing.xxs)
                         .accessibilityHidden(true)
