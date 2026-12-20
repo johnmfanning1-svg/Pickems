@@ -93,7 +93,11 @@ enum PlayoffCFPSheenContrastRects {
         ),
         PlayoffCFPSheenContrastSample(slug: "versus", rect: liveVersus, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "score", rect: liveScore, foreground: ink.textPrimary),
-        PlayoffCFPSheenContrastSample(slug: "quarterCaption", rect: liveQuarterCaption, foreground: ink.warning),
+        PlayoffCFPSheenContrastSample(
+            slug: "quarterCaption",
+            rect: liveQuarterCaption,
+            foreground: PlayoffChrome.liveQuarterCaptionRGB()
+        ),
         PlayoffCFPSheenContrastSample(slug: "awayAbbrev", rect: liveAwayAbbrev, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "awayName", rect: liveAwayName, foreground: ink.textPrimary),
         PlayoffCFPSheenContrastSample(slug: "homeAbbrev", rect: liveHomeAbbrev, foreground: ink.textPrimary),

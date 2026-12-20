@@ -178,7 +178,11 @@ struct GamePickRow: View {
                     .foregroundStyle(
                         inkHidden
                             ? Color.clear
-                            : (scoreColumn.captionIsLive ? PickemsColors.warning : PickemsColors.textSecondary)
+                            : (scoreColumn.captionIsLive
+                                ? (isPlayoffGame
+                                    ? PlayoffChrome.liveQuarterCaptionColor(completed: isPlayoffCompleted)
+                                    : PickemsColors.warning)
+                                : PickemsColors.textSecondary)
                     )
             }
         }
