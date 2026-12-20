@@ -314,7 +314,7 @@ struct PlayoffCardSheenTests {
         )
         #expect(
             blendedMid >= PlayoffCFPSheenContrastRects.chromeBandMinimumSweepMean(hostScheme: hostScheme),
-            "\(hostScheme) mid chrome blended=\(blendedMid) mean=\(chromeMean) peak=\(chromePeakLuma)"
+            "\(hostScheme) mid chrome blended=\(blendedMid) mean=\(chromeMean) peak=\(spatialPeak)"
         )
     }
 
