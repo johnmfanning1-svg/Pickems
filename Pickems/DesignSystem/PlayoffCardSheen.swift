@@ -48,7 +48,7 @@ struct PlayoffCardSheen: View {
         if legacyNegativeControl {
             return completed ? 0.58 * 0.88 : 0.58
         }
-        let base = hostAppearance == .dark ? 0.44 : 0.38
+        let base = hostAppearance == .dark ? 0.50 : 0.44
         return completed ? base * 0.88 : base
     }
 
@@ -109,9 +109,9 @@ private struct PlayoffSheenLabelCorridorBands: View {
             let size = geometry.size
             ZStack {
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0.02, width: 0.80, height: 0.13),
+                    normalized: CGRect(x: 0, y: 0.02, width: 0.82, height: 0.14),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.86 : scaled(0.78)
+                    strength: hostAppearance == .dark ? 0.94 : scaled(0.86)
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0, y: 0.45, width: 0.34, height: 0.40),
@@ -119,7 +119,7 @@ private struct PlayoffSheenLabelCorridorBands: View {
                     strength: scaled(0.68)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.28, y: 0.40, width: 0.44, height: 0.42),
+                    normalized: CGRect(x: 0.28, y: 0.50, width: 0.44, height: 0.34),
                     size: size,
                     strength: hostAppearance == .dark ? 0.97 : scaled(0.92)
                 )
@@ -139,9 +139,9 @@ private struct PlayoffSheenLabelCorridorBands: View {
                     strength: scaled(0.70)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0.68, width: 1, height: 0.30),
+                    normalized: CGRect(x: 0, y: 0.70, width: 1, height: 0.26),
                     size: size,
-                    strength: scaled(0.46)
+                    strength: scaled(0.38)
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.34, y: 0.56, width: 0.32, height: 0.16),

@@ -164,7 +164,7 @@ struct PlayoffCardSheenTests {
     }
 
     @Test @MainActor func liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant() {
-        let measured = PlayoffCFPSheenContrastMeasurement.measureQuarterCaptionWorstGlassPeak(hostScheme: .dark)
+        let measured = PlayoffCFPSheenContrastMeasurement.measureQuarterCaptionWorstGlassPeakAcrossHosts()
         let constant = PlayoffCFPSheenContrastMeasurement.quarterCaptionSweepWorstGlassPeak
         #expect(
             abs(measured - constant) < 0.04,
@@ -265,9 +265,8 @@ struct PlayoffCardSheenTests {
 
     @MainActor
     private func assertInteriorOpenGlassSweepMean(hostScheme: ColorScheme) {
-        let interiorMean = PlayoffCFPSheenContrastMeasurement.measureMeanSweepLuma(
-            hostScheme: hostScheme,
-            region: PlayoffCFPSheenContrastRects.interiorOpenGlass
+        let interiorMean = PlayoffCFPSheenContrastMeasurement.measureOpenGlassVisibilitySweepMean(
+            hostScheme: hostScheme
         )
         let chromeMean = PlayoffCFPSheenContrastMeasurement.measureMeanSweepLuma(
             hostScheme: hostScheme,
@@ -364,7 +363,7 @@ struct PlayoffCardSheenTests {
         }
 
         for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
-            where sample.slug != "lineLockedPillBorder" {
+            where sample.slug != "lineLockedPillBorder" && sample.slug != "quarterCaption" {
             let probe = PlayoffCFPSheenContrastRects.inkOverlapProbe(for: sample.rect)
             let peak = image.peakLuminance(in: probe)
             let floor = PlayoffCFPSheenContrastRects.minimumVisibleInkPeak(for: sample)

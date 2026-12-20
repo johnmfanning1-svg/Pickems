@@ -168,7 +168,13 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                     colorScheme: scheme,
                     measurement: measurement
                 ) else { continue }
-                sweepMeans.append(image.meanLuminance(in: PlayoffCFPSheenContrastRects.interiorOpenGlass))
+                let openRegionMeans = PlayoffCFPSheenContrastRects.visibilitySweepRegions.map {
+                    image.meanLuminance(in: $0)
+                }
+                let openMean = openRegionMeans.isEmpty
+                    ? 0
+                    : openRegionMeans.reduce(0, +) / CGFloat(openRegionMeans.count)
+                sweepMeans.append(openMean)
                 sweepChromeMeans.append(image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand))
                 let chromePeak = image.brightestPixel(
                     in: PlayoffCFPSheenContrastRects.chromeBand,

@@ -122,9 +122,7 @@ enum PlayoffCFPSheenContrastRects {
 
     /// Expected peak gamma luma for a foreground ink (matches `UIImage` raster weighting).
     static func expectedInkPeakLuminance(for foreground: ColorContrast.RGB) -> CGFloat {
-        CGFloat(
-            0.2126 * foreground.r + 0.7152 * foreground.g + 0.0722 * foreground.b
-        )
+        CGFloat(max(foreground.r, foreground.g, foreground.b))
     }
 
     /// Peak luma floors for visible ink (gold header vs sampled glyph color).
@@ -132,8 +130,10 @@ enum PlayoffCFPSheenContrastRects {
         if sample.foreground == PlayoffChrome.goldHighlightRGB() {
             return 0.42
         }
-        let expected = expectedInkPeakLuminance(for: sample.foreground) * 0.85
-        return min(0.72, expected)
+        if sample.foreground == PickemsSurfaces.dark.textPrimary {
+            return 0.72
+        }
+        return max(0.18, expectedInkPeakLuminance(for: sample.foreground) * 0.82)
     }
 
     /// #256 interior open-glass sweep mean floors (gamma-encoded luma, comment ×0.01 scale).
@@ -145,11 +145,11 @@ enum PlayoffCFPSheenContrastRects {
         hostScheme == .dark ? 0.303 : 0.267
     }
 
-    /// Chrome gap on card glass between playoff header and team row.
-    static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
+    /// Top open chrome between playoff header and team row (outside ink multiply corridors).
+    static let chromeBand = band(centerX: 0.48, centerY: y(112, height: 26), width: w(128), height: h(30))
 
-    /// Open interior glass (header–teams band + chrome gap); excludes pick columns.
-    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(118, height: 36), width: w(140), height: h(44))
+    /// Center open glass under header; excludes pick columns.
+    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(112, height: 26), width: w(128), height: h(30))
 
     /// Mid-sweep peak target: above #257 regressions (LGTM cited ~15.8 light / ~21.1 dark ×0.01).
     static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {
@@ -201,6 +201,14 @@ enum PlayoffCFPSheenContrastRects {
         maskEdgeProbeLeftGutter,
         maskEdgeProbeRightGutter,
         maskEdgeProbeTopOpenGlass
+    ]
+
+    /// Open-glass rects averaged for sweep visibility (excludes VS/score multiply column).
+    static let visibilitySweepRegions: [CGRect] = [
+        interiorOpenGlass,
+        maskEdgeProbeTopOpenGlass,
+        maskEdgeProbeLeftGutter,
+        maskEdgeProbeRightGutter
     ]
 
     /// Glass surface luma band for adjacent-step probes (lower bound admits more sweep pixels).

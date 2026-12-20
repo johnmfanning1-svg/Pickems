@@ -56,6 +56,27 @@ enum PlayoffCFPSheenContrastMeasurement {
     }
 
     @MainActor
+    static func measureQuarterCaptionWorstGlassPeakAcrossHosts(
+        phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
+    ) -> CGFloat {
+        max(
+            measureQuarterCaptionWorstGlassPeak(hostScheme: .dark, phases: phases),
+            measureQuarterCaptionWorstGlassPeak(hostScheme: .light, phases: phases)
+        )
+    }
+
+    @MainActor
+    static func measureOpenGlassVisibilitySweepMean(
+        hostScheme: ColorScheme,
+        phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
+    ) -> CGFloat {
+        let regions = PlayoffCFPSheenContrastRects.visibilitySweepRegions
+        guard !regions.isEmpty else { return 0 }
+        let perRegion = regions.map { measureMeanSweepLuma(hostScheme: hostScheme, region: $0, phases: phases) }
+        return perRegion.reduce(0, +) / CGFloat(perRegion.count)
+    }
+
+    @MainActor
     static func measureWorstCases(
         hostScheme: ColorScheme,
         game: SlateGame,
