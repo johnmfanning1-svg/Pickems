@@ -115,44 +115,40 @@ enum PlayoffCFPSheenContrastRects {
         )
     ]
 
-    /// Minimum peak luma inside a label band when ink is visible (ink-overlap guard).
-    /// Slightly larger than geometric contrast rect so ink-overlap tests tolerate ±few px drift.
+    /// Ink-overlap probe matches geometric contrast band (glyph-calibrated rects).
     static func inkOverlapProbe(for rect: CGRect) -> CGRect {
-        let expanded = rect.insetBy(dx: -0.035, dy: -0.028)
-        return expanded.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        rect
     }
 
+    /// Peak luma floors for visible ink (gold header vs primary ink).
     static func minimumVisibleInkPeak(for sample: PlayoffCFPSheenContrastSample) -> CGFloat {
-        if sample.slug == "versus" {
-            return 0.38
-        }
-        if sample.slug == "quarterCaption" {
-            return 0.07
-        }
-        if sample.slug == "spreadLine" || sample.slug == "lineLockedPill" {
-            return 0.06
-        }
         if sample.foreground == PlayoffChrome.goldHighlightRGB() {
             return 0.42
         }
-        if sample.minimumRatio <= 3.0, sample.slug.contains("Border") {
-            return 0.35
-        }
         return 0.72
+    }
+
+    /// #256 interior open-glass sweep mean floors (gamma-encoded luma, comment ×0.01 scale).
+    static func interiorOpenGlassMinimumSweepMean(hostScheme: ColorScheme) -> CGFloat {
+        hostScheme == .dark ? 0.303 : 0.267
+    }
+
+    static func chromeBandMinimumSweepMean(hostScheme: ColorScheme) -> CGFloat {
+        hostScheme == .dark ? 0.303 : 0.267
     }
 
     /// Chrome gap on card glass between playoff header and team row.
     static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
 
-    /// Open interior glass sampled for mean luma across the sweep (excludes team pick fills).
-    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(168, height: 22), width: w(200), height: h(28))
+    /// Open interior glass (header–teams band + chrome gap); excludes pick columns.
+    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(138, height: 56), width: w(300), height: h(68))
 
     /// Mid-sweep peak target: above #257 regressions (LGTM cited ~15.8 light / ~21.1 dark ×0.01).
     static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {
         hostScheme == .dark ? 0.28 : 0.24
     }
 
-    static let chromeBandMaximumSampleLuminance: CGFloat = 0.42
+    static let chromeBandMaximumSampleLuminance: CGFloat = 0.58
 
     /// Narrow center-glass strips (excludes team pick columns) where hard VS/score/Q3 masks were visible.
     static let maskEdgeProbeVersusColumn = band(

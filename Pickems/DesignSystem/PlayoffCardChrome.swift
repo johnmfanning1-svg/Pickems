@@ -143,10 +143,14 @@ enum PlayoffChrome {
         goldHighlightRGB(completed: completed).color
     }
 
-    /// Live quarter label on glass (geometric contrast vs sweep peak gamma luma ~0.113 on dark host).
+    /// Geometric worst-case glass peak behind the live Q3 caption (Iowa–Tenn, 16-phase sheen-on sweep).
+    /// See `PlayoffCFPSheenContrastMeasurement.quarterCaptionSweepWorstGlassPeak`.
+    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.124
+
+    /// Live quarter caption on glass — foreground tuned against `liveQuarterCaptionSweepWorstGlassPeak`.
     static func liveQuarterCaptionRGB(completed: Bool = false) -> ColorContrast.RGB {
         _ = completed
-        let backgroundPeak: CGFloat = 0.124
+        let backgroundPeak = liveQuarterCaptionSweepWorstGlassPeak
         let target = ColorContrast.minimumAccentContrast
         func ratio(foreground: ColorContrast.RGB) -> Double {
             let lighter = max(foreground.luminance, backgroundPeak)
@@ -176,6 +180,16 @@ enum PlayoffChrome {
 
     static func liveQuarterCaptionColor(completed: Bool = false) -> Color {
         liveQuarterCaptionRGB(completed: completed).color
+    }
+
+    /// Capsule stroke as composited on glass (`lockedColor` @ 0.55 over gamma-encoded background).
+    static func lockedSpreadPillStrokeRGB(
+        backgroundPeak: CGFloat,
+        lockedColor: ColorContrast.RGB = PickemsSurfaces.dark.textPrimary
+    ) -> ColorContrast.RGB {
+        let peak = min(1, max(0, backgroundPeak))
+        let bg = ColorContrast.RGB(r: Double(peak), g: Double(peak), b: Double(peak))
+        return lockedColor.mixed(toward: bg, amount: 0.45)
     }
 
     /// Top gradient stop — palest glass tone (contrast reference for foreground on the card).

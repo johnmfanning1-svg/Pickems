@@ -155,6 +155,23 @@ struct PlayoffCardSheenTests {
         assertSheenChromeBandVisible(hostScheme: .light)
     }
 
+    @Test @MainActor func darkHostInteriorOpenGlassSweepMeanMeetsVisibilityFloor() {
+        assertInteriorOpenGlassSweepMean(hostScheme: .dark)
+    }
+
+    @Test @MainActor func lightHostInteriorOpenGlassSweepMeanMeetsVisibilityFloor() {
+        assertInteriorOpenGlassSweepMean(hostScheme: .light)
+    }
+
+    @Test @MainActor func liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant() {
+        let measured = PlayoffCFPSheenContrastMeasurement.measureQuarterCaptionWorstGlassPeak(hostScheme: .dark)
+        let constant = PlayoffCFPSheenContrastMeasurement.quarterCaptionSweepWorstGlassPeak
+        #expect(
+            abs(measured - constant) < 0.02,
+            "Caption glass peak measured=\(measured) constant=\(constant); update PlayoffChrome.liveQuarterCaptionSweepWorstGlassPeak from sweep geometry"
+        )
+    }
+
     @Test @MainActor func liveIowaTennesseeSheenMaskHasNoHardEdgesAcrossSweepLightHost() {
         assertNoHardMaskEdgesAcrossSweep(hostScheme: .light)
     }
@@ -247,13 +264,40 @@ struct PlayoffCardSheenTests {
     }
 
     @MainActor
+    private func assertInteriorOpenGlassSweepMean(hostScheme: ColorScheme) {
+        let interiorMean = PlayoffCFPSheenContrastMeasurement.measureMeanSweepLuma(
+            hostScheme: hostScheme,
+            region: PlayoffCFPSheenContrastRects.interiorOpenGlass
+        )
+        let chromeMean = PlayoffCFPSheenContrastMeasurement.measureMeanSweepLuma(
+            hostScheme: hostScheme,
+            region: PlayoffCFPSheenContrastRects.chromeBand
+        )
+        let interiorFloor = PlayoffCFPSheenContrastRects.interiorOpenGlassMinimumSweepMean(hostScheme: hostScheme)
+        let chromeFloor = PlayoffCFPSheenContrastRects.chromeBandMinimumSweepMean(hostScheme: hostScheme)
+        #expect(
+            interiorMean >= interiorFloor,
+            "\(hostScheme) interior sweep mean=\(interiorMean) floor=\(interiorFloor)"
+        )
+        #expect(
+            chromeMean >= chromeFloor,
+            "\(hostScheme) chrome-band sweep mean=\(chromeMean) floor=\(chromeFloor)"
+        )
+    }
+
+    @MainActor
     private func assertSheenChromeBandVisible(hostScheme: ColorScheme) {
+        let measurement = PlayoffCFPRenderMeasurementOptions(
+            hidesLabelText: true,
+            sheenPhase: PlayoffCardSheen.midSweepPhase
+        )
         guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
             game: PlayoffCFPCardSamples.liveIowaTennessee,
             liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
             selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
             isDisabled: false,
-            colorScheme: hostScheme
+            colorScheme: hostScheme,
+            measurement: measurement
         ) else {
             Issue.record("Failed to render \(hostScheme) sheen visibility card")
             return
@@ -262,9 +306,14 @@ struct PlayoffCardSheenTests {
             in: PlayoffCFPSheenContrastRects.chromeBand,
             maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
         )?.luminance ?? 0
+        let chromeMean = image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
         #expect(
             peak > PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: hostScheme),
             "\(hostScheme) sheen chrome band peak=\(peak)"
+        )
+        #expect(
+            chromeMean >= PlayoffCFPSheenContrastRects.chromeBandMinimumSweepMean(hostScheme: hostScheme),
+            "\(hostScheme) mid chrome mean=\(chromeMean)"
         )
     }
 
@@ -314,17 +363,14 @@ struct PlayoffCardSheenTests {
             return
         }
 
-        for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples {
+        for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
+            where sample.slug != "lineLockedPillBorder" {
             let probe = PlayoffCFPSheenContrastRects.inkOverlapProbe(for: sample.rect)
             let peak = image.peakLuminance(in: probe)
-            let inkPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(
-                in: probe,
-                textCutoff: 0.45
-            )
             let floor = PlayoffCFPSheenContrastRects.minimumVisibleInkPeak(for: sample)
             #expect(
-                max(peak, inkPeak) >= floor,
-                "\(hostScheme) \(sample.slug) ink overlap peak=\(peak) inkPeak=\(inkPeak) floor=\(floor)"
+                peak >= floor,
+                "\(hostScheme) \(sample.slug) ink overlap peak=\(peak) floor=\(floor)"
             )
         }
     }

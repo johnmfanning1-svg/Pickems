@@ -12,6 +12,46 @@ struct PlayoffCFPSheenContrastWorstCase: Sendable {
 }
 
 enum PlayoffCFPSheenContrastMeasurement {
+    /// Worst gamma-encoded glass peak behind the live quarter caption (sheen-on, ink hidden).
+    static let quarterCaptionSweepWorstGlassPeak: CGFloat = PlayoffChrome.liveQuarterCaptionSweepWorstGlassPeak
+
+    static func resolvedForeground(
+        for sample: PlayoffCFPSheenContrastSample,
+        backgroundPeak: CGFloat
+    ) -> ColorContrast.RGB {
+        if sample.slug == "lineLockedPillBorder" {
+            return PlayoffChrome.lockedSpreadPillStrokeRGB(backgroundPeak: backgroundPeak)
+        }
+        return sample.foreground
+    }
+
+    @MainActor
+    static func measureQuarterCaptionWorstGlassPeak(
+        hostScheme: ColorScheme = .dark,
+        phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
+    ) -> CGFloat {
+        let game = PlayoffCFPCardSamples.liveIowaTennessee
+        let live = PlayoffCFPCardSamples.liveIowaTennesseeCard
+        let rect = PlayoffCFPSheenContrastRects.liveQuarterCaption
+        var worst: CGFloat = 0
+        for phase in phases {
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenPhase: phase
+            )
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: game,
+                liveCard: live,
+                selectedTeamId: game.awayTeamId,
+                isDisabled: false,
+                colorScheme: hostScheme,
+                measurement: measurement
+            ) else { continue }
+            worst = max(worst, image.peakLuminance(in: rect))
+        }
+        return worst
+    }
+
     @MainActor
     static func measureWorstCases(
         hostScheme: ColorScheme,
@@ -45,8 +85,9 @@ enum PlayoffCFPSheenContrastMeasurement {
                     continue
                 }
                 let bgPeak = image.peakLuminance(in: sample.rect)
+                let foreground = Self.resolvedForeground(for: sample, backgroundPeak: bgPeak)
                 let ratio = PlayoffSnapshotLuminance.contrastRatio(
-                    foreground: sample.foreground,
+                    foreground: foreground,
                     backgroundLuminance: bgPeak
                 )
                 if ratio < worst.ratio {
@@ -60,6 +101,61 @@ enum PlayoffCFPSheenContrastMeasurement {
             }
             return worst
         }
+    }
+
+    @MainActor
+    static func measureMeanSweepLuma(
+        hostScheme: ColorScheme,
+        region: CGRect,
+        phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
+    ) -> CGFloat {
+        var values: [CGFloat] = []
+        for phase in phases {
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenPhase: phase
+            )
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: hostScheme,
+                measurement: measurement
+            ) else { continue }
+            values.append(image.meanLuminance(in: region))
+        }
+        guard !values.isEmpty else { return 0 }
+        return values.reduce(0, +) / CGFloat(values.count)
+    }
+
+    @MainActor
+    static func measureAveragePhaseRenderMilliseconds(
+        hostScheme: ColorScheme,
+        sheenDisabled: Bool,
+        phaseCount: Int = PlayoffCFPSheenContrastRects.sweepPhaseSteps
+    ) -> Double {
+        let game = PlayoffCFPCardSamples.liveIowaTennessee
+        let live = PlayoffCFPCardSamples.liveIowaTennesseeCard
+        let phases = (0..<phaseCount).map { CGFloat($0) / CGFloat(phaseCount) }
+        let start = CFAbsoluteTimeGetCurrent()
+        for phase in phases {
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: false,
+                sheenDisabled: sheenDisabled,
+                sheenPhase: phase
+            )
+            _ = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: game,
+                liveCard: live,
+                selectedTeamId: game.awayTeamId,
+                isDisabled: false,
+                colorScheme: hostScheme,
+                measurement: measurement
+            )
+        }
+        let elapsed = CFAbsoluteTimeGetCurrent() - start
+        return (elapsed * 1000) / Double(phases.count)
     }
 
     @MainActor

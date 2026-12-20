@@ -46,7 +46,7 @@ struct PlayoffCardSheen: View {
     }
 
     private var bandWidth: CGFloat {
-        hostAppearance == .dark ? 0.28 : 0.26
+        hostAppearance == .dark ? 0.36 : 0.34
     }
 
     private var blendMode: BlendMode {
@@ -57,7 +57,7 @@ struct PlayoffCardSheen: View {
         if legacyNegativeControl {
             return completed ? 0.58 * 0.88 : 0.58
         }
-        let base = hostAppearance == .dark ? 0.32 : 0.31
+        let base = hostAppearance == .dark ? 0.56 : 0.46
         return completed ? base * 0.88 : base
     }
 
@@ -75,7 +75,7 @@ struct PlayoffCardSheen: View {
                 endPoint: .bottom
             )
         }
-        let core = hostAppearance == .dark ? 0.48 : 0.38
+        let core = hostAppearance == .dark ? 0.68 : 0.54
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
@@ -106,7 +106,7 @@ private struct PlayoffSheenStaticComposite: View {
     }
 }
 
-/// Pulls composited luma down under label columns so pick / meta ink keeps ≥ 4.5:1 while chrome gaps stay bright.
+/// Feathered multiply scrims only under ink corridors — open glass (top band, gutters, footer gap) stays bright.
 private struct PlayoffSheenLabelCorridorAttenuation: View {
     let hostAppearance: ColorScheme
 
@@ -118,44 +118,34 @@ private struct PlayoffSheenLabelCorridorAttenuation: View {
             let size = geometry.size
             ZStack {
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0, width: 1, height: 0.22),
+                    normalized: CGRect(x: 0.02, y: 0.08, width: 0.42, height: 0.12),
                     size: size,
-                    strength: scaled(0.38)
+                    strength: scaled(0.62)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0.45, width: 0.34, height: 0.40),
+                    normalized: CGRect(x: 0, y: 0.42, width: 0.30, height: 0.38),
                     size: size,
-                    strength: scaled(0.64)
+                    strength: scaled(0.72)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.28, y: 0.40, width: 0.44, height: 0.42),
+                    normalized: CGRect(x: 0.28, y: 0.38, width: 0.44, height: 0.46),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.96 : scaled(0.90)
+                    strength: hostAppearance == .dark ? 0.98 : scaled(0.94)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.34, y: 0.60, width: 0.32, height: 0.10),
+                    normalized: CGRect(x: 0.70, y: 0.42, width: 0.30, height: 0.38),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.92 : scaled(0.52)
+                    strength: scaled(0.72)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.66, y: 0.45, width: 0.34, height: 0.40),
+                    normalized: CGRect(x: 0.16, y: 0.72, width: 0.36, height: 0.12),
                     size: size,
-                    strength: scaled(0.64)
+                    strength: scaled(0.68)
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0.68, width: 1, height: 0.32),
+                    normalized: CGRect(x: 0.50, y: 0.72, width: 0.46, height: 0.14),
                     size: size,
-                    strength: scaled(0.48)
-                )
-                featheredAttenuationBand(
-                    normalized: CGRect(x: 0.34, y: 0.56, width: 0.32, height: 0.16),
-                    size: size,
-                    strength: hostAppearance == .dark ? 0.94 : scaled(0.42)
-                )
-                featheredAttenuationBand(
-                    normalized: CGRect(x: 0.58, y: 0.72, width: 0.40, height: 0.18),
-                    size: size,
-                    strength: hostAppearance == .dark ? 0.97 : scaled(0.58)
+                    strength: hostAppearance == .dark ? 0.96 : scaled(0.72)
                 )
             }
         }
@@ -198,10 +188,10 @@ private struct PlayoffSheenLightHostMultiplySoftening: View {
             let size = geometry.size
             LinearGradient(
                 stops: [
-                    .init(color: Color.black.opacity(0.07), location: 0),
-                    .init(color: Color.black.opacity(0.085), location: 0.45),
-                    .init(color: Color.black.opacity(0.11), location: 0.78),
-                    .init(color: Color.black.opacity(0.09), location: 1)
+                    .init(color: Color.black.opacity(0.05), location: 0),
+                    .init(color: Color.black.opacity(0.06), location: 0.45),
+                    .init(color: Color.black.opacity(0.08), location: 0.78),
+                    .init(color: Color.black.opacity(0.07), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom

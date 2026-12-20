@@ -147,12 +147,13 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         lines += "Sweep phases: \(PlayoffCFPSheenContrastRects.sweepPhaseSteps) steps across the cycle. "
         lines += "Each row is the **worst** ratio for that rect across phases.\n\n"
         lines += "## Open-glass sweep metrics (live Iowa–Tenn)\n\n"
-        lines += "| Host | Phase kind | Interior mean luma | Chrome band peak | Target peak |\n"
-        lines += "|---|---|---:|---:|---:|\n"
+        lines += "| Host | Phase kind | Interior mean luma | Chrome band mean luma | Chrome band peak | Interior floor | Chrome mean floor |\n"
+        lines += "|---|---|---:|---:|---:|---:|---:|\n"
 
         for scheme in [ColorScheme.light, ColorScheme.dark] {
             let hostSlug = scheme == .dark ? "dark" : "light"
             var sweepMeans: [CGFloat] = []
+            var sweepChromeMeans: [CGFloat] = []
             var sweepChromePeaks: [CGFloat] = []
             for phase in PlayoffCFPSheenContrastRects.sweepPhases {
                 let measurement = PlayoffCFPRenderMeasurementOptions(
@@ -168,6 +169,7 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                     measurement: measurement
                 ) else { continue }
                 sweepMeans.append(image.meanLuminance(in: PlayoffCFPSheenContrastRects.interiorOpenGlass))
+                sweepChromeMeans.append(image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand))
                 let chromePeak = image.brightestPixel(
                     in: PlayoffCFPSheenContrastRects.chromeBand,
                     maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
@@ -177,7 +179,12 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             let meanAcrossSweep = sweepMeans.isEmpty
                 ? 0
                 : sweepMeans.reduce(0, +) / CGFloat(sweepMeans.count)
+            let chromeMeanAcrossSweep = sweepChromeMeans.isEmpty
+                ? 0
+                : sweepChromeMeans.reduce(0, +) / CGFloat(sweepChromeMeans.count)
             let peakBandAcrossSweep = sweepChromePeaks.max() ?? 0
+            let interiorFloor = PlayoffCFPSheenContrastRects.interiorOpenGlassMinimumSweepMean(hostScheme: scheme)
+            let chromeMeanFloor = PlayoffCFPSheenContrastRects.chromeBandMinimumSweepMean(hostScheme: scheme)
             let midMean: CGFloat = {
                 guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
                     game: PlayoffCFPCardSamples.liveIowaTennessee,
@@ -207,11 +214,44 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 )?.luminance ?? 0
             }()
             lines += "| \(hostSlug) | sweep mean | \(String(format: "%.4f", meanAcrossSweep)) | "
+            lines += "\(String(format: "%.4f", chromeMeanAcrossSweep)) | "
             lines += "\(String(format: "%.4f", peakBandAcrossSweep)) | "
-            lines += "\(String(format: "%.2f", PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: scheme))) |\n"
+            lines += "\(String(format: "%.3f", interiorFloor)) | \(String(format: "%.3f", chromeMeanFloor)) |\n"
+            let midChromeMean: CGFloat = {
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: PlayoffCFPCardSamples.liveIowaTennessee,
+                    liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                    selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                    isDisabled: false,
+                    colorScheme: scheme,
+                    measurement: PlayoffCFPRenderMeasurementOptions(
+                        hidesLabelText: true,
+                        sheenPhase: PlayoffCardSheen.midSweepPhase
+                    )
+                ) else { return 0 }
+                return image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+            }()
             lines += "| \(hostSlug) | mid @ \(String(format: "%.2f", PlayoffCardSheen.midSweepPhase)) | "
-            lines += "\(String(format: "%.4f", midMean)) | \(String(format: "%.4f", midChromePeak)) | "
-            lines += "\(String(format: "%.2f", PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: scheme))) |\n"
+            lines += "\(String(format: "%.4f", midMean)) | \(String(format: "%.4f", midChromeMean)) | "
+            lines += "\(String(format: "%.4f", midChromePeak)) | "
+            lines += "\(String(format: "%.3f", interiorFloor)) | \(String(format: "%.3f", chromeMeanFloor)) |\n"
+        }
+
+        lines += "\n## Mid-phase render time (live Iowa–Tenn comfortable, 16 phases)\n\n"
+        lines += "| Host | Sheen | Avg ms / phase |\n"
+        lines += "|---|---|---:|\n"
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let hostSlug = scheme == .dark ? "dark" : "light"
+            let withSheen = PlayoffCFPSheenContrastMeasurement.measureAveragePhaseRenderMilliseconds(
+                hostScheme: scheme,
+                sheenDisabled: false
+            )
+            let withoutSheen = PlayoffCFPSheenContrastMeasurement.measureAveragePhaseRenderMilliseconds(
+                hostScheme: scheme,
+                sheenDisabled: true
+            )
+            lines += "| \(hostSlug) | on | \(String(format: "%.2f", withSheen)) |\n"
+            lines += "| \(hostSlug) | off | \(String(format: "%.2f", withoutSheen)) |\n"
         }
 
         lines += "\n| Host | Sample | Worst phase | bgPeak | Ratio | Min |\n"
