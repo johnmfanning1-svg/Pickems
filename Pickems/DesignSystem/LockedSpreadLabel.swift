@@ -24,20 +24,20 @@ struct LockedSpreadLabel: View {
 
     var body: some View {
         spreadLabelBody
-            .playoffContrastMeasurementClearInk(when: hidesLabelTextForContrast)
     }
 
     private var spreadLabelBody: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let inkHidden = hidesLabelTextForContrast
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .center, spacing: 6) {
                 // Combined locked-line label; info button stays its own element so VoiceOver can open it.
                 HStack(alignment: .center, spacing: 6) {
                     Text(lockedText)
                         .font(font)
-                        .foregroundStyle(lockedColor)
+                        .foregroundStyle(inkHidden ? Color.clear : lockedColor)
 
                     if isLocked {
-                        lockedPill
+                        lockedPill(inkHidden: inkHidden)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -49,13 +49,14 @@ struct LockedSpreadLabel: View {
                         isFinal: isFinal
                     )
                 )
+                .accessibilityHidden(inkHidden)
 
-                if let infoMessage {
+                if let infoMessage, !inkHidden {
                     SpreadLineInfoButton(message: infoMessage, isFinal: isFinal)
                 }
             }
 
-            if let referenceCaption {
+            if let referenceCaption, !inkHidden {
                 Text(referenceCaption)
                     .font(.caption2)
                     .foregroundStyle(PickemsColors.textSecondary)
@@ -64,15 +65,18 @@ struct LockedSpreadLabel: View {
         }
     }
 
-    private var lockedPill: some View {
+    private func lockedPill(inkHidden: Bool) -> some View {
         Text(lockedPillTitle)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(lockedColor)
+            .foregroundStyle(inkHidden ? Color.clear : lockedColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(lockedColor.opacity(0.55), lineWidth: 1)
+                    .strokeBorder(
+                        inkHidden ? Color.clear : lockedColor.opacity(0.55),
+                        lineWidth: 1
+                    )
             )
     }
 

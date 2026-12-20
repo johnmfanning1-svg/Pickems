@@ -70,6 +70,20 @@ struct PlayoffCardSheenTests {
             failingSlug != nil,
             "Legacy plusLighter negative control should fail at least one sample"
         )
+        if let failingSlug {
+            let spreadGlyphsHidden = measurement.hidesLabelText
+            #expect(
+                spreadGlyphsHidden,
+                "Negative control must measure sheen wash, not leaked spread glyphs"
+            )
+            if failingSlug == "spreadLine" || failingSlug == "lineLockedPill" {
+                let spreadPeak = image.peakLuminance(in: PlayoffCFPSheenContrastRects.liveSpreadLine)
+                #expect(
+                    spreadPeak < 0.12,
+                    "spread failure should be sheen (hidden glyph peak=\(spreadPeak))"
+                )
+            }
+        }
     }
 
     @Test @MainActor func sheenDisabledLabelRectsSampleTrueCardSurface() {
@@ -249,9 +263,64 @@ struct PlayoffCardSheenTests {
             maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
         )?.luminance ?? 0
         #expect(
-            peak > PlayoffCFPSheenContrastRects.chromeBandMinimumPeak,
+            peak > PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: hostScheme),
             "\(hostScheme) sheen chrome band peak=\(peak)"
         )
+    }
+
+    @Test @MainActor func contrastLabelRectsOverlapVisibleInkLightHost() {
+        assertContrastRectsOverlapVisibleInk(hostScheme: .light)
+    }
+
+    @Test @MainActor func contrastLabelRectsOverlapVisibleInkDarkHost() {
+        assertContrastRectsOverlapVisibleInk(hostScheme: .dark)
+    }
+
+    @Test @MainActor func labelHiddenSpreadRectsAvoidGlyphPeaksInDiagnostics() {
+        let measurement = PlayoffCFPRenderMeasurementOptions(hidesLabelText: true, sheenDisabled: true)
+        guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            isDisabled: false,
+            colorScheme: .light,
+            measurement: measurement
+        ) else {
+            Issue.record("Diagnostics render failed")
+            return
+        }
+        for rect in [PlayoffCFPSheenContrastRects.liveSpreadLine, PlayoffCFPSheenContrastRects.liveLineLockedPill] {
+            let peak = image.peakLuminance(in: rect)
+            #expect(
+                peak < 0.12,
+                "Hidden spread ink should not rasterize (peak=\(peak))"
+            )
+        }
+    }
+
+    @MainActor
+    private func assertContrastRectsOverlapVisibleInk(hostScheme: ColorScheme) {
+        let measurement = PlayoffCFPRenderMeasurementOptions(hidesLabelText: false)
+        guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+            game: PlayoffCFPCardSamples.liveIowaTennessee,
+            liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+            selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+            isDisabled: false,
+            colorScheme: hostScheme,
+            measurement: measurement
+        ) else {
+            Issue.record("Visible ink render failed \(hostScheme)")
+            return
+        }
+
+        for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples {
+            let peak = image.peakLuminance(in: sample.rect)
+            let floor = PlayoffCFPSheenContrastRects.minimumVisibleInkPeak(for: sample)
+            #expect(
+                peak >= floor,
+                "\(hostScheme) \(sample.slug) ink overlap peak=\(peak) floor=\(floor)"
+            )
+        }
     }
 }
 #endif

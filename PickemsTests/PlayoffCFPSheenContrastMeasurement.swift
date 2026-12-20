@@ -68,6 +68,5 @@ enum PlayoffCFPSheenContrastMeasurement {
     ) -> CGFloat {
         results.min(by: { $0.ratio < $1.ratio })?.phase ?? PlayoffCardSheen.midSweepPhase
     }
-
 }
 #endif
