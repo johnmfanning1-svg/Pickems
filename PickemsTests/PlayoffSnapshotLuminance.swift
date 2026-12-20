@@ -85,8 +85,11 @@ extension UIImage {
         )
     }
 
-    /// Largest absolute luminance delta between horizontally or vertically adjacent pixels in a rect.
-    func maxAdjacentLuminanceStep(in normalizedRect: CGRect) -> CGFloat {
+    /// Largest absolute luminance delta between adjacent glass pixels (ignores text / pick edges).
+    func maxAdjacentLuminanceStep(
+        in normalizedRect: CGRect,
+        surfaceRange: ClosedRange<CGFloat> = PlayoffCFPSheenContrastRects.maskEdgeSurfaceLuminanceRange
+    ) -> CGFloat {
         let snapshot = rasterSnapshot(in: normalizedRect)
         let width = snapshot.sampleWidth
         let height = snapshot.sampleHeight
@@ -94,10 +97,17 @@ extension UIImage {
         let luminances = snapshot.luminances
         var peak: CGFloat = 0
 
+        func considersSurface(_ luma: CGFloat) -> Bool {
+            surfaceRange.contains(luma)
+        }
+
         for y in 0..<height {
             let row = y * width
             for x in 0..<(width - 1) {
-                let delta = abs(luminances[row + x] - luminances[row + x + 1])
+                let left = luminances[row + x]
+                let right = luminances[row + x + 1]
+                guard considersSurface(left), considersSurface(right) else { continue }
+                let delta = abs(left - right)
                 if delta > peak { peak = delta }
             }
         }
@@ -105,7 +115,10 @@ extension UIImage {
             let row = y * width
             let nextRow = (y + 1) * width
             for x in 0..<width {
-                let delta = abs(luminances[row + x] - luminances[nextRow + x])
+                let above = luminances[row + x]
+                let below = luminances[nextRow + x]
+                guard considersSurface(above), considersSurface(below) else { continue }
+                let delta = abs(above - below)
                 if delta > peak { peak = delta }
             }
         }

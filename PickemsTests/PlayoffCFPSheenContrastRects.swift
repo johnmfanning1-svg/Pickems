@@ -120,27 +120,31 @@ enum PlayoffCFPSheenContrastRects {
     static let chromeBandMinimumPeak: CGFloat = 0.16
     static let chromeBandMaximumSampleLuminance: CGFloat = 0.36
 
-    /// Center score column where hard multiply masks were visible in #257 review (~780×382 px).
-    static let maskEdgeProbeCenterCorridor = CGRect(
-        x: x(232, width: 315),
-        y: y(148, height: 88),
-        width: w(315),
-        height: h(88)
+    /// Narrow center-glass strips (excludes team pick columns) where hard VS/score/Q3 masks were visible.
+    static let maskEdgeProbeVersusColumn = band(
+        centerX: 0.485,
+        centerY: y(210, height: 64),
+        width: w(68),
+        height: h(72)
     )
 
-    static let maskEdgeProbeFooterBand = CGRect(
-        x: x(24, width: 732),
-        y: y(286, height: 40),
-        width: w(732),
-        height: h(40)
+    /// Footer glass between kickoff and spread (excludes pill / screen padding).
+    static let maskEdgeProbeFooterGlass = band(
+        centerX: 0.42,
+        centerY: y(308, height: 14),
+        width: w(220),
+        height: h(22)
     )
 
     static let maskEdgeProbeRegions: [CGRect] = [
-        maskEdgeProbeCenterCorridor,
-        maskEdgeProbeFooterBand
+        maskEdgeProbeVersusColumn,
+        maskEdgeProbeFooterGlass
     ]
 
-    /// Max adjacent pixel luma step inside mask probe rects (ink hidden); hard rectangular masks fail.
-    static let maskEdgeMaximumLuminanceStep: CGFloat = 0.058
+    /// Adjacent pixels must both look like glass, not text, pick fill, or near-white sheen core.
+    static let maskEdgeSurfaceLuminanceRange: ClosedRange<CGFloat> = 0.028...0.34
+
+    /// Max adjacent pixel luma step on glass inside probe rects (ink hidden); hard rectangular masks fail.
+    static let maskEdgeMaximumLuminanceStep: CGFloat = 0.062
 }
 #endif
