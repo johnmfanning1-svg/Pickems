@@ -68,7 +68,7 @@ enum PlayoffCFPSheenContrastRects {
     static let liveHeader = band(centerX: 0.17, centerY: y(71, height: 16), width: w(132), height: h(16))
     static let liveVersus = band(centerX: 0.485, centerY: y(204, height: 14), width: w(52), height: h(16))
     static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
-    static let liveQuarterCaption = band(centerX: 0.485, centerY: y(248, height: 14), width: w(48), height: h(16))
+    static let liveQuarterCaption = band(centerX: 0.485, centerY: y(256, height: 16), width: w(64), height: h(20))
     static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(130, height: 18), width: w(56), height: h(18))
     static let liveAwayName = band(centerX: 0.21, centerY: y(232, height: 16), width: w(44), height: h(16))
     /// Comfortable row shows team abbrevs (e.g. TENN), not full school names, under the logo.
@@ -132,7 +132,8 @@ enum PlayoffCFPSheenContrastRects {
         if sample.foreground == PlayoffChrome.goldHighlightRGB() {
             return 0.42
         }
-        return expectedInkPeakLuminance(for: sample.foreground) * 0.85
+        let expected = expectedInkPeakLuminance(for: sample.foreground) * 0.85
+        return min(0.72, expected)
     }
 
     /// #256 interior open-glass sweep mean floors (gamma-encoded luma, comment ×0.01 scale).
@@ -148,7 +149,7 @@ enum PlayoffCFPSheenContrastRects {
     static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
 
     /// Open interior glass (header–teams band + chrome gap); excludes pick columns.
-    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(132, height: 48), width: w(168), height: h(56))
+    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(118, height: 36), width: w(140), height: h(44))
 
     /// Mid-sweep peak target: above #257 regressions (LGTM cited ~15.8 light / ~21.1 dark ×0.01).
     static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {

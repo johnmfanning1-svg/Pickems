@@ -143,10 +143,9 @@ enum PlayoffChrome {
         goldHighlightRGB(completed: completed).color
     }
 
-    /// Geometric worst-case glass peak behind the live Q3 caption (Iowa–Tenn, 16-phase sheen-on sweep).
-    /// See `PlayoffCFPSheenContrastMeasurement.quarterCaptionSweepWorstGlassPeak`.
-    /// Measured worst glass peak behind Q3 caption (16-phase sheen-on, ink hidden, Iowa–Tenn).
-    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.133
+    /// Worst glass peak behind Q3 caption rect (16-phase sheen-on, ink hidden, Iowa–Tenn).
+    /// Kept in sync by `liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant`.
+    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.336
 
     /// Capsule stroke opacity on CFP locked spread pill (`LockedSpreadLabel`).
     static let lockedSpreadPillStrokeOpacity: CGFloat = 0.72
