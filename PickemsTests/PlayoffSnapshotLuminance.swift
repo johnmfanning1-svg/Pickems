@@ -43,6 +43,13 @@ extension UIImage {
         rasterSnapshot(in: normalizedRect).luminances.max() ?? 0
     }
 
+    /// Mean gamma-encoded luma in a normalized top-left rect.
+    func meanLuminance(in normalizedRect: CGRect) -> CGFloat {
+        let values = rasterSnapshot(in: normalizedRect).luminances
+        guard !values.isEmpty else { return 0 }
+        return values.reduce(0, +) / CGFloat(values.count)
+    }
+
     /// Diagnostic: luminance-filtered peak (not used for pass/fail — avoids circular band exclusion).
     func peakBackgroundLuminanceFiltered(
         in normalizedRect: CGRect,

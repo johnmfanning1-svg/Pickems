@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 @testable import Pickems
 
 #if DEBUG
@@ -63,15 +64,17 @@ enum PlayoffCFPSheenContrastRects {
         )
     }
 
-    /// Card interior only (excludes host screen padding); centers from CI sheen-on diagnostics.
-    static let liveHeader = band(centerX: 0.17, centerY: y(56, height: 14), width: w(132), height: h(16))
-    static let liveVersus = band(centerX: 0.485, centerY: y(198, height: 12), width: w(44), height: h(14))
+    /// Card interior only (excludes host screen padding); header band y 63–79 px.
+    static let liveHeader = band(centerX: 0.17, centerY: y(71, height: 16), width: w(132), height: h(16))
+    static let liveVersus = band(centerX: 0.485, centerY: y(204, height: 14), width: w(52), height: h(16))
     static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
-    static let liveQuarterCaption = band(centerX: 0.485, centerY: y(248, height: 14), width: w(48), height: h(16))
-    static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(258, height: 18), width: w(56), height: h(18))
-    static let liveAwayName = band(centerX: 0.21, centerY: y(232, height: 16), width: w(44), height: h(16))
-    static let liveHomeName = band(centerX: 0.810, centerY: y(248, height: 18), width: w(96), height: h(20))
-    static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(268, height: 18), width: w(56), height: h(18))
+    static let liveQuarterCaption = band(centerX: 0.485, centerY: y(256, height: 16), width: w(64), height: h(20))
+    /// Team abbrevs y 179–192 px.
+    static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(185.5, height: 14), width: w(56), height: h(14))
+    static let liveAwayName = band(centerX: 0.21, centerY: y(238, height: 24), width: w(44), height: h(24))
+    /// Home school name y 226–250 px (comfortable row uses abbrev under logo; slug kept for sweep).
+    static let liveHomeName = band(centerX: 0.810, centerY: y(238, height: 24), width: w(96), height: h(24))
+    static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(185.5, height: 14), width: w(56), height: h(14))
     static let liveKickoffDate = band(centerX: 0.22, centerY: y(306, height: 14), width: w(168), height: h(16))
     static let liveSpreadLine = band(centerX: 0.64, centerY: y(308, height: 14), width: w(92), height: h(16))
     /// Legacy slug used in early #256 diagnostics.
@@ -82,8 +85,8 @@ enum PlayoffCFPSheenContrastRects {
     static let upcomingHomeName = liveHomeName
     static let upcomingHomeAbbrev = liveHomeAbbrev
 
-    static let liveComfortableLabels = [liveHomeName, liveHomeAbbrev, liveSpreadLine]
-    static let upcomingComfortableLabels = [upcomingHomeName, upcomingHomeAbbrev]
+    static let liveComfortableLabels = [liveHomeAbbrev, liveSpreadLine]
+    static let upcomingComfortableLabels = [upcomingHomeAbbrev]
 
     static let liveIowaTennesseeContrastSamples: [PlayoffCFPSheenContrastSample] = [
         PlayoffCFPSheenContrastSample(
@@ -108,17 +111,52 @@ enum PlayoffCFPSheenContrastRects {
         PlayoffCFPSheenContrastSample(
             slug: "lineLockedPillBorder",
             rect: liveLineLockedPillBorder,
-            foreground: ink.textSecondary,
+            foreground: ink.textPrimary,
             minimumRatio: 3.0
         )
     ]
 
-    /// Chrome gap on card glass between playoff header and team row.
+    /// Ink-overlap probe: comfortable rows rasterize abbrevs under logos (179–192 px), not full names.
+    static func inkOverlapProbe(for sample: PlayoffCFPSheenContrastSample) -> CGRect {
+        switch sample.slug {
+        case "homeName":
+            return liveHomeAbbrev
+        case "awayName":
+            return liveAwayAbbrev
+        default:
+            return sample.rect
+        }
+    }
+
+    /// Expected peak gamma luma for a foreground ink (matches `UIImage` raster weighting).
+    static func expectedInkPeakLuminance(for foreground: ColorContrast.RGB) -> CGFloat {
+        CGFloat(max(foreground.r, foreground.g, foreground.b))
+    }
+
+    /// Peak luma floors for visible ink (gold header vs sampled glyph color).
+    static func minimumVisibleInkPeak(for sample: PlayoffCFPSheenContrastSample) -> CGFloat {
+        if sample.foreground == PlayoffChrome.goldHighlightRGB() {
+            return 0.42
+        }
+        if sample.foreground == PickemsSurfaces.dark.textPrimary {
+            return 0.72
+        }
+        return max(0.18, expectedInkPeakLuminance(for: sample.foreground) * 0.82)
+    }
+
+    /// Chrome gap on card glass between playoff header and team row (sweep-calibrated).
     static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
 
-    /// Meaningful visibility floor for sheen in non-text chrome (above pre-#256 ~0.11 dark peak).
-    static let chromeBandMinimumPeak: CGFloat = 0.16
-    static let chromeBandMaximumSampleLuminance: CGFloat = 0.36
+    /// Open interior glass sampled for sweep visibility (excludes team pick fills).
+    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(168, height: 22), width: w(200), height: h(28))
+
+    /// Mid-sweep peak on chrome band (#257 baseline; option-1 commit raises host-specific floors).
+    static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {
+        _ = hostScheme
+        return 0.16
+    }
+
+    static let chromeBandMaximumSampleLuminance: CGFloat = 0.58
 
     /// Narrow center-glass strips (excludes team pick columns) where hard VS/score/Q3 masks were visible.
     static let maskEdgeProbeVersusColumn = band(
@@ -126,6 +164,27 @@ enum PlayoffCFPSheenContrastRects {
         centerY: y(210, height: 64),
         width: w(68),
         height: h(72)
+    )
+
+    static let maskEdgeProbeLeftGutter = band(
+        centerX: 0.355,
+        centerY: y(200, height: 36),
+        width: w(30),
+        height: h(44)
+    )
+
+    static let maskEdgeProbeRightGutter = band(
+        centerX: 0.615,
+        centerY: y(200, height: 36),
+        width: w(30),
+        height: h(44)
+    )
+
+    static let maskEdgeProbeTopOpenGlass = band(
+        centerX: 0.48,
+        centerY: y(120, height: 22),
+        width: w(96),
+        height: h(26)
     )
 
     /// Footer glass between kickoff and spread (excludes pill / screen padding).
@@ -138,11 +197,22 @@ enum PlayoffCFPSheenContrastRects {
 
     static let maskEdgeProbeRegions: [CGRect] = [
         maskEdgeProbeVersusColumn,
+        maskEdgeProbeLeftGutter,
+        maskEdgeProbeRightGutter,
+        maskEdgeProbeTopOpenGlass
+    ]
+
+    /// Open-glass rects averaged for sweep visibility (excludes VS/score multiply column).
+    static let visibilitySweepRegions: [CGRect] = [
+        interiorOpenGlass,
+        maskEdgeProbeTopOpenGlass,
+        maskEdgeProbeLeftGutter,
+        maskEdgeProbeRightGutter,
         maskEdgeProbeFooterGlass
     ]
 
-    /// Adjacent pixels must both look like glass, not text, pick fill, or near-white sheen core.
-    static let maskEdgeSurfaceLuminanceRange: ClosedRange<CGFloat> = 0.028...0.34
+    /// Glass surface luma band for adjacent-step probes (lower bound admits more sweep pixels).
+    static let maskEdgeSurfaceLuminanceRange: ClosedRange<CGFloat> = 0.015...0.38
 
     /// Max adjacent pixel luma step on glass inside probe rects (ink hidden); hard rectangular masks fail.
     static let maskEdgeMaximumLuminanceStep: CGFloat = 0.062

@@ -67,6 +67,7 @@ struct PlayoffCardChrome<Content: View>: View {
                     ? Color.clear
                     : PlayoffChrome.goldHighlight(completed: isCompleted)
             )
+            .shadow(color: hidesLabelTextForContrast ? .clear : .black.opacity(0.55), radius: 2, x: 0, y: 1)
 
             PlayoffSeal(size: 34)
                 .opacity(hidesLabelTextForContrast ? 0.001 : 1)
@@ -134,19 +135,59 @@ enum PlayoffChrome {
     static let pickStrokeHalo = Color.white.opacity(0.42)
 
     static func goldHighlightRGB(completed: Bool = false) -> ColorContrast.RGB {
-        completed
+        goldHighlightRGB(backgroundPeak: 0, completed: completed)
+    }
+
+    /// Gold header ink composited against measured glass peak (sheen-on sweep).
+    static func goldHighlightRGB(backgroundPeak: CGFloat, completed: Bool = false) -> ColorContrast.RGB {
+        let base = completed
             ? ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
-            : ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48) // #E8D07A
+            : ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48)
+        let peak = min(1, max(0, backgroundPeak))
+        guard peak > 0.01 else { return base }
+        let target = ColorContrast.minimumAccentContrast
+        func ratio(foreground: ColorContrast.RGB) -> Double {
+            ColorContrast.contrastRatio(foreground, ColorContrast.RGB(r: Double(peak), g: Double(peak), b: Double(peak)))
+        }
+        if ratio(foreground: base) >= target {
+            return base
+        }
+        let white = ColorContrast.RGB(r: 1, g: 1, b: 1)
+        var low = 0.0
+        var high = 1.0
+        var best = base
+        for _ in 0..<16 {
+            let mid = (low + high) / 2
+            let candidate = base.mixed(toward: white, amount: mid)
+            if ratio(foreground: candidate) >= target {
+                best = candidate
+                high = mid
+            } else {
+                low = mid
+            }
+        }
+        if ratio(foreground: best) < target {
+            return white
+        }
+        return best
     }
 
     static func goldHighlight(completed: Bool = false) -> Color {
         goldHighlightRGB(completed: completed).color
     }
 
-    /// Live quarter label on glass (geometric contrast vs sweep peak gamma luma ~0.113 on dark host).
+    /// Worst gamma-encoded glass peak behind Q3 caption (16-phase sheen-on, ink hidden, Iowa–Tenn).
+    /// Calibrated on main #257 softLight sheen (CI A-only run ~0.093), not option-1 plusLighter.
+    /// Kept in sync by `liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant`.
+    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.093
+
+    /// Capsule stroke opacity on CFP locked spread pill (`LockedSpreadLabel`).
+    static let lockedSpreadPillStrokeOpacity: CGFloat = 0.55
+
+    /// Live quarter caption on glass — foreground tuned against `liveQuarterCaptionSweepWorstGlassPeak`.
     static func liveQuarterCaptionRGB(completed: Bool = false) -> ColorContrast.RGB {
         _ = completed
-        let backgroundPeak: CGFloat = 0.1132
+        let backgroundPeak = liveQuarterCaptionSweepWorstGlassPeak
         let target = ColorContrast.minimumAccentContrast
         func ratio(foreground: ColorContrast.RGB) -> Double {
             let lighter = max(foreground.luminance, backgroundPeak)
@@ -176,6 +217,18 @@ enum PlayoffChrome {
 
     static func liveQuarterCaptionColor(completed: Bool = false) -> Color {
         liveQuarterCaptionRGB(completed: completed).color
+    }
+
+    /// Capsule stroke as composited on glass (`lockedColor` @ strokeOpacity over gamma-encoded background).
+    static func lockedSpreadPillStrokeRGB(
+        backgroundPeak: CGFloat,
+        lockedColor: ColorContrast.RGB = PickemsSurfaces.dark.textPrimary,
+        strokeOpacity: CGFloat = lockedSpreadPillStrokeOpacity
+    ) -> ColorContrast.RGB {
+        let peak = min(1, max(0, backgroundPeak))
+        let bg = ColorContrast.RGB(r: Double(peak), g: Double(peak), b: Double(peak))
+        let ink = min(1, max(0, strokeOpacity))
+        return lockedColor.mixed(toward: bg, amount: Double(1 - ink))
     }
 
     /// Top gradient stop — palest glass tone (contrast reference for foreground on the card).
