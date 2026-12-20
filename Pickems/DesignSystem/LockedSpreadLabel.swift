@@ -67,12 +67,12 @@ struct LockedSpreadLabel: View {
     private var lockedPill: some View {
         Text(lockedPillTitle)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(PickemsColors.textSecondary)
+            .foregroundStyle(lockedColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(PickemsColors.textSecondary.opacity(0.55), lineWidth: 1)
+                    .strokeBorder(lockedColor.opacity(0.55), lineWidth: 1)
             )
     }
 
