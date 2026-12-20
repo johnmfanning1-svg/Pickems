@@ -47,6 +47,14 @@ jobs:
           path: build/playoff-cfp-sheen-diagnostics/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Upload CFP full-card mid-sweep snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfp-fullcard-mid
+          path: build/cfp-fullcard-mid/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v4

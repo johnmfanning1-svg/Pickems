@@ -198,6 +198,35 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         try lines.data(using: .utf8)?.write(to: base.appendingPathComponent("metrics.md"), options: .atomic)
     }
 
+    func testExportsCFPFullCardMidSweepSnapshots() throws {
+        let base = try fullCardMidSnapshotDirectory()
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let measurement = PlayoffCFPRenderMeasurementOptions(sheenPhase: PlayoffCardSheen.midSweepPhase)
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: scheme,
+                measurement: measurement
+            ) else {
+                XCTFail("Failed to render full-card mid-sweep \(scheme)")
+                continue
+            }
+            guard let data = image.pngData() else {
+                XCTFail("Missing PNG for full-card mid-sweep \(scheme)")
+                continue
+            }
+            let suffix = scheme == .dark ? "dark" : "light"
+            try data.write(
+                to: base.appendingPathComponent("live-iowa-tenn-mid-\(suffix).png"),
+                options: .atomic
+            )
+        }
+    }
+
     func testExportsCFPSheenEvidenceWhenOnRunner() throws {
         let base = try snapshotOutputDirectory().deletingLastPathComponent().appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -434,6 +463,16 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         return repoRoot.appendingPathComponent("build/playoff-final-card", isDirectory: true)
+    }
+
+    private func fullCardMidSnapshotDirectory() throws -> URL {
+        if let custom = ProcessInfo.processInfo.environment["CFP_FULLCARD_MID_SNAPSHOT_DIR"], !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true)
+        }
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return repoRoot.appendingPathComponent("build/cfp-fullcard-mid", isDirectory: true)
     }
 }
 

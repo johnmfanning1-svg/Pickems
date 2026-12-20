@@ -261,8 +261,8 @@ struct PlayoffCardSheenTests {
 
     @MainActor
     private func assertSheenChromeBandVisible(hostScheme: ColorScheme) {
+        // Visibility reads composited sheen on open chrome — ink visible (#257 parity), not diagnostics crops.
         let measurement = PlayoffCFPRenderMeasurementOptions(
-            hidesLabelText: true,
             sheenPhase: PlayoffCardSheen.midSweepPhase
         )
         guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
