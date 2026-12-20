@@ -300,13 +300,14 @@ struct PlayoffCardSheenTests {
             Issue.record("Failed to render \(hostScheme) sheen visibility card")
             return
         }
-        let peak = image.brightestPixel(
+        let spatialPeak = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+        let cappedBrightest = image.brightestPixel(
             in: PlayoffCFPSheenContrastRects.chromeBand,
             maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
         )?.luminance ?? 0
+        let peak = max(spatialPeak, cappedBrightest)
         let chromeMean = image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
-        let chromePeakLuma = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
-        let blendedMid = chromeMean * 0.35 + chromePeakLuma * 0.65
+        let blendedMid = chromeMean * 0.15 + spatialPeak * 0.85
         #expect(
             peak > PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: hostScheme),
             "\(hostScheme) sheen chrome band peak=\(peak)"

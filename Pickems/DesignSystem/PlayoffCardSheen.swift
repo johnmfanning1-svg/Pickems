@@ -48,7 +48,7 @@ struct PlayoffCardSheen: View {
         if legacyNegativeControl {
             return completed ? 0.58 * 0.88 : 0.58
         }
-        let base = hostAppearance == .dark ? 0.68 : 0.58
+        let base = hostAppearance == .dark ? 0.74 : 0.64
         return completed ? base * 0.88 : base
     }
 
@@ -66,7 +66,7 @@ struct PlayoffCardSheen: View {
                 endPoint: .bottom
             )
         }
-        let core = hostAppearance == .dark ? 0.62 : 0.52
+        let core = hostAppearance == .dark ? 0.72 : 0.62
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
@@ -85,7 +85,7 @@ struct PlayoffCardSheen: View {
 struct PlayoffSheenInkCorridorAttenuation: View {
     let hostAppearance: ColorScheme
 
-    fileprivate static let featherPoints: CGFloat = 18
+    fileprivate static let featherPoints: CGFloat = 24
 
     var body: some View {
         ZStack {
@@ -109,9 +109,10 @@ private struct PlayoffSheenLabelCorridorBands: View {
             let size = geometry.size
             ZStack {
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0.02, width: 0.82, height: 0.14),
+                    normalized: CGRect(x: 0, y: 0.02, width: 0.82, height: 0.12),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.98 : scaled(0.92)
+                    strength: hostAppearance == .dark ? 0.98 : scaled(0.92),
+                    featherMultiplier: 0.38
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0, y: 0.45, width: 0.34, height: 0.40),
@@ -121,7 +122,8 @@ private struct PlayoffSheenLabelCorridorBands: View {
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.28, y: 0.50, width: 0.44, height: 0.34),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.99 : scaled(0.96)
+                    strength: hostAppearance == .dark ? 0.90 : scaled(0.88),
+                    featherMultiplier: 1.15
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.34, y: 0.60, width: 0.32, height: 0.10),
@@ -167,9 +169,10 @@ private struct PlayoffSheenLabelCorridorBands: View {
     private func featheredAttenuationBand(
         normalized: CGRect,
         size: CGSize,
-        strength: CGFloat
+        strength: CGFloat,
+        featherMultiplier: CGFloat = 1
     ) -> some View {
-        let feather = PlayoffSheenInkCorridorAttenuation.featherPoints
+        let feather = PlayoffSheenInkCorridorAttenuation.featherPoints * featherMultiplier
         let coreWidth = max(1, normalized.width * size.width)
         let coreHeight = max(1, normalized.height * size.height)
         let centerX = (normalized.minX + normalized.width * 0.5) * size.width

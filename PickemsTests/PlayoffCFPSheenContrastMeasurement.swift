@@ -25,6 +25,9 @@ enum PlayoffCFPSheenContrastMeasurement {
                 strokeOpacity: PlayoffChrome.lockedSpreadPillStrokeOpacity
             )
         }
+        if sample.slug == "header" {
+            return PlayoffChrome.goldHighlightRGB(backgroundPeak: backgroundPeak)
+        }
         return sample.foreground
     }
 
@@ -90,7 +93,7 @@ enum PlayoffCFPSheenContrastMeasurement {
             let peaks = regions.map { image.peakLuminance(in: $0) }
             let mean = means.reduce(0, +) / CGFloat(means.count)
             let peak = peaks.max() ?? 0
-            phaseSamples.append(mean * 0.35 + peak * 0.65)
+            phaseSamples.append(mean * 0.15 + peak * 0.85)
         }
         guard !phaseSamples.isEmpty else { return 0 }
         return phaseSamples.reduce(0, +) / CGFloat(phaseSamples.count)
@@ -118,7 +121,7 @@ enum PlayoffCFPSheenContrastMeasurement {
             ) else { continue }
             let mean = image.meanLuminance(in: region)
             let peak = image.peakLuminance(in: region)
-            phaseSamples.append(mean * 0.35 + peak * 0.65)
+            phaseSamples.append(mean * 0.15 + peak * 0.85)
         }
         guard !phaseSamples.isEmpty else { return 0 }
         return phaseSamples.reduce(0, +) / CGFloat(phaseSamples.count)

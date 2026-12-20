@@ -67,6 +67,7 @@ struct PlayoffCardChrome<Content: View>: View {
                     ? Color.clear
                     : PlayoffChrome.goldHighlight(completed: isCompleted)
             )
+            .shadow(color: hidesLabelTextForContrast ? .clear : .black.opacity(0.55), radius: 2, x: 0, y: 1)
 
             PlayoffSeal(size: 34)
                 .opacity(hidesLabelTextForContrast ? 0.001 : 1)
@@ -134,9 +135,38 @@ enum PlayoffChrome {
     static let pickStrokeHalo = Color.white.opacity(0.42)
 
     static func goldHighlightRGB(completed: Bool = false) -> ColorContrast.RGB {
-        completed
+        goldHighlightRGB(backgroundPeak: 0, completed: completed)
+    }
+
+    /// Gold header ink composited against measured glass peak (sheen-on sweep).
+    static func goldHighlightRGB(backgroundPeak: CGFloat, completed: Bool = false) -> ColorContrast.RGB {
+        let base = completed
             ? ColorContrast.RGB(r: 0.82, g: 0.73, b: 0.42)
-            : ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48) // #E8D07A
+            : ColorContrast.RGB(r: 0.91, g: 0.82, b: 0.48)
+        let peak = min(1, max(0, backgroundPeak))
+        guard peak > 0.01 else { return base }
+        let target = ColorContrast.minimumAccentContrast
+        func ratio(foreground: ColorContrast.RGB) -> Double {
+            ColorContrast.contrastRatio(foreground, ColorContrast.RGB(r: Double(peak), g: Double(peak), b: Double(peak)))
+        }
+        if ratio(foreground: base) >= target {
+            return base
+        }
+        let white = ColorContrast.RGB(r: 1, g: 1, b: 1)
+        var low = 0.0
+        var high = 1.0
+        var best = base
+        for _ in 0..<12 {
+            let mid = (low + high) / 2
+            let candidate = base.mixed(toward: white, amount: mid)
+            if ratio(foreground: candidate) >= target {
+                best = candidate
+                high = mid
+            } else {
+                low = mid
+            }
+        }
+        return best
     }
 
     static func goldHighlight(completed: Bool = false) -> Color {
@@ -145,7 +175,7 @@ enum PlayoffChrome {
 
     /// Worst glass peak behind Q3 caption rect (16-phase sheen-on, ink hidden, Iowa–Tenn).
     /// Kept in sync by `liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant`.
-    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.335
+    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.456
 
     /// Capsule stroke opacity on CFP locked spread pill (`LockedSpreadLabel`).
     static let lockedSpreadPillStrokeOpacity: CGFloat = 0.72
