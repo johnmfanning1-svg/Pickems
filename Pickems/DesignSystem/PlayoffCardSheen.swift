@@ -121,20 +121,22 @@ private struct PlayoffSheenLabelCorridorBands: View {
                     featherMultiplier: 1.28
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.28, y: 0.44, width: 0.44, height: 0.42),
+                    normalized: CGRect(x: 0.37, y: 0.50, width: 0.26, height: 0.14),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.97 : scaled(0.94),
-                    featherMultiplier: 1.22
+                    strength: hostAppearance == .dark ? 0.98 : scaled(0.94),
+                    featherMultiplier: 1.1
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.34, y: 0.60, width: 0.32, height: 0.10),
+                    normalized: CGRect(x: 0.37, y: 0.63, width: 0.26, height: 0.10),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.93 : scaled(0.54)
+                    strength: hostAppearance == .dark ? 0.94 : scaled(0.56),
+                    featherMultiplier: 1.05
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.66, y: 0.45, width: 0.34, height: 0.40),
                     size: size,
-                    strength: scaled(0.68)
+                    strength: scaled(0.58),
+                    featherMultiplier: 1.28
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.58, y: 0.34, width: 0.40, height: 0.28),
@@ -253,7 +255,7 @@ extension PlayoffCardSheen {
                     suppressedForMeasurement: sheenSuppressedForMeasurement,
                     legacyNegativeControl: legacyNegativeControl
                 )
-                if !effectsMuted && !sheenSuppressedForMeasurement {
+                if !effectsMuted && !sheenSuppressedForMeasurement && !legacyNegativeControl {
                     PlayoffSheenInkCorridorAttenuation(hostAppearance: hostAppearance)
                 }
             }

@@ -175,7 +175,7 @@ enum PlayoffChrome {
 
     /// Worst glass peak behind Q3 caption rect (16-phase sheen-on, ink hidden, Iowa–Tenn).
     /// Kept in sync by `liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant`.
-    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.540
+    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.425
 
     /// Capsule stroke opacity on CFP locked spread pill (`LockedSpreadLabel`).
     static let lockedSpreadPillStrokeOpacity: CGFloat = 0.72
