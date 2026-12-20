@@ -212,7 +212,10 @@ struct GamePickRow: View {
                     isFinal: displayedStatus == .final,
                     font: .caption.weight(.semibold),
                     lockedColor: isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary,
-                    lockedPillTitle: "Line locked"
+                    lockedPillTitle: "Line locked",
+                    pillStrokeOpacity: isPlayoffGame
+                        ? PlayoffChrome.lockedSpreadPillStrokeOpacity
+                        : 0.55
                 )
                 .multilineTextAlignment(.trailing)
             }

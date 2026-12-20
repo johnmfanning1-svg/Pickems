@@ -10,6 +10,7 @@ struct LockedSpreadLabel: View {
     var font: Font = .caption2.weight(.semibold)
     var lockedColor: Color = PickemsColors.textSecondary
     var lockedPillTitle: String = "Locked"
+    var pillStrokeOpacity: CGFloat = 0.55
     @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
 
     private var referenceCaption: String? {
@@ -74,7 +75,7 @@ struct LockedSpreadLabel: View {
             .overlay(
                 Capsule(style: .continuous)
                     .strokeBorder(
-                        inkHidden ? Color.clear : lockedColor.opacity(0.55),
+                        inkHidden ? Color.clear : lockedColor.opacity(pillStrokeOpacity),
                         lineWidth: 1
                     )
             )

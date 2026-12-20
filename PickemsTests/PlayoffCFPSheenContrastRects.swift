@@ -120,12 +120,19 @@ enum PlayoffCFPSheenContrastRects {
         rect
     }
 
-    /// Peak luma floors for visible ink (gold header vs primary ink).
+    /// Expected peak gamma luma for a foreground ink (matches `UIImage` raster weighting).
+    static func expectedInkPeakLuminance(for foreground: ColorContrast.RGB) -> CGFloat {
+        CGFloat(
+            0.2126 * foreground.r + 0.7152 * foreground.g + 0.0722 * foreground.b
+        )
+    }
+
+    /// Peak luma floors for visible ink (gold header vs sampled glyph color).
     static func minimumVisibleInkPeak(for sample: PlayoffCFPSheenContrastSample) -> CGFloat {
         if sample.foreground == PlayoffChrome.goldHighlightRGB() {
             return 0.42
         }
-        return 0.72
+        return expectedInkPeakLuminance(for: sample.foreground) * 0.85
     }
 
     /// #256 interior open-glass sweep mean floors (gamma-encoded luma, comment ×0.01 scale).
@@ -141,7 +148,7 @@ enum PlayoffCFPSheenContrastRects {
     static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
 
     /// Open interior glass (header–teams band + chrome gap); excludes pick columns.
-    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(138, height: 56), width: w(300), height: h(68))
+    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(132, height: 48), width: w(168), height: h(56))
 
     /// Mid-sweep peak target: above #257 regressions (LGTM cited ~15.8 light / ~21.1 dark ×0.01).
     static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {

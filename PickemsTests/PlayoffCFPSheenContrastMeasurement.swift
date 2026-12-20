@@ -20,7 +20,10 @@ enum PlayoffCFPSheenContrastMeasurement {
         backgroundPeak: CGFloat
     ) -> ColorContrast.RGB {
         if sample.slug == "lineLockedPillBorder" {
-            return PlayoffChrome.lockedSpreadPillStrokeRGB(backgroundPeak: backgroundPeak)
+            return PlayoffChrome.lockedSpreadPillStrokeRGB(
+                backgroundPeak: backgroundPeak,
+                strokeOpacity: PlayoffChrome.lockedSpreadPillStrokeOpacity
+            )
         }
         return sample.foreground
     }
