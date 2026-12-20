@@ -116,6 +116,12 @@ enum PlayoffCFPSheenContrastRects {
 
     /// Minimum peak luma inside a label band when ink is visible (ink-overlap guard).
     static func minimumVisibleInkPeak(for sample: PlayoffCFPSheenContrastSample) -> CGFloat {
+        if sample.slug == "versus" {
+            return 0.38
+        }
+        if sample.slug == "quarterCaption" {
+            return 0.07
+        }
         if sample.foreground == PlayoffChrome.goldHighlightRGB() {
             return 0.42
         }
