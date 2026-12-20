@@ -109,21 +109,22 @@ private struct PlayoffSheenLabelCorridorBands: View {
             let size = geometry.size
             ZStack {
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0, y: 0.02, width: 0.82, height: 0.12),
+                    normalized: CGRect(x: 0, y: 0, width: 1, height: 0.22),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.98 : scaled(0.92),
-                    featherMultiplier: 0.38
+                    strength: hostAppearance == .dark ? 1.0 : scaled(0.97),
+                    featherMultiplier: 0.42
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0, y: 0.45, width: 0.34, height: 0.40),
                     size: size,
-                    strength: scaled(0.68)
+                    strength: scaled(0.58),
+                    featherMultiplier: 1.28
                 )
                 featheredAttenuationBand(
-                    normalized: CGRect(x: 0.28, y: 0.50, width: 0.44, height: 0.34),
+                    normalized: CGRect(x: 0.28, y: 0.44, width: 0.44, height: 0.42),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.90 : scaled(0.88),
-                    featherMultiplier: 1.15
+                    strength: hostAppearance == .dark ? 0.97 : scaled(0.94),
+                    featherMultiplier: 1.22
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.34, y: 0.60, width: 0.32, height: 0.10),

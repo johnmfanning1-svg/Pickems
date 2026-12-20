@@ -145,11 +145,11 @@ enum PlayoffCFPSheenContrastRects {
         hostScheme == .dark ? 0.303 : 0.267
     }
 
-    /// Top open chrome between playoff header and team row (outside ink multiply corridors).
-    static let chromeBand = band(centerX: 0.48, centerY: y(112, height: 26), width: w(128), height: h(30))
+    /// Chrome gap on card glass between playoff header and team row (sweep-calibrated).
+    static let chromeBand = band(centerX: 0.48, centerY: y(168, height: 18), width: w(72), height: h(20))
 
-    /// Center open glass under header; excludes pick columns.
-    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(112, height: 26), width: w(128), height: h(30))
+    /// Open interior glass sampled for sweep visibility (excludes team pick fills).
+    static let interiorOpenGlass = band(centerX: 0.48, centerY: y(168, height: 22), width: w(200), height: h(28))
 
     /// Mid-sweep peak target: above #257 regressions (LGTM cited ~15.8 light / ~21.1 dark ×0.01).
     static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {
