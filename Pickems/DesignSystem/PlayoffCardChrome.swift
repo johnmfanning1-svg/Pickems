@@ -156,7 +156,7 @@ enum PlayoffChrome {
         var low = 0.0
         var high = 1.0
         var best = base
-        for _ in 0..<12 {
+        for _ in 0..<16 {
             let mid = (low + high) / 2
             let candidate = base.mixed(toward: white, amount: mid)
             if ratio(foreground: candidate) >= target {
@@ -165,6 +165,9 @@ enum PlayoffChrome {
             } else {
                 low = mid
             }
+        }
+        if ratio(foreground: best) < target {
+            return white
         }
         return best
     }
@@ -175,7 +178,7 @@ enum PlayoffChrome {
 
     /// Worst glass peak behind Q3 caption rect (16-phase sheen-on, ink hidden, Iowa–Tenn).
     /// Kept in sync by `liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant`.
-    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.425
+    static let liveQuarterCaptionSweepWorstGlassPeak: CGFloat = 0.490
 
     /// Capsule stroke opacity on CFP locked spread pill (`LockedSpreadLabel`).
     static let lockedSpreadPillStrokeOpacity: CGFloat = 0.55

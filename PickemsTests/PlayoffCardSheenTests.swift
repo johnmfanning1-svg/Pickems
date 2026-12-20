@@ -339,7 +339,7 @@ struct PlayoffCardSheenTests {
                 && sample.slug != "quarterCaption"
                 && sample.slug != "spreadLine"
                 && sample.slug != "lineLockedPill" {
-            let probe = PlayoffCFPSheenContrastRects.inkOverlapProbe(for: sample.rect)
+            let probe = PlayoffCFPSheenContrastRects.inkOverlapProbe(for: sample)
             let peak = image.peakLuminance(in: probe)
             let floor = PlayoffCFPSheenContrastRects.minimumVisibleInkPeak(for: sample)
             #expect(

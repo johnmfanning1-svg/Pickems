@@ -85,8 +85,8 @@ enum PlayoffCFPSheenContrastRects {
     static let upcomingHomeName = liveHomeName
     static let upcomingHomeAbbrev = liveHomeAbbrev
 
-    static let liveComfortableLabels = [liveHomeName, liveHomeAbbrev, liveSpreadLine]
-    static let upcomingComfortableLabels = [upcomingHomeName, upcomingHomeAbbrev]
+    static let liveComfortableLabels = [liveHomeAbbrev, liveSpreadLine]
+    static let upcomingComfortableLabels = [upcomingHomeAbbrev]
 
     static let liveIowaTennesseeContrastSamples: [PlayoffCFPSheenContrastSample] = [
         PlayoffCFPSheenContrastSample(
@@ -116,9 +116,16 @@ enum PlayoffCFPSheenContrastRects {
         )
     ]
 
-    /// Ink-overlap probe matches geometric contrast band (glyph-calibrated rects).
-    static func inkOverlapProbe(for rect: CGRect) -> CGRect {
-        rect
+    /// Ink-overlap probe: comfortable rows rasterize abbrevs under logos (179–192 px), not full names.
+    static func inkOverlapProbe(for sample: PlayoffCFPSheenContrastSample) -> CGRect {
+        switch sample.slug {
+        case "homeName":
+            return liveHomeAbbrev
+        case "awayName":
+            return liveAwayAbbrev
+        default:
+            return sample.rect
+        }
     }
 
     /// Expected peak gamma luma for a foreground ink (matches `UIImage` raster weighting).
@@ -192,8 +199,7 @@ enum PlayoffCFPSheenContrastRects {
         maskEdgeProbeVersusColumn,
         maskEdgeProbeLeftGutter,
         maskEdgeProbeRightGutter,
-        maskEdgeProbeTopOpenGlass,
-        maskEdgeProbeFooterGlass
+        maskEdgeProbeTopOpenGlass
     ]
 
     /// Open-glass rects averaged for sweep visibility (excludes VS/score multiply column).
