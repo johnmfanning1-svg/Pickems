@@ -50,29 +50,28 @@ struct PlayoffCardChrome<Content: View>: View {
     /// Always reserves seal space so matchup checkmarks never sit under the 34pt mark.
     private var playoffHeader: some View {
         HStack(alignment: .top, spacing: 8) {
-            if hidesLabelTextForContrast {
-                Color.clear
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .accessibilityHidden(true)
-            } else if let note = trimmedEventNote {
-                Text(note)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(PlayoffChrome.goldHighlight(completed: isCompleted))
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
+            Group {
+                if let note = trimmedEventNote {
+                    Text(note)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Color.clear
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                }
             }
-            if hidesLabelTextForContrast {
-                Color.clear
-                    .frame(width: 34, height: 34)
-                    .accessibilityHidden(true)
-            } else {
-                PlayoffSeal(size: 34)
-                    .shadow(color: .black.opacity(0.45), radius: 2, x: 0, y: 1)
-            }
+            .foregroundStyle(
+                hidesLabelTextForContrast
+                    ? Color.clear
+                    : PlayoffChrome.goldHighlight(completed: isCompleted)
+            )
+
+            PlayoffSeal(size: 34)
+                .opacity(hidesLabelTextForContrast ? 0.001 : 1)
+                .shadow(color: hidesLabelTextForContrast ? .clear : .black.opacity(0.45), radius: 2, x: 0, y: 1)
+                .accessibilityHidden(hidesLabelTextForContrast)
         }
         .frame(minHeight: 34)
     }
@@ -142,6 +141,41 @@ enum PlayoffChrome {
 
     static func goldHighlight(completed: Bool = false) -> Color {
         goldHighlightRGB(completed: completed).color
+    }
+
+    /// Live quarter label on glass (geometric contrast vs sweep peak gamma luma ~0.113 on dark host).
+    static func liveQuarterCaptionRGB(completed: Bool = false) -> ColorContrast.RGB {
+        _ = completed
+        let backgroundPeak: CGFloat = 0.1132
+        let target = ColorContrast.minimumAccentContrast
+        func ratio(foreground: ColorContrast.RGB) -> Double {
+            let lighter = max(foreground.luminance, backgroundPeak)
+            let darker = min(foreground.luminance, backgroundPeak)
+            return Double((lighter + 0.05) / (darker + 0.05))
+        }
+        let base = PickemsSurfaces.dark.warning
+        if ratio(foreground: base) >= target {
+            return base
+        }
+        let white = PickemsSurfaces.dark.textPrimary
+        var low = 0.0
+        var high = 1.0
+        var best = base
+        for _ in 0..<12 {
+            let mid = (low + high) / 2
+            let candidate = base.mixed(toward: white, amount: mid)
+            if ratio(foreground: candidate) >= target {
+                best = candidate
+                high = mid
+            } else {
+                low = mid
+            }
+        }
+        return best
+    }
+
+    static func liveQuarterCaptionColor(completed: Bool = false) -> Color {
+        liveQuarterCaptionRGB(completed: completed).color
     }
 
     /// Top gradient stop — palest glass tone (contrast reference for foreground on the card).

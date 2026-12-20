@@ -6,6 +6,8 @@ struct PlayoffCardSheen: View {
     var completed: Bool = false
     var phase: CGFloat
     var effectsMuted: Bool = false
+    var suppressedForMeasurement: Bool = false
+    var legacyNegativeControl: Bool = false
 
     private var resolvedPhase: CGFloat {
         min(1, max(0, phase))
@@ -13,7 +15,7 @@ struct PlayoffCardSheen: View {
 
     var body: some View {
         Group {
-            if effectsMuted || PlayoffCardSheen.suppressedForMeasurement {
+            if effectsMuted || suppressedForMeasurement {
                 Color.clear
             } else {
                 ZStack {
@@ -21,7 +23,7 @@ struct PlayoffCardSheen: View {
                         let size = geometry.size
                         let travel = size.width + size.height
                         let offset = (resolvedPhase * 2 - 0.5) * travel
-                        let band = max(size.width, size.height) * 0.22
+                        let band = max(size.width, size.height) * (legacyNegativeControl ? 0.22 : bandWidth)
 
                         Rectangle()
                             .fill(sheenGradient)
@@ -34,22 +36,12 @@ struct PlayoffCardSheen: View {
                     .blendMode(blendMode)
                     .opacity(surfaceOpacity)
 
-                    if PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil {
-                        Rectangle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0),
-                                        Color.white.opacity(0.65),
-                                        Color.white.opacity(0)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .blendMode(.screen)
-                            .opacity(0.85)
-                            .accessibilityHidden(true)
+                    if !legacyNegativeControl {
+                        PlayoffSheenLabelCorridorAttenuation(hostAppearance: hostAppearance)
+                    }
+
+                    if hostAppearance == .light, !legacyNegativeControl {
+                        PlayoffSheenLightHostMultiplySoftening()
                     }
                 }
             }
@@ -58,33 +50,148 @@ struct PlayoffCardSheen: View {
         .accessibilityHidden(true)
     }
 
+    private var bandWidth: CGFloat {
+        hostAppearance == .dark ? 0.26 : 0.24
+    }
+
     private var blendMode: BlendMode {
-        PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil ? .screen : .softLight
+        legacyNegativeControl ? .plusLighter : .softLight
     }
 
     private var surfaceOpacity: CGFloat {
-        if PlayoffCardSheen.contrastNegativeControlSheenOpacity != nil {
-            return PlayoffCardSheen.contrastNegativeControlSheenOpacity!
+        if legacyNegativeControl {
+            return completed ? 0.58 * 0.88 : 0.58
         }
-        // Dark host: keep geometric label-region surface peak ≤ ~0.18 at mid-sweep.
-        let base = hostAppearance == .dark ? 0.18 : 0.20
+        // Dark host tuned in #257; light host clamped to avoid footer / secondary wash.
+        let base = hostAppearance == .dark ? 0.34 : 0.24
         return completed ? base * 0.88 : base
     }
 
     private var sheenGradient: LinearGradient {
-        // Cool silver — visible sweep in chrome; label contrast uses surface luminance sampling.
-        let core = hostAppearance == .dark ? 0.20 : 0.18
+        if legacyNegativeControl {
+            return LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0), location: 0),
+                    .init(color: Color(red: 0.82, green: 0.84, blue: 0.88).opacity(0.10), location: 0.32),
+                    .init(color: Color(red: 0.92, green: 0.93, blue: 0.96).opacity(0.55), location: 0.50),
+                    .init(color: Color(red: 0.82, green: 0.84, blue: 0.88).opacity(0.10), location: 0.68),
+                    .init(color: Color.white.opacity(0), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        let core = hostAppearance == .dark ? 0.42 : 0.30
         return LinearGradient(
             stops: [
                 .init(color: Color.white.opacity(0), location: 0),
-                .init(color: Color(red: 0.68, green: 0.71, blue: 0.76).opacity(core * 0.35), location: 0.32),
-                .init(color: Color(red: 0.74, green: 0.76, blue: 0.80).opacity(core), location: 0.50),
-                .init(color: Color(red: 0.68, green: 0.71, blue: 0.76).opacity(core * 0.35), location: 0.68),
+                .init(color: Color(red: 0.62, green: 0.72, blue: 0.82).opacity(core * 0.45), location: 0.30),
+                .init(color: Color(red: 0.70, green: 0.76, blue: 0.88).opacity(core), location: 0.50),
+                .init(color: Color(red: 0.62, green: 0.72, blue: 0.82).opacity(core * 0.45), location: 0.70),
                 .init(color: Color.white.opacity(0), location: 1)
             ],
             startPoint: .top,
             endPoint: .bottom
         )
+    }
+}
+
+/// Pulls composited luma down under label columns so pick / meta ink keeps ≥ 4.5:1 while chrome gaps stay bright.
+private struct PlayoffSheenLabelCorridorAttenuation: View {
+    let hostAppearance: ColorScheme
+
+    /// Soft falloff (~16pt in card coordinates) — no hard rectangular mask edges at sweep phases.
+    fileprivate static let featherPoints: CGFloat = 16
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            ZStack {
+                featheredAttenuationBand(
+                    normalized: CGRect(x: 0, y: 0, width: 1, height: 0.24),
+                    size: size,
+                    strength: scaled(0.55)
+                )
+                featheredAttenuationBand(
+                    normalized: CGRect(x: 0, y: 0.45, width: 0.34, height: 0.40),
+                    size: size,
+                    strength: scaled(0.62)
+                )
+                featheredAttenuationBand(
+                    normalized: CGRect(x: 0.28, y: 0.40, width: 0.44, height: 0.42),
+                    size: size,
+                    strength: scaled(0.82)
+                )
+                featheredAttenuationBand(
+                    normalized: CGRect(x: 0.66, y: 0.45, width: 0.34, height: 0.40),
+                    size: size,
+                    strength: scaled(0.62)
+                )
+                featheredAttenuationBand(
+                    normalized: CGRect(x: 0, y: 0.70, width: 1, height: 0.30),
+                    size: size,
+                    strength: scaled(0.60)
+                )
+                featheredAttenuationBand(
+                    normalized: CGRect(x: 0.34, y: 0.56, width: 0.32, height: 0.16),
+                    size: size,
+                    strength: hostAppearance == .dark ? 0.92 : scaled(0.38)
+                )
+            }
+        }
+        .compositingGroup()
+        .blendMode(.multiply)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func scaled(_ base: CGFloat) -> CGFloat {
+        guard hostAppearance == .light else { return base }
+        return min(0.96, base * 1.55)
+    }
+
+    private func featheredAttenuationBand(
+        normalized: CGRect,
+        size: CGSize,
+        strength: CGFloat
+    ) -> some View {
+        let feather = Self.featherPoints
+        let coreWidth = max(1, normalized.width * size.width)
+        let coreHeight = max(1, normalized.height * size.height)
+        let centerX = (normalized.minX + normalized.width * 0.5) * size.width
+        let centerY = (normalized.minY + normalized.height * 0.5) * size.height
+
+        return Rectangle()
+            .fill(Color(red: 0.02, green: 0.02, blue: 0.035).opacity(strength))
+            .frame(width: coreWidth, height: coreHeight)
+            .padding(feather)
+            .blur(radius: feather * 0.72)
+            .padding(-feather)
+            .position(x: centerX, y: centerY)
+    }
+}
+
+/// Light-host multiply guard with vertical soft falloff (no full-card hard rectangle).
+private struct PlayoffSheenLightHostMultiplySoftening: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.07), location: 0),
+                    .init(color: Color.black.opacity(0.085), location: 0.45),
+                    .init(color: Color.black.opacity(0.11), location: 0.78),
+                    .init(color: Color.black.opacity(0.09), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(width: size.width, height: size.height)
+        }
+        .blur(radius: PlayoffSheenLabelCorridorAttenuation.featherPoints * 0.35)
+        .blendMode(.multiply)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -100,15 +207,21 @@ extension PlayoffCardSheen {
         var completed: Bool = false
 
         @Environment(\.playoffSheenPhase) private var sharedPhase
+        @Environment(\.playoffSheenMeasurementPhase) private var measurementPhase
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
         @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+        @Environment(\.playoffSheenSuppressedForMeasurement) private var sheenSuppressedForMeasurement
+        @Environment(\.playoffSheenLegacyNegativeControl) private var legacyNegativeControl
 
         private var effectsMuted: Bool {
             reduceTransparency || colorSchemeContrast == .increased
         }
 
         private var resolvedPhase: CGFloat {
+            if let measurementPhase {
+                return min(1, max(0, measurementPhase))
+            }
             if PlayoffCardSheen.usesFrozenSweepForTests || reduceMotion {
                 return PlayoffCardSheen.midSweepPhase
             }
@@ -120,7 +233,9 @@ extension PlayoffCardSheen {
                 hostAppearance: hostAppearance,
                 completed: completed,
                 phase: resolvedPhase,
-                effectsMuted: effectsMuted
+                effectsMuted: effectsMuted,
+                suppressedForMeasurement: sheenSuppressedForMeasurement,
+                legacyNegativeControl: legacyNegativeControl
             )
         }
     }
@@ -128,15 +243,5 @@ extension PlayoffCardSheen {
     static var usesFrozenSweepForTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             || ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_FROZEN"] == "1"
-    }
-
-    /// Set `PLAYOFF_SHEEN_DISABLED=1` to render cards without the sweep (contrast diagnostics).
-    static var suppressedForMeasurement: Bool {
-        ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_DISABLED"] == "1"
-    }
-
-    /// Forces an unrealistically bright sweep so contrast regression tests must fail.
-    static var contrastNegativeControlSheenOpacity: CGFloat? {
-        ProcessInfo.processInfo.environment["PLAYOFF_SHEEN_CONTRAST_NEGATIVE_CONTROL"] == "1" ? 0.6 : nil
     }
 }

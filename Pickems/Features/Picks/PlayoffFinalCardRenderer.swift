@@ -64,8 +64,10 @@ enum PlayoffFinalCardRenderer {
         selectedTeamId: String,
         isDisabled: Bool,
         colorScheme: ColorScheme,
-        width: CGFloat = 390
+        width: CGFloat = 390,
+        measurement: PlayoffCFPRenderMeasurementOptions = PlayoffCFPRenderMeasurementOptions()
     ) -> UIImage? {
+        let opts = measurement.mergedWithEnvironmentFallback()
         let content = GamePickRow(
             game: game,
             selectedTeamId: selectedTeamId,
@@ -78,10 +80,10 @@ enum PlayoffFinalCardRenderer {
         .padding(16)
         .pickemsScreenBackground()
         .environment(\.colorScheme, colorScheme)
-        .environment(
-            \.playoffContrastMeasurementHidesLabelText,
-            PlayoffContrastMeasurement.hidesLabelText
-        )
+        .environment(\.playoffContrastMeasurementHidesLabelText, opts.hidesLabelText)
+        .environment(\.playoffSheenSuppressedForMeasurement, opts.sheenDisabled)
+        .environment(\.playoffSheenLegacyNegativeControl, opts.legacyNegativeControlSheen)
+        .environment(\.playoffSheenMeasurementPhase, opts.sheenPhase)
         .preferredColorScheme(colorScheme)
         .frame(width: width)
         return ShareCardRenderer.render(

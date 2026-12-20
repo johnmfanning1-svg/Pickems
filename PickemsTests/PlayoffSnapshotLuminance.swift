@@ -4,9 +4,19 @@ import UIKit
 enum PlayoffSnapshotLuminance {
     /// WCAG contrast ratio for white (#FFF) on a gamma-encoded background luma.
     static func contrastRatioWhiteOnBackground(_ backgroundLuminance: CGFloat) -> CGFloat {
-        let foreground = 1.0
+        contrastRatio(
+            foreground: ColorContrast.RGB(r: 1, g: 1, b: 1),
+            backgroundLuminance: backgroundLuminance
+        )
+    }
+
+    /// Contrast ratio using foreground relative luminance vs gamma-encoded background sample.
+    static func contrastRatio(foreground: ColorContrast.RGB, backgroundLuminance: CGFloat) -> CGFloat {
         let background = min(1, max(0, backgroundLuminance))
-        return (foreground + 0.05) / (background + 0.05)
+        let foregroundLuminance = foreground.luminance
+        let lighter = max(foregroundLuminance, background)
+        let darker = min(foregroundLuminance, background)
+        return CGFloat((lighter + 0.05) / (darker + 0.05))
     }
 }
 
@@ -73,6 +83,46 @@ extension UIImage {
             green: g,
             blue: b
         )
+    }
+
+    /// Largest absolute luminance delta between adjacent glass pixels (ignores text / pick edges).
+    func maxAdjacentLuminanceStep(
+        in normalizedRect: CGRect,
+        surfaceRange: ClosedRange<CGFloat> = PlayoffCFPSheenContrastRects.maskEdgeSurfaceLuminanceRange
+    ) -> CGFloat {
+        let snapshot = rasterSnapshot(in: normalizedRect)
+        let width = snapshot.sampleWidth
+        let height = snapshot.sampleHeight
+        guard width > 1, height > 1 else { return 0 }
+        let luminances = snapshot.luminances
+        var peak: CGFloat = 0
+
+        func considersSurface(_ luma: CGFloat) -> Bool {
+            surfaceRange.contains(luma)
+        }
+
+        for y in 0..<height {
+            let row = y * width
+            for x in 0..<(width - 1) {
+                let left = luminances[row + x]
+                let right = luminances[row + x + 1]
+                guard considersSurface(left), considersSurface(right) else { continue }
+                let delta = abs(left - right)
+                if delta > peak { peak = delta }
+            }
+        }
+        for y in 0..<(height - 1) {
+            let row = y * width
+            let nextRow = (y + 1) * width
+            for x in 0..<width {
+                let above = luminances[row + x]
+                let below = luminances[nextRow + x]
+                guard considersSurface(above), considersSurface(below) else { continue }
+                let delta = abs(above - below)
+                if delta > peak { peak = delta }
+            }
+        }
+        return peak
     }
 
     /// Crop a normalized top-left rect from the image (1× scale in normalized space).
