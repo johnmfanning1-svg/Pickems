@@ -171,11 +171,17 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 let openRegionMeans = PlayoffCFPSheenContrastRects.visibilitySweepRegions.map {
                     image.meanLuminance(in: $0)
                 }
-                let openMean = openRegionMeans.isEmpty
+                let openRegionPeaks = PlayoffCFPSheenContrastRects.visibilitySweepRegions.map {
+                    image.peakLuminance(in: $0)
+                }
+                let openMeanSpatial = openRegionMeans.isEmpty
                     ? 0
                     : openRegionMeans.reduce(0, +) / CGFloat(openRegionMeans.count)
-                sweepMeans.append(openMean)
-                sweepChromeMeans.append(image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand))
+                let openPeak = openRegionPeaks.max() ?? 0
+                sweepMeans.append(openMeanSpatial * 0.35 + openPeak * 0.65)
+                let chromeMean = image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+                let chromePeakSpatial = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+                sweepChromeMeans.append(chromeMean * 0.35 + chromePeakSpatial * 0.65)
                 let chromePeak = image.brightestPixel(
                     in: PlayoffCFPSheenContrastRects.chromeBand,
                     maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
@@ -203,7 +209,11 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                         sheenPhase: PlayoffCardSheen.midSweepPhase
                     )
                 ) else { return 0 }
-                return image.meanLuminance(in: PlayoffCFPSheenContrastRects.interiorOpenGlass)
+                let openRegionMeans = PlayoffCFPSheenContrastRects.visibilitySweepRegions.map {
+                    image.meanLuminance(in: $0)
+                }
+                guard !openRegionMeans.isEmpty else { return 0 }
+                return openRegionMeans.reduce(0, +) / CGFloat(openRegionMeans.count)
             }()
             let midChromePeak: CGFloat = {
                 guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(

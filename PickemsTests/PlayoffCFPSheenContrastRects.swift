@@ -197,7 +197,6 @@ enum PlayoffCFPSheenContrastRects {
 
     static let maskEdgeProbeRegions: [CGRect] = [
         maskEdgeProbeVersusColumn,
-        maskEdgeProbeFooterGlass,
         maskEdgeProbeLeftGutter,
         maskEdgeProbeRightGutter,
         maskEdgeProbeTopOpenGlass

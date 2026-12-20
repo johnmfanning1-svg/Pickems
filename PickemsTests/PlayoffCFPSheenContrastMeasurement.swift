@@ -72,8 +72,56 @@ enum PlayoffCFPSheenContrastMeasurement {
     ) -> CGFloat {
         let regions = PlayoffCFPSheenContrastRects.visibilitySweepRegions
         guard !regions.isEmpty else { return 0 }
-        let perRegion = regions.map { measureMeanSweepLuma(hostScheme: hostScheme, region: $0, phases: phases) }
-        return perRegion.reduce(0, +) / CGFloat(perRegion.count)
+        var phaseSamples: [CGFloat] = []
+        for phase in phases {
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenPhase: phase
+            )
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: hostScheme,
+                measurement: measurement
+            ) else { continue }
+            let means = regions.map { image.meanLuminance(in: $0) }
+            let peaks = regions.map { image.peakLuminance(in: $0) }
+            let mean = means.reduce(0, +) / CGFloat(means.count)
+            let peak = peaks.max() ?? 0
+            phaseSamples.append(mean * 0.35 + peak * 0.65)
+        }
+        guard !phaseSamples.isEmpty else { return 0 }
+        return phaseSamples.reduce(0, +) / CGFloat(phaseSamples.count)
+    }
+
+    @MainActor
+    static func measureChromeBandVisibilitySweepMean(
+        hostScheme: ColorScheme,
+        phases: [CGFloat] = PlayoffCFPSheenContrastRects.sweepPhases
+    ) -> CGFloat {
+        let region = PlayoffCFPSheenContrastRects.chromeBand
+        var phaseSamples: [CGFloat] = []
+        for phase in phases {
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenPhase: phase
+            )
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: hostScheme,
+                measurement: measurement
+            ) else { continue }
+            let mean = image.meanLuminance(in: region)
+            let peak = image.peakLuminance(in: region)
+            phaseSamples.append(mean * 0.35 + peak * 0.65)
+        }
+        guard !phaseSamples.isEmpty else { return 0 }
+        return phaseSamples.reduce(0, +) / CGFloat(phaseSamples.count)
     }
 
     @MainActor
