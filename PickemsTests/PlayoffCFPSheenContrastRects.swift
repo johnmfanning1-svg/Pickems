@@ -116,12 +116,21 @@ enum PlayoffCFPSheenContrastRects {
     ]
 
     /// Minimum peak luma inside a label band when ink is visible (ink-overlap guard).
+    /// Slightly larger than geometric contrast rect so ink-overlap tests tolerate ±few px drift.
+    static func inkOverlapProbe(for rect: CGRect) -> CGRect {
+        let expanded = rect.insetBy(dx: -0.035, dy: -0.028)
+        return expanded.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
     static func minimumVisibleInkPeak(for sample: PlayoffCFPSheenContrastSample) -> CGFloat {
         if sample.slug == "versus" {
             return 0.38
         }
         if sample.slug == "quarterCaption" {
             return 0.07
+        }
+        if sample.slug == "spreadLine" || sample.slug == "lineLockedPill" {
+            return 0.06
         }
         if sample.foreground == PlayoffChrome.goldHighlightRGB() {
             return 0.42

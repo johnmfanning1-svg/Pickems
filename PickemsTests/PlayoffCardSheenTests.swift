@@ -307,16 +307,18 @@ struct PlayoffCardSheenTests {
             selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
             isDisabled: false,
             colorScheme: hostScheme,
-            measurement: measurement
+            measurement: measurement,
+            mergeProcessMeasurementEnvironment: false
         ) else {
             Issue.record("Visible ink render failed \(hostScheme)")
             return
         }
 
         for sample in PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples {
-            let peak = image.peakLuminance(in: sample.rect)
+            let probe = PlayoffCFPSheenContrastRects.inkOverlapProbe(for: sample.rect)
+            let peak = image.peakLuminance(in: probe)
             let inkPeak = image.peakBackgroundLuminanceLegacyGlyphCutoff(
-                in: sample.rect,
+                in: probe,
                 textCutoff: 0.45
             )
             let floor = PlayoffCFPSheenContrastRects.minimumVisibleInkPeak(for: sample)

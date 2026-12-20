@@ -135,7 +135,7 @@ private struct PlayoffSheenLabelCorridorAttenuation: View {
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.34, y: 0.60, width: 0.32, height: 0.10),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.78 : scaled(0.48)
+                    strength: hostAppearance == .dark ? 0.92 : scaled(0.52)
                 )
                 featheredAttenuationBand(
                     normalized: CGRect(x: 0.66, y: 0.45, width: 0.34, height: 0.40),

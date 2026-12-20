@@ -65,9 +65,12 @@ enum PlayoffFinalCardRenderer {
         isDisabled: Bool,
         colorScheme: ColorScheme,
         width: CGFloat = 390,
-        measurement: PlayoffCFPRenderMeasurementOptions = PlayoffCFPRenderMeasurementOptions()
+        measurement: PlayoffCFPRenderMeasurementOptions = PlayoffCFPRenderMeasurementOptions(),
+        mergeProcessMeasurementEnvironment: Bool = true
     ) -> UIImage? {
-        let opts = measurement.mergedWithEnvironmentFallback()
+        let opts = mergeProcessMeasurementEnvironment
+            ? measurement.mergedWithEnvironmentFallback()
+            : measurement
         let content = GamePickRow(
             game: game,
             selectedTeamId: selectedTeamId,

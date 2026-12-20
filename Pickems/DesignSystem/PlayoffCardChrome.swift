@@ -146,7 +146,7 @@ enum PlayoffChrome {
     /// Live quarter label on glass (geometric contrast vs sweep peak gamma luma ~0.113 on dark host).
     static func liveQuarterCaptionRGB(completed: Bool = false) -> ColorContrast.RGB {
         _ = completed
-        let backgroundPeak: CGFloat = 0.1132
+        let backgroundPeak: CGFloat = 0.124
         let target = ColorContrast.minimumAccentContrast
         func ratio(foreground: ColorContrast.RGB) -> Double {
             let lighter = max(foreground.luminance, backgroundPeak)
