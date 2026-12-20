@@ -265,6 +265,23 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                     to: base.appendingPathComponent("\(live.slug)-\(suffix)-worst-phase-\(String(format: "%.2f", worstPhase)).png"),
                     options: Data.WritingOptions.atomic
                 )
+
+                let midMeasurement = PlayoffCFPRenderMeasurementOptions(
+                    sheenPhase: PlayoffCardSheen.midSweepPhase
+                )
+                if let midImage = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: live.game,
+                    liveCard: live.live,
+                    selectedTeamId: live.selected,
+                    isDisabled: live.disabled,
+                    colorScheme: scheme,
+                    measurement: midMeasurement
+                ), let midData = midImage.pngData() {
+                    try midData.write(
+                        to: base.appendingPathComponent("\(live.slug)-\(suffix)-mid-phase-\(String(format: "%.2f", PlayoffCardSheen.midSweepPhase)).png"),
+                        options: .atomic
+                    )
+                }
             }
         }
     }

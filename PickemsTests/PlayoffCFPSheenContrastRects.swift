@@ -119,5 +119,28 @@ enum PlayoffCFPSheenContrastRects {
     /// Meaningful visibility floor for sheen in non-text chrome (above pre-#256 ~0.11 dark peak).
     static let chromeBandMinimumPeak: CGFloat = 0.16
     static let chromeBandMaximumSampleLuminance: CGFloat = 0.36
+
+    /// Center score column where hard multiply masks were visible in #257 review (~780×382 px).
+    static let maskEdgeProbeCenterCorridor = CGRect(
+        x: x(232, width: 315),
+        y: y(148, height: 88),
+        width: w(315),
+        height: h(88)
+    )
+
+    static let maskEdgeProbeFooterBand = CGRect(
+        x: x(24, width: 732),
+        y: y(286, height: 40),
+        width: w(732),
+        height: h(40)
+    )
+
+    static let maskEdgeProbeRegions: [CGRect] = [
+        maskEdgeProbeCenterCorridor,
+        maskEdgeProbeFooterBand
+    ]
+
+    /// Max adjacent pixel luma step inside mask probe rects (ink hidden); hard rectangular masks fail.
+    static let maskEdgeMaximumLuminanceStep: CGFloat = 0.058
 }
 #endif

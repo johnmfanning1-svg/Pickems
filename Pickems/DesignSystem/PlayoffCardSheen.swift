@@ -41,10 +41,7 @@ struct PlayoffCardSheen: View {
                     }
 
                     if hostAppearance == .light, !legacyNegativeControl {
-                        Rectangle()
-                            .fill(Color.black.opacity(0.10))
-                            .blendMode(.multiply)
-                            .accessibilityHidden(true)
+                        PlayoffSheenLightHostMultiplySoftening()
                     }
                 }
             }
@@ -103,42 +100,46 @@ struct PlayoffCardSheen: View {
 private struct PlayoffSheenLabelCorridorAttenuation: View {
     let hostAppearance: ColorScheme
 
+    /// Soft falloff (~16pt in card coordinates) — no hard rectangular mask edges at sweep phases.
+    fileprivate static let featherPoints: CGFloat = 16
+
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
             ZStack {
-                attenuationBand(
+                featheredAttenuationBand(
                     normalized: CGRect(x: 0, y: 0, width: 1, height: 0.24),
                     size: size,
                     strength: scaled(0.55)
                 )
-                attenuationBand(
+                featheredAttenuationBand(
                     normalized: CGRect(x: 0, y: 0.45, width: 0.34, height: 0.40),
                     size: size,
                     strength: scaled(0.62)
                 )
-                attenuationBand(
+                featheredAttenuationBand(
                     normalized: CGRect(x: 0.28, y: 0.40, width: 0.44, height: 0.42),
                     size: size,
-                    strength: scaled(0.80)
+                    strength: scaled(0.82)
                 )
-                attenuationBand(
+                featheredAttenuationBand(
                     normalized: CGRect(x: 0.66, y: 0.45, width: 0.34, height: 0.40),
                     size: size,
                     strength: scaled(0.62)
                 )
-                attenuationBand(
+                featheredAttenuationBand(
                     normalized: CGRect(x: 0, y: 0.70, width: 1, height: 0.30),
                     size: size,
                     strength: scaled(0.60)
                 )
-                attenuationBand(
+                featheredAttenuationBand(
                     normalized: CGRect(x: 0.34, y: 0.56, width: 0.32, height: 0.16),
                     size: size,
-                    strength: hostAppearance == .dark ? 0.92 : scaled(0.35)
+                    strength: hostAppearance == .dark ? 0.92 : scaled(0.38)
                 )
             }
         }
+        .compositingGroup()
         .blendMode(.multiply)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -149,21 +150,48 @@ private struct PlayoffSheenLabelCorridorAttenuation: View {
         return min(0.96, base * 1.55)
     }
 
-    private func attenuationBand(
+    private func featheredAttenuationBand(
         normalized: CGRect,
         size: CGSize,
         strength: CGFloat
     ) -> some View {
-        Rectangle()
+        let feather = Self.featherPoints
+        let coreWidth = max(1, normalized.width * size.width)
+        let coreHeight = max(1, normalized.height * size.height)
+        let centerX = (normalized.minX + normalized.width * 0.5) * size.width
+        let centerY = (normalized.minY + normalized.height * 0.5) * size.height
+
+        return Rectangle()
             .fill(Color(red: 0.02, green: 0.02, blue: 0.035).opacity(strength))
-            .frame(
-                width: normalized.width * size.width,
-                height: normalized.height * size.height
+            .frame(width: coreWidth, height: coreHeight)
+            .padding(feather)
+            .blur(radius: feather * 0.72)
+            .padding(-feather)
+            .position(x: centerX, y: centerY)
+    }
+}
+
+/// Light-host multiply guard with vertical soft falloff (no full-card hard rectangle).
+private struct PlayoffSheenLightHostMultiplySoftening: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.07), location: 0),
+                    .init(color: Color.black.opacity(0.085), location: 0.45),
+                    .init(color: Color.black.opacity(0.11), location: 0.78),
+                    .init(color: Color.black.opacity(0.09), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
             )
-            .position(
-                x: (normalized.minX + normalized.width * 0.5) * size.width,
-                y: (normalized.minY + normalized.height * 0.5) * size.height
-            )
+            .frame(width: size.width, height: size.height)
+        }
+        .blur(radius: PlayoffSheenLabelCorridorAttenuation.featherPoints * 0.35)
+        .blendMode(.multiply)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

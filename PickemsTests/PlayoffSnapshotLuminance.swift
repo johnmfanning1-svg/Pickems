@@ -85,6 +85,33 @@ extension UIImage {
         )
     }
 
+    /// Largest absolute luminance delta between horizontally or vertically adjacent pixels in a rect.
+    func maxAdjacentLuminanceStep(in normalizedRect: CGRect) -> CGFloat {
+        let snapshot = rasterSnapshot(in: normalizedRect)
+        let width = snapshot.sampleWidth
+        let height = snapshot.sampleHeight
+        guard width > 1, height > 1 else { return 0 }
+        let luminances = snapshot.luminances
+        var peak: CGFloat = 0
+
+        for y in 0..<height {
+            let row = y * width
+            for x in 0..<(width - 1) {
+                let delta = abs(luminances[row + x] - luminances[row + x + 1])
+                if delta > peak { peak = delta }
+            }
+        }
+        for y in 0..<(height - 1) {
+            let row = y * width
+            let nextRow = (y + 1) * width
+            for x in 0..<width {
+                let delta = abs(luminances[row + x] - luminances[nextRow + x])
+                if delta > peak { peak = delta }
+            }
+        }
+        return peak
+    }
+
     /// Crop a normalized top-left rect from the image (1× scale in normalized space).
     func cropped(normalizedRect: CGRect) -> UIImage? {
         guard let cgImage else { return nil }

@@ -141,6 +141,44 @@ struct PlayoffCardSheenTests {
         assertSheenChromeBandVisible(hostScheme: .light)
     }
 
+    @Test @MainActor func liveIowaTennesseeSheenMaskHasNoHardEdgesAcrossSweepLightHost() {
+        assertNoHardMaskEdgesAcrossSweep(hostScheme: .light)
+    }
+
+    @Test @MainActor func liveIowaTennesseeSheenMaskHasNoHardEdgesAcrossSweepDarkHost() {
+        assertNoHardMaskEdgesAcrossSweep(hostScheme: .dark)
+    }
+
+    @MainActor
+    private func assertNoHardMaskEdgesAcrossSweep(hostScheme: ColorScheme) {
+        let cap = PlayoffCFPSheenContrastRects.maskEdgeMaximumLuminanceStep
+        for phase in PlayoffCFPSheenContrastRects.sweepPhases {
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenPhase: phase
+            )
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: hostScheme,
+                measurement: measurement
+            ) else {
+                Issue.record("Mask edge probe: failed to render \(hostScheme) phase \(phase)")
+                continue
+            }
+
+            for (index, region) in PlayoffCFPSheenContrastRects.maskEdgeProbeRegions.enumerated() {
+                let step = image.maxAdjacentLuminanceStep(in: region)
+                #expect(
+                    step <= cap,
+                    "\(hostScheme) mask probe \(index) step=\(step) cap=\(cap) @ phase \(phase)"
+                )
+            }
+        }
+    }
+
     @MainActor
     private func assertAllSamplesMeetContrastAcrossSweep(hostScheme: ColorScheme) {
         let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
