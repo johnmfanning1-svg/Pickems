@@ -110,7 +110,7 @@ enum PlayoffCFPSheenContrastRects {
         PlayoffCFPSheenContrastSample(
             slug: "lineLockedPillBorder",
             rect: liveLineLockedPillBorder,
-            foreground: ink.textSecondary,
+            foreground: ink.textPrimary,
             minimumRatio: 3.0
         )
     ]
