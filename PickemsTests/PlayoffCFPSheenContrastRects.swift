@@ -143,10 +143,14 @@ enum PlayoffCFPSheenContrastRects {
     /// Open interior glass sampled for sweep visibility (excludes team pick fills).
     static let interiorOpenGlass = band(centerX: 0.48, centerY: y(168, height: 22), width: w(200), height: h(28))
 
-    /// Mid-sweep peak on chrome band (#257 baseline; option-1 commit raises host-specific floors).
+    /// Mid-sweep peak on chrome band (open-glass sweep-calibrated, Iowa–Tenn comfortable).
     static func chromeBandMinimumPeak(hostScheme: ColorScheme) -> CGFloat {
-        _ = hostScheme
-        return 0.16
+        hostScheme == .dark ? 0.28 : 0.24
+    }
+
+    /// Peak gamma luma across open-glass regions at mid-sweep (excludes pick columns / VS stack).
+    static func openGlassMidSweepMinimumPeak(hostScheme: ColorScheme) -> CGFloat {
+        hostScheme == .dark ? 0.26 : 0.22
     }
 
     static let chromeBandMaximumSampleLuminance: CGFloat = 0.58

@@ -146,7 +146,39 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         var lines = "# CFP sheen visibility + worst-case contrast (live Iowa–Tenn)\n\n"
         lines += "Sweep phases: \(PlayoffCFPSheenContrastRects.sweepPhaseSteps) steps across the cycle. "
         lines += "Each row is the **worst** ratio for that rect across phases.\n\n"
-        lines += "## Mid-phase render time (live Iowa–Tenn comfortable, 16 phases)\n\n"
+        lines += "## Open-glass mid-sweep peaks (live Iowa–Tenn)\n\n"
+        lines += "| Host | Open-glass peak | Floor | Chrome peak | Chrome floor |\n"
+        lines += "|---|---:|---:|---:|---:|\n"
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let hostSlug = scheme == .dark ? "dark" : "light"
+            let openPeak = PlayoffCFPSheenContrastMeasurement.measureOpenGlassMidSweepPeak(hostScheme: scheme)
+            let openFloor = PlayoffCFPSheenContrastRects.openGlassMidSweepMinimumPeak(hostScheme: scheme)
+            let measurement = PlayoffCFPRenderMeasurementOptions(
+                hidesLabelText: true,
+                sheenPhase: PlayoffCardSheen.midSweepPhase
+            )
+            let chromePeak: CGFloat = {
+                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                    game: PlayoffCFPCardSamples.liveIowaTennessee,
+                    liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                    selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                    isDisabled: false,
+                    colorScheme: scheme,
+                    measurement: measurement
+                ) else { return 0 }
+                let spatial = image.peakLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+                let capped = image.brightestPixel(
+                    in: PlayoffCFPSheenContrastRects.chromeBand,
+                    maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
+                )?.luminance ?? 0
+                return max(spatial, capped)
+            }()
+            let chromeFloor = PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: scheme)
+            lines += "| \(hostSlug) | \(String(format: "%.4f", openPeak)) | \(String(format: "%.3f", openFloor)) | "
+            lines += "\(String(format: "%.4f", chromePeak)) | \(String(format: "%.3f", chromeFloor)) |\n"
+        }
+
+        lines += "\n## Mid-phase render time (live Iowa–Tenn comfortable, 16 phases)\n\n"
         lines += "| Host | Sheen | Avg ms / phase |\n"
         lines += "|---|---|---:|\n"
         for scheme in [ColorScheme.light, ColorScheme.dark] {

@@ -159,6 +159,14 @@ struct PlayoffCardSheenTests {
         assertSheenChromeBandVisible(hostScheme: .light)
     }
 
+    @Test @MainActor func darkHostOpenGlassMidSweepPeakMeetsVisibilityFloor() {
+        assertOpenGlassMidSweepPeak(hostScheme: .dark)
+    }
+
+    @Test @MainActor func lightHostOpenGlassMidSweepPeakMeetsVisibilityFloor() {
+        assertOpenGlassMidSweepPeak(hostScheme: .light)
+    }
+
     @Test @MainActor func liveQuarterCaptionGlassPeakMatchesMeasurementDerivedConstant() {
         let measured = PlayoffCFPSheenContrastMeasurement.measureQuarterCaptionWorstGlassPeakAcrossHosts()
         let constant = PlayoffCFPSheenContrastMeasurement.quarterCaptionSweepWorstGlassPeak
@@ -282,9 +290,25 @@ struct PlayoffCardSheenTests {
             maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
         )?.luminance ?? 0
         let peak = max(spatialPeak, cappedBrightest)
+        let chromeMean = image.meanLuminance(in: PlayoffCFPSheenContrastRects.chromeBand)
+        let blendedMid = chromeMean * 0.15 + spatialPeak * 0.85
         #expect(
             peak > PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: hostScheme),
             "\(hostScheme) sheen chrome band peak=\(peak)"
+        )
+        #expect(
+            blendedMid >= PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: hostScheme) * 0.92,
+            "\(hostScheme) mid chrome blended=\(blendedMid) mean=\(chromeMean) peak=\(spatialPeak)"
+        )
+    }
+
+    @MainActor
+    private func assertOpenGlassMidSweepPeak(hostScheme: ColorScheme) {
+        let peak = PlayoffCFPSheenContrastMeasurement.measureOpenGlassMidSweepPeak(hostScheme: hostScheme)
+        let floor = PlayoffCFPSheenContrastRects.openGlassMidSweepMinimumPeak(hostScheme: hostScheme)
+        #expect(
+            peak >= floor,
+            "\(hostScheme) open-glass mid-sweep peak=\(peak) floor=\(floor)"
         )
     }
 
