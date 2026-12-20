@@ -57,7 +57,7 @@ struct PlayoffCardSheen: View {
         if legacyNegativeControl {
             return completed ? 0.58 * 0.88 : 0.58
         }
-        let base = hostAppearance == .dark ? 0.35 : 0.31
+        let base = hostAppearance == .dark ? 0.32 : 0.31
         return completed ? base * 0.88 : base
     }
 

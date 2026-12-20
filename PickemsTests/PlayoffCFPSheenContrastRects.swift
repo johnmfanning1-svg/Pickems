@@ -71,7 +71,8 @@ enum PlayoffCFPSheenContrastRects {
     static let liveQuarterCaption = band(centerX: 0.485, centerY: y(248, height: 14), width: w(48), height: h(16))
     static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(130, height: 18), width: w(56), height: h(18))
     static let liveAwayName = band(centerX: 0.21, centerY: y(232, height: 16), width: w(44), height: h(16))
-    static let liveHomeName = band(centerX: 0.810, centerY: y(238, height: 24), width: w(96), height: h(24))
+    /// Comfortable row shows team abbrevs (e.g. TENN), not full school names, under the logo.
+    static let liveHomeName = band(centerX: 0.798, centerY: y(130, height: 18), width: w(72), height: h(18))
     static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(130, height: 18), width: w(56), height: h(18))
     static let liveKickoffDate = band(centerX: 0.22, centerY: y(306, height: 14), width: w(168), height: h(16))
     static let liveSpreadLine = band(centerX: 0.64, centerY: y(308, height: 14), width: w(92), height: h(16))
