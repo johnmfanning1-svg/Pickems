@@ -143,14 +143,29 @@ enum PlayoffChrome {
         goldHighlightRGB(completed: completed).color
     }
 
-    /// Live quarter label on glass (sheen can lift bg to ~0.11 gamma luma on dark host).
+    /// Live quarter label on glass (dark host + sheen peak ~0.11 gamma luma behind caption).
     static func liveQuarterCaptionRGB(completed: Bool = false) -> ColorContrast.RGB {
-        let peakSheenBackground = ColorContrast.RGB(r: 0.133, g: 0.098, b: 0.094)
-        return ColorContrast.darkenedUntilReadable(
-            PickemsSurfaces.dark.warning,
-            against: peakSheenBackground,
-            minimumRatio: ColorContrast.minimumAccentContrast
-        )
+        let background = glassLightestInk(completed: completed)
+        var ink = PickemsSurfaces.dark.warning
+        let target = ColorContrast.minimumAccentContrast
+        if ColorContrast.contrastRatio(ink, background) >= target {
+            return ink
+        }
+        let white = PickemsSurfaces.dark.textPrimary
+        var low = 0.0
+        var high = 1.0
+        var best = ink
+        for _ in 0..<12 {
+            let mid = (low + high) / 2
+            let candidate = ink.mixed(toward: white, amount: mid)
+            if ColorContrast.contrastRatio(candidate, background) >= target {
+                best = candidate
+                high = mid
+            } else {
+                low = mid
+            }
+        }
+        return best
     }
 
     static func liveQuarterCaptionColor(completed: Bool = false) -> Color {
