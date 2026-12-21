@@ -1356,6 +1356,34 @@ describe("PR C: pick delete respects per-game locks", () => {
     );
   });
 
+  it("blocks deleteWeekData order when games run before picks and a game has kicked off", async () => {
+    await seedRollingPickDelete({ fullRosterPicks: true, memberSubmission: true });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "games", "game1"), {
+        id: "game1",
+        kickoff: past(),
+        status: "in_progress",
+        spread: 3.5,
+        spreadTeamId: "333",
+      });
+      await setDoc(doc(db, "groups", GROUP_ID, "weeks", WEEK_ID, "games", "game2"), {
+        id: "game2",
+        kickoff: future(),
+        status: "scheduled",
+        spread: 6,
+        spreadTeamId: "61",
+      });
+    });
+    const commishDb = testEnv.authenticatedContext(COMMISH).firestore();
+    const weekSub = (sub, id) => doc(commishDb, "groups", GROUP_ID, "weeks", WEEK_ID, sub, id);
+    // Mirrors GroupService.deleteWeekData: nominations, games, picks, submissions.
+    await assertFails(deleteDoc(weekSub("games", "game1")));
+    await assertSucceeds(deleteDoc(weekSub("games", "game2")));
+    await assertSucceeds(deleteDoc(weekSub("picks", MEMBER)));
+    await assertSucceeds(deleteDoc(weekSub("submissions", MEMBER)));
+  });
+
   it("lets the commissioner tear down a mid-slate picking week after games have kicked off (deleteGroup)", async () => {
     await seedRollingPickDelete({ fullRosterPicks: true, memberSubmission: true });
     const commishDb = testEnv.authenticatedContext(COMMISH).firestore();

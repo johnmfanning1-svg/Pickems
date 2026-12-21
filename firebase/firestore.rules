@@ -1152,7 +1152,7 @@ service cloud.firestore {
       match /standings/{standingId} {
         allow read: if isGroupMember(groupId) || isSuperAdmin();
         allow create, update: if isCommissioner(groupId);
-        // Commissioner removes standings when dissolving a league (deleteGroup).
+        // Commissioner client delete (legacy); league dissolve uses deleteGroup callable.
         allow delete: if isCommissioner(groupId);
       }
 
