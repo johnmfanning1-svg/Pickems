@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EspnEvent } from "./espn";
 import {
   buildCatalogGameSyncPatch,
@@ -216,6 +216,24 @@ describe("bowlCatalogSync guards", () => {
     ).toBeNull();
   });
 
+  it("catalogLockedSpreadUnset does not treat finite lockedSpread without team id as unset", () => {
+    expect(catalogLockedSpreadUnset({ lockedSpread: 4 })).toBe(false);
+    expect(catalogLockedSpreadUnset({ lockedSpread: 4, lockedSpreadTeamId: "" })).toBe(false);
+    expect(
+      catalogSpreadSyncPatch(
+        { spread: 3, spreadTeamId: "2390", lockedSpread: 4 },
+        {
+          homeTeamId: "2390",
+          awayTeamId: "254",
+          teamsPending: false,
+          spread: 6.5,
+          spreadTeamId: "254",
+        },
+        { fillLockedSpread: true }
+      )
+    ).toBeNull();
+  });
+
   it("catalogSpreadSyncPatch backfills missing lock snapshot from league line, not ESPN", () => {
     expect(
       catalogSpreadSyncPatch(
@@ -270,6 +288,37 @@ describe("bowlCatalogSync guards", () => {
     expect(
       openForCatalogTeamRefresh(week, { ...scheduled, kickoff: { toMillis: () => Date.now() - 1000 } }, "g1", Date.now())
     ).toBe(false);
+  });
+
+  it("buildCatalogGameSyncPatch skips team refresh on locked-week real-to-real swaps", () => {
+    const future = Date.now() + 86_400_000;
+    const week = { status: "locked" };
+    const stored = {
+      homeTeamId: "194",
+      homeTeamName: "Ohio State",
+      awayTeamId: "251",
+      awayTeamName: "Texas",
+      kickoff: { toMillis: () => future },
+      status: "scheduled",
+      teamsPending: false,
+    };
+    const payload = {
+      homeTeamId: "254",
+      homeTeamName: "Miami",
+      homeTeamAbbreviation: "MIA",
+      homeTeamLogoURL: null,
+      awayTeamId: "251",
+      awayTeamName: "Texas",
+      awayTeamAbbreviation: "TEX",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: true,
+      playoffRound: "semifinal",
+      eventNote: null,
+    };
+    const plan = buildCatalogGameSyncPatch(week, stored, payload, "g1", Date.now());
+    expect(plan.patch.homeTeamId).toBeUndefined();
+    expect(plan.pickClearRemovedTeamIds.size).toBe(0);
   });
 
   it("buildCatalogGameSyncPatch skips pick clears on locked weeks", () => {
@@ -353,6 +402,63 @@ describe("bowlCatalogSync guards", () => {
       gameEffectivelyLocked(reopened, { id: "thu", kickoff: started.kickoff, status: started.status }, now)
     ).toBe(true);
     expect(openForCatalogTeamRefresh(reopened, futureGame, "sun", now)).toBe(true);
+  });
+
+  it("does not plan team or spread writes after kickoff when now is past kick", () => {
+    const kick = Date.parse("2027-01-01T20:00:00.000Z");
+    const week = { status: "locked" };
+    const stored = {
+      homeTeamId: "-2",
+      homeTeamName: "TBD",
+      awayTeamId: "-1",
+      awayTeamName: "TBD",
+      kickoff: { toMillis: () => kick },
+      status: "scheduled",
+      spread: 0,
+      spreadTeamId: "-1",
+      teamsPending: true,
+    };
+    const payload = {
+      homeTeamId: "87",
+      homeTeamName: "Notre Dame",
+      homeTeamAbbreviation: "ND",
+      homeTeamLogoURL: null,
+      awayTeamId: "2294",
+      awayTeamName: "Iowa",
+      awayTeamAbbreviation: "IOWA",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: true,
+      playoffRound: "quarterfinal",
+      eventNote: null,
+      spread: 9.5,
+      spreadTeamId: "87",
+    };
+    const beforeKick = buildCatalogGameSyncPatch(week, stored, payload, "g1", kick - 60_000);
+    expect(beforeKick.patch.homeTeamId).toBe("87");
+    const afterKick = buildCatalogGameSyncPatch(week, stored, payload, "g1", kick);
+    expect(afterKick.patch.homeTeamId).toBeUndefined();
+    expect(afterKick.patch.spread).toBeUndefined();
+  });
+
+  it("keeps a commissioner line when txn-time data shows a non-placeholder spread", () => {
+    const payload = {
+      homeTeamId: "2390",
+      awayTeamId: "254",
+      teamsPending: false,
+      spread: 6.5,
+      spreadTeamId: "254",
+      kickoff: { toMillis: () => Date.now() + 86_400_000 },
+    };
+    const outerRead = { spread: 0, spreadTeamId: "-1", kickoff: payload.kickoff, status: "scheduled" };
+    const txnRead = { spread: 3, spreadTeamId: "2390", kickoff: payload.kickoff, status: "scheduled" };
+    const week = { status: "picking", pickLockMode: "firstKickoff", pickDeadline: Date.now() + 86_400_000 };
+    expect(
+      Object.keys(buildCatalogGameSyncPatch(week, outerRead, payload, "g1", Date.now()).patch).length
+    ).toBeGreaterThan(0);
+    expect(
+      buildCatalogGameSyncPatch(week, txnRead, payload, "g1", Date.now()).patch.spread
+    ).toBeUndefined();
   });
 
   it("catalog spread sync is idempotent on a second pass", () => {
