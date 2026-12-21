@@ -238,9 +238,9 @@ struct GamePickRow: View {
                     isFinal: displayedStatus == .final,
                     font: .caption.weight(.semibold),
                     lockedColor: isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textSecondary,
+                    lockedPillColor: isPlayoffGame ? playoffInk.pillText.color : nil,
                     lockedPillTitle: "Line locked",
-                    pillStrokeOpacity: isPlayoffGame ? playoffInk.pillStrokeOpacity : 0.55,
-                    lockedPillColor: isPlayoffGame ? playoffInk.pillText.color : nil
+                    pillStrokeOpacity: isPlayoffGame ? playoffInk.pillStrokeOpacity : 0.55
                 )
                 .multilineTextAlignment(.trailing)
             }

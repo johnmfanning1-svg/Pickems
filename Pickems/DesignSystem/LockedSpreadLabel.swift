@@ -9,8 +9,8 @@ struct LockedSpreadLabel: View {
     var isFinal: Bool = false
     var font: Font = .caption2.weight(.semibold)
     var lockedColor: Color = PickemsColors.textSecondary
-    var lockedPillColor: Color?
     var lockedPillTitle: String = "Locked"
+    var lockedPillColor: Color?
     var pillStrokeOpacity: CGFloat = 0.55
     @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
 
