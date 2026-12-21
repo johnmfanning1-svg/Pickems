@@ -79,7 +79,7 @@ struct PlayoffCardContrastTests {
                 selectedTeamId: game.awayTeamId,
                 isDisabled: false,
                 colorScheme: scheme,
-                measurement: measurementHideInk
+                measurement: Self.measurementHideInk
             ) else {
                 Issue.record("Failed to render \(slug) \(scheme)")
                 continue
@@ -111,7 +111,7 @@ struct PlayoffCardContrastTests {
             selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
             isDisabled: false,
             colorScheme: .dark,
-            measurement: measurementHideInk
+            measurement: Self.measurementHideInk
         ) else {
             Issue.record("Missing contrast render")
             return
@@ -131,6 +131,7 @@ struct PlayoffCardContrastTests {
         assertLabelRectsOverlapInk(hostScheme: .dark)
     }
 
+    @MainActor
     private func assertAllSamplesMeetContrast(
         hostScheme: ColorScheme,
         game: SlateGame = PlayoffCFPCardSamples.liveIowaTennessee,
@@ -159,6 +160,7 @@ struct PlayoffCardContrastTests {
         }
     }
 
+    @MainActor
     private func assertCompactLabelsMeetContrast(
         hostScheme: ColorScheme,
         game: SlateGame,
@@ -178,10 +180,11 @@ struct PlayoffCardContrastTests {
             samples: samples
         )
         for result in results {
-            #expect(result.ratio >= minimumWhiteContrast)
+            #expect(result.ratio >= Self.minimumWhiteContrast)
         }
     }
 
+    @MainActor
     private func assertLabelRectsOverlapInk(hostScheme: ColorScheme) {
         guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
             game: PlayoffCFPCardSamples.liveIowaTennessee,
