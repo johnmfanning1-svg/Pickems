@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { EspnEvent } from "./espn";
-import { removedRealTeamIds, teamFieldsRefreshPatch } from "./bowlCatalogSync";
+import {
+  catalogSpreadSyncPatch,
+  openForCatalogTeamRefresh,
+  removedRealTeamIds,
+  teamFieldsRefreshPatch,
+} from "./bowlCatalogSync";
+import { isUnsetLeagueSpread, isUnsetLockedSpread } from "./spreadLock";
 import { isBowlFullSlateWeek } from "./bowlWeek";
 
 describe("bowlCatalogSync guards", () => {
@@ -183,6 +189,85 @@ describe("bowlCatalogSync guards", () => {
     const patch = teamFieldsRefreshPatch(stored, payload, true);
     expect(patch?.eventNote).toBe("B1G");
     expect(patch?.homeTeamId).toBe("84");
+  });
+
+  it("catalogSpreadSyncPatch fills unset spread from ESPN and preserves commissioner lines", () => {
+    const payload = {
+      homeTeamId: "2390",
+      awayTeamId: "254",
+      teamsPending: false,
+      spread: 1.5,
+      spreadTeamId: "254",
+    };
+    expect(
+      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "-1" }, payload, { fillLockedSpread: false })
+    ).toEqual({ spread: 1.5, spreadTeamId: "254" });
+    expect(
+      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "254" }, payload, { fillLockedSpread: false })
+    ).toEqual({ spread: 1.5, spreadTeamId: "254" });
+    expect(
+      catalogSpreadSyncPatch({ spread: 3, spreadTeamId: "home" }, payload, { fillLockedSpread: false })
+    ).toBeNull();
+    expect(
+      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "-1" }, { ...payload, spread: 0 }, {
+        fillLockedSpread: false,
+      })
+    ).toBeNull();
+  });
+
+  it("catalogSpreadSyncPatch fills unset lockedSpread on locked weeks", () => {
+    const payload = {
+      homeTeamId: "87",
+      awayTeamId: "2294",
+      teamsPending: false,
+      spread: 9.5,
+      spreadTeamId: "87",
+    };
+    expect(
+      catalogSpreadSyncPatch(
+        { spread: 0, spreadTeamId: "-1", lockedSpread: 0, lockedSpreadTeamId: "-1" },
+        payload,
+        { fillLockedSpread: true }
+      )
+    ).toEqual({
+      spread: 9.5,
+      spreadTeamId: "87",
+      lockedSpread: 9.5,
+      lockedSpreadTeamId: "87",
+    });
+    expect(
+      catalogSpreadSyncPatch(
+        { spread: 4, spreadTeamId: "201", lockedSpread: 4, lockedSpreadTeamId: "201" },
+        payload,
+        { fillLockedSpread: true }
+      )
+    ).toBeNull();
+  });
+
+  it("openForCatalogTeamRefresh allows locked-week TBD refresh before kickoff", () => {
+    const future = Date.now() + 86_400_000;
+    const week = { status: "locked" };
+    const scheduled = {
+      kickoff: { toMillis: () => future },
+      status: "scheduled",
+      homeScore: 0,
+      awayScore: 0,
+      teamsPending: true,
+    };
+    expect(openForCatalogTeamRefresh(week, scheduled, "g1", Date.now())).toBe(true);
+    expect(
+      openForCatalogTeamRefresh(week, { ...scheduled, status: "inProgress", homeScore: 7 }, "g1", Date.now())
+    ).toBe(false);
+    expect(
+      openForCatalogTeamRefresh(week, { ...scheduled, kickoff: { toMillis: () => Date.now() - 1000 } }, "g1", Date.now())
+    ).toBe(false);
+  });
+
+  it("isUnsetLeagueSpread and isUnsetLockedSpread treat zero magnitude as placeholder", () => {
+    expect(isUnsetLeagueSpread({ spread: 0 })).toBe(true);
+    expect(isUnsetLeagueSpread({ spread: 2.5 })).toBe(false);
+    expect(isUnsetLockedSpread({ lockedSpread: 0, lockedSpreadTeamId: "-1" })).toBe(true);
+    expect(isUnsetLockedSpread({ lockedSpread: 4, lockedSpreadTeamId: "201" })).toBe(false);
   });
 
   it("espn events carry kickoff for mirror merge", () => {

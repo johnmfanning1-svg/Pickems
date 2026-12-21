@@ -23,7 +23,14 @@ import {
 } from "./bowlWeek";
 import { kickoffMillis, lockSnapshotFromGames } from "./pickLock";
 import { kickoffsMillisByEspnEventId } from "./selectionCatalog";
-import { gameEffectivelyLocked } from "./spreadLock";
+import {
+  gameEffectivelyLocked,
+  isPregameStatus,
+  isUnsetLeagueSpread,
+  isUnsetLockedSpread,
+  spreadTeamMatchesSlate,
+  weekLevelLocked,
+} from "./spreadLock";
 
 /** Stay under Firestore's 500-op batch cap with headroom for mixed pick clears. */
 export const FIRESTORE_BATCH_CHUNK_SIZE = 450;
@@ -233,6 +240,60 @@ export function teamFieldsRefreshPatch(
   return changed ? patch : null;
 }
 
+/** Refresh teams on locked weeks for pre-kickoff games; open weeks use the pick-lock gate. */
+export function openForCatalogTeamRefresh(
+  weekData: Record<string, unknown>,
+  data: Record<string, unknown>,
+  gameId: string,
+  now: number
+): boolean {
+  if (data.status === "final" || gameHasRecordedScores(data)) return false;
+  const gameLock = { id: gameId, kickoff: data.kickoff, status: data.status };
+  if (!gameEffectivelyLocked(weekData, gameLock, now)) return true;
+  if (!weekLevelLocked(weekData, now)) return false;
+  if (!isPregameStatus(data.status)) return false;
+  const kick = kickoffMillis(data.kickoff);
+  return kick != null && now < kick;
+}
+
+function espnCatalogLineFromPayload(
+  payload: Record<string, unknown>
+): { spread: number; spreadTeamId: string } | null {
+  if (payload.teamsPending === true) return null;
+  const spread = payload.spread;
+  const spreadTeamId = payload.spreadTeamId;
+  if (typeof spread !== "number" || !Number.isFinite(spread) || Math.abs(spread) === 0) return null;
+  if (typeof spreadTeamId !== "string" || isPlaceholderTeamId(spreadTeamId)) return null;
+  const homeTeamId = payload.homeTeamId;
+  const awayTeamId = payload.awayTeamId;
+  if (typeof homeTeamId !== "string" || typeof awayTeamId !== "string") return null;
+  if (!spreadTeamMatchesSlate(spreadTeamId, homeTeamId, awayTeamId)) return null;
+  return { spread: Math.abs(spread), spreadTeamId };
+}
+
+/** Fill unset league (and optionally locked) lines from the ESPN catalog payload. */
+export function catalogSpreadSyncPatch(
+  stored: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  options: { fillLockedSpread: boolean }
+): Record<string, unknown> | null {
+  const line = espnCatalogLineFromPayload(payload);
+  if (!line) return null;
+  const patch: Record<string, unknown> = {};
+  let changed = false;
+  if (isUnsetLeagueSpread(stored)) {
+    patch.spread = line.spread;
+    patch.spreadTeamId = line.spreadTeamId;
+    changed = true;
+  }
+  if (options.fillLockedSpread && isUnsetLockedSpread(stored)) {
+    patch.lockedSpread = line.spread;
+    patch.lockedSpreadTeamId = line.spreadTeamId;
+    changed = true;
+  }
+  return changed ? patch : null;
+}
+
 /** Real team id on a stored game replaced by a different real team (not placeholder refresh). */
 export function removedRealTeamIds(
   stored: Record<string, unknown>,
@@ -397,8 +458,8 @@ export async function syncBowlCatalogSlate(
       } else if (openForKickoffUpdate && oldKickoffMs == null && newKickoffMs != null) {
         patch.kickoff = payload.kickoff;
       }
-      const openForTeamUpdate =
-        openForKickoffUpdate && data.status !== "final" && !gameHasRecordedScores(data);
+      const openForTeamUpdate = openForCatalogTeamRefresh(weekData, data, id, now);
+      const weekLocked = weekLevelLocked(weekData, now);
       const teamPatch = teamFieldsRefreshPatch(data, payload, openForTeamUpdate);
       if (teamPatch) {
         Object.assign(patch, teamPatch);
@@ -409,6 +470,14 @@ export async function syncBowlCatalogSlate(
         const removed = removedRealTeamIds(data, payload);
         if (removed.size > 0) {
           pickClears.push({ gameId: id, removedTeamIds: removed });
+        }
+      }
+      if (openForTeamUpdate) {
+        const spreadPatch = catalogSpreadSyncPatch(data, payload, {
+          fillLockedSpread: weekLocked && openForTeamUpdate,
+        });
+        if (spreadPatch) {
+          Object.assign(patch, spreadPatch);
         }
       }
       if (data.status !== "final" && data.status !== "inProgress") {

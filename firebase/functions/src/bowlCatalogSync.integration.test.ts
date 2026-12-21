@@ -91,19 +91,28 @@ import { syncBowlCatalogSlate } from "./bowlCatalogSync";
 function espnTeamEvent(
   id: string,
   home: { id: string; name: string },
-  away: { id: string; name: string }
+  away: { id: string; name: string },
+  odds?: { spread: number; favorite: "home" | "away" }
 ): EspnEvent {
+  const competition: NonNullable<EspnEvent["competitions"]>[number] = {
+    competitors: [
+      { id: "1", homeAway: "home", team: { id: home.id, displayName: home.name, abbreviation: "H" } },
+      { id: "2", homeAway: "away", team: { id: away.id, displayName: away.name, abbreviation: "A" } },
+    ],
+  };
+  if (odds) {
+    competition.odds = [
+      {
+        spread: odds.favorite === "home" ? -odds.spread : odds.spread,
+        homeTeamOdds: { favorite: odds.favorite === "home" },
+        awayTeamOdds: { favorite: odds.favorite === "away" },
+      },
+    ];
+  }
   return {
     id,
     date: "2027-01-01T20:00:00.000Z",
-    competitions: [
-      {
-        competitors: [
-          { id: "1", homeAway: "home", team: { id: home.id, displayName: home.name, abbreviation: "H" } },
-          { id: "2", homeAway: "away", team: { id: away.id, displayName: away.name, abbreviation: "A" } },
-        ],
-      },
-    ],
+    competitions: [competition],
   };
 }
 
@@ -274,6 +283,122 @@ describe("syncBowlCatalogSlate pick retention", () => {
       ([ref]) => ref.id === "pick-u1"
     );
     expect(pickDeletes).toHaveLength(0);
+  });
+
+  it("fills unset spread when TBD teams resolve to real teams", async () => {
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "-2",
+          homeTeamName: "TBD",
+          awayTeamId: "2390",
+          awayTeamName: "Utah",
+          kickoff: { toMillis: () => Date.parse("2027-01-01T20:00:00.000Z") },
+          status: "scheduled",
+          spread: 0,
+          spreadTeamId: "-1",
+          teamsPending: true,
+        },
+      },
+    ];
+
+    const catalog = [
+      espnTeamEvent("g1", { id: "254", name: "Miami" }, { id: "2390", name: "Utah" }, {
+        spread: 1.5,
+        favorite: "home",
+      }),
+    ];
+
+    await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", weekData, catalog);
+
+    const patch = batchUpdate.mock.calls.find(([ref]) => ref.id === "g1")?.[1] as Record<string, unknown>;
+    expect(patch?.spread).toBe(1.5);
+    expect(patch?.spreadTeamId).toBe("254");
+  });
+
+  it("refreshes teams and unset locked spread on a locked week before kickoff", async () => {
+    const future = Date.parse("2027-01-01T20:00:00.000Z");
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "-2",
+          homeTeamName: "TBD",
+          awayTeamId: "87",
+          awayTeamName: "Notre Dame",
+          kickoff: { toMillis: () => future },
+          status: "scheduled",
+          spread: 0,
+          spreadTeamId: "-1",
+          lockedSpread: 0,
+          lockedSpreadTeamId: "-1",
+          teamsPending: true,
+        },
+      },
+    ];
+
+    const lockedWeek = { ...weekData, status: "locked", weekLockAt: { toMillis: () => Date.now() - 1000 } };
+
+    const catalog = [
+      espnTeamEvent("g1", { id: "87", name: "Notre Dame" }, { id: "2294", name: "Iowa" }, {
+        spread: 9.5,
+        favorite: "home",
+      }),
+    ];
+
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(future - 60_000);
+    try {
+      await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", lockedWeek, catalog);
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    const patch = batchUpdate.mock.calls.find(([ref]) => ref.id === "g1")?.[1] as Record<string, unknown>;
+    expect(patch?.awayTeamId).toBe("2294");
+    expect(patch?.teamsPending).toBe(false);
+    expect(patch?.spread).toBe(9.5);
+    expect(patch?.lockedSpread).toBe(9.5);
+    expect(patch?.lockedSpreadTeamId).toBe("87");
+  });
+
+  it("leaves in-progress games on a locked week unchanged", async () => {
+    const pastKick = Date.parse("2027-01-01T18:00:00.000Z");
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "-2",
+          homeTeamName: "TBD",
+          awayTeamId: "87",
+          awayTeamName: "Notre Dame",
+          kickoff: { toMillis: () => pastKick },
+          status: "inProgress",
+          homeScore: 7,
+          awayScore: 0,
+          spread: 0,
+          spreadTeamId: "-1",
+          lockedSpread: 0,
+          lockedSpreadTeamId: "-1",
+          teamsPending: true,
+        },
+      },
+    ];
+
+    const lockedWeek = { ...weekData, status: "locked", weekLockAt: { toMillis: () => pastKick - 1000 } };
+    const catalog = [
+      espnTeamEvent("g1", { id: "87", name: "Notre Dame" }, { id: "2294", name: "Iowa" }, {
+        spread: 9.5,
+        favorite: "home",
+      }),
+    ];
+
+    await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", lockedWeek, catalog);
+
+    const teamPatches = batchUpdate.mock.calls.filter(
+      ([ref, payload]) => ref.id === "g1" && ("homeTeamId" in payload || "spread" in payload)
+    );
+    expect(teamPatches).toHaveLength(0);
   });
 
   it("deletes picks only for a removed real team via FieldValue.delete", async () => {
