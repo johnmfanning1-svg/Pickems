@@ -381,6 +381,23 @@ export function messagingErrorFields(err: unknown): { code: string; message: str
   return { code: errorCode(err), message: errorText(err) };
 }
 
+/** Strip hex activity tokens and long FCM registration tokens from Firebase log lines. */
+export function redactMessagingLogMessage(message: string): string {
+  if (!message) return message;
+  let redacted = message.replace(/[0-9a-fA-F]{32,}/g, "[REDACTED_HEX]");
+  redacted = redacted.replace(
+    /[A-Za-z0-9_-]{20,}:[A-Za-z0-9_-]{100,}/g,
+    "[REDACTED_FCM_TOKEN]"
+  );
+  redacted = redacted.replace(/[A-Za-z0-9_-]{140,}/g, "[REDACTED_TOKEN]");
+  return redacted;
+}
+
+export function messagingErrorFieldsForLog(err: unknown): { code: string; message: string } {
+  const fields = messagingErrorFields(err);
+  return { code: fields.code, message: redactMessagingLogMessage(fields.message) };
+}
+
 export function pickedChangedGame(
   picks: Record<string, string> | undefined,
   changedGameIds: ReadonlySet<string>

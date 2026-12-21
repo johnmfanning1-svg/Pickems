@@ -13,6 +13,7 @@ import {
   normalizeLiveActivityPushToken,
   planLiveActivityPushes,
   sanitizeLiveActivityContentState,
+  redactMessagingLogMessage,
   scoreLiveActivityBoard,
   type LiveActivityContentState,
 } from "./liveActivityContent";
@@ -338,9 +339,7 @@ describe("live activity FCM payload", () => {
     });
     expect(repaired?.picks[0].pickedScore).toBeUndefined();
     expect(repaired?.picks[0].opponentScore).toBe(18);
-    for (const key of SWIFT_CONTENT_STATE_KEYS) {
-      expect(repaired).toHaveProperty(key);
-    }
+    expect(Object.keys(repaired ?? {}).sort()).toEqual([...SWIFT_CONTENT_STATE_KEYS].sort());
     expect(repaired?.picks[0]).toMatchObject({
       gameId: "g1",
       picked: "HOME",
@@ -375,6 +374,16 @@ describe("live activity FCM payload", () => {
       nowMs: NOW,
     });
     expect(plans).toEqual([]);
+  });
+
+  it("redacts long hex and FCM token shapes from log messages", () => {
+    const hex = "ab".repeat(32);
+    const fcm =
+      "abc123def456ghi789jkl:APA91b012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890";
+    const redacted = redactMessagingLogMessage(`bad token ${hex} reg ${fcm}`);
+    expect(redacted).not.toContain(hex);
+    expect(redacted).not.toContain(fcm);
+    expect(redacted).toContain("[REDACTED_HEX]");
   });
 
   it("does not treat messaging/invalid-argument as a stale activity token", () => {

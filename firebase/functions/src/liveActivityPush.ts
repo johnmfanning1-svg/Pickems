@@ -5,7 +5,7 @@ import {
   isStaleLiveActivityTokenError,
   LIVE_ACTIVITY_FIELDS,
   liveActivityKey,
-  messagingErrorFields,
+  messagingErrorFieldsForLog,
   normalizeLiveActivityPushToken,
   planLiveActivityPushes,
   type LiveActivityPickSource,
@@ -99,14 +99,11 @@ export async function pushLiveActivityUpdates(input: {
         picks: plan.pickCount,
       });
     } catch (err) {
-      const { code, message } = messagingErrorFields(err);
-      logger.error("live activity push failed", {
+      logLiveActivityPushFailure(err, {
         groupId: input.groupId,
         weekId: input.weekId,
         userId: plan.userId,
         event: plan.event,
-        code,
-        message,
       });
       if (!isStaleLiveActivityTokenError(err)) continue;
       try {
@@ -134,5 +131,13 @@ function text(value: unknown): string {
 }
 
 function codeOf(err: unknown): string {
-  return messagingErrorFields(err).code;
+  return messagingErrorFieldsForLog(err).code;
+}
+
+export function logLiveActivityPushFailure(
+  err: unknown,
+  ctx: { groupId: string; weekId: string; userId: string; event: string }
+): void {
+  const { code, message } = messagingErrorFieldsForLog(err);
+  logger.error("live activity push failed", { ...ctx, code, message });
 }
