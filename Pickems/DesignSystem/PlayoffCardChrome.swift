@@ -93,7 +93,12 @@ struct PlayoffCardChrome<Content: View>: View {
 
             PlayoffSeal(size: 34, lightFill: hostAppearance == .light)
                 .opacity(hidesLabelTextForContrast ? 0.001 : 1)
-                .shadow(color: hidesLabelTextForContrast ? .clear : PlayoffChrome.sealShadow(hostAppearance: hostAppearance))
+                .shadow(
+                    color: hidesLabelTextForContrast ? .clear : PlayoffChrome.sealShadow(hostAppearance: hostAppearance),
+                    radius: hostAppearance == .light ? 1.5 : 2,
+                    x: 0,
+                    y: 1
+                )
                 .accessibilityHidden(hidesLabelTextForContrast)
         }
         .frame(minHeight: 34)
@@ -204,7 +209,7 @@ enum PlayoffChrome {
         return tokens.headerNote.color
     }
 
-    static func sealShadow(hostAppearance: ColorScheme) -> Color {
+    static func sealDropShadowColor(hostAppearance: ColorScheme) -> Color {
         hostAppearance == .light
             ? Color(red: 90 / 255, green: 70 / 255, blue: 20 / 255).opacity(0.28)
             : .black.opacity(0.45)
