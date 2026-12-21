@@ -12,7 +12,10 @@ enum SelectionKickoffGate {
         status: SlateGame.GameStatus,
         now: Date = Date()
     ) -> Bool {
-        hasKickedOff(kickoff: kickoff, now: now) || status == .inProgress || status == .final
+        hasKickedOff(kickoff: kickoff, now: now)
+            || status == .inProgress
+            || status == .final
+            || status == .voided
     }
 
     static func hasKickedOff(_ game: ESPNGame, now: Date = Date()) -> Bool {

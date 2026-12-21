@@ -55,6 +55,30 @@ enum PlayoffCFPCardSamples {
         pickResult: .pending
     )
 
+    static let voidedBoiseTexas = SlateGame(
+        id: "cfp-voided-bois-tex",
+        espnEventId: "cfp-voided-bois-tex",
+        homeTeamId: "251",
+        homeTeamName: "Texas",
+        homeTeamAbbreviation: "TEX",
+        homeTeamLogoURL: nil,
+        awayTeamId: "68",
+        awayTeamName: "Boise State",
+        awayTeamAbbreviation: "BOIS",
+        awayTeamLogoURL: nil,
+        spread: 7.5,
+        spreadTeamId: "251",
+        kickoff: kickoff.addingTimeInterval(86_400),
+        status: .voided,
+        homeScore: nil,
+        awayScore: nil,
+        winnerTeamId: nil,
+        isNeutralSite: true,
+        isPlayoff: true,
+        playoffRound: "quarterfinal",
+        eventNote: "CFP Quarterfinal"
+    )
+
     static let upcomingBoiseTexas = SlateGame(
         id: "cfp-upcoming-bois-tex",
         espnEventId: "cfp-upcoming-bois-tex",

@@ -90,14 +90,19 @@ enum PlayoffCFPContrastRects {
             PlayoffCFPContrastSample(
                 slug: "quarterCaption",
                 rect: liveQuarterCaption,
-                foreground: PlayoffChrome.liveQuarterCaptionRGB(
-                    awayTeamId: game.awayTeamId,
-                    homeTeamId: game.homeTeamId,
-                    winnerTeamId: game.winnerTeamId,
-                    isFinal: isFinal,
-                    hostAppearance: hostScheme,
-                    glassCompleted: isFinal
-                )
+                foreground: game.status == .voided
+                    ? GamePickRowPresentation.voidedStatusLabelRGB(
+                        hostAppearance: hostScheme,
+                        onPlayoffGlass: true
+                    )
+                    : PlayoffChrome.liveQuarterCaptionRGB(
+                        awayTeamId: game.awayTeamId,
+                        homeTeamId: game.homeTeamId,
+                        winnerTeamId: game.winnerTeamId,
+                        isFinal: isFinal,
+                        hostAppearance: hostScheme,
+                        glassCompleted: isFinal
+                    )
             ),
             PlayoffCFPContrastSample(slug: "awayAbbrev", rect: liveAwayAbbrev, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "awayName", rect: liveAwayName, foreground: ink.textPrimary),

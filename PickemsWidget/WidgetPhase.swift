@@ -223,6 +223,7 @@ enum WidgetPickStatus: Equatable {
     case finalLoss
     case push
     case upcoming
+    case voided
 
     /// Glyph plus the spoken name. Color is applied by the view, never alone.
     var glyph: String? {
@@ -232,7 +233,7 @@ enum WidgetPickStatus: Equatable {
         case .finalWin: return "✓"
         case .finalLoss: return "✗"
         case .tied, .push: return "–"
-        case .noPick, .upcoming: return nil
+        case .noPick, .upcoming, .voided: return nil
         }
     }
 
@@ -246,6 +247,7 @@ enum WidgetPickStatus: Equatable {
         case .finalLoss: return "loss"
         case .push: return "push"
         case .upcoming: return "upcoming"
+        case .voided: return "voided"
         }
     }
 }
@@ -254,12 +256,16 @@ enum WidgetScoreboard {
     static func pickStatus(_ game: StandingsSnapshot.SnapshotGame, now: Date) -> WidgetPickStatus {
         let pick = game.userPick?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasPick = !(pick ?? "").isEmpty
+        if game.result == .voided {
+            return hasPick ? .voided : .noPick
+        }
         if game.isFinal {
             guard hasPick else { return .noPick }
             switch game.result {
             case .win: return .finalWin
             case .loss: return .finalLoss
             case .push: return .push
+            case .voided: return .voided
             case .pending:
                 return compared(game, pick: pick ?? "") ?? .push
             }
@@ -625,7 +631,7 @@ enum WidgetPickProgress: Equatable {
                 correct += 1
             case .losing, .finalLoss:
                 lost += 1
-            case .upcoming, .tied, .push, .noPick:
+            case .upcoming, .tied, .push, .noPick, .voided:
                 pending += 1
             }
         }

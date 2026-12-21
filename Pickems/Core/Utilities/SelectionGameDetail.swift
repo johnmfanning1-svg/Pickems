@@ -7,6 +7,7 @@ struct SelectionGameDetail: Equatable {
         case scheduled
         case live
         case final
+        case voided
     }
 
     var headline: String
@@ -33,6 +34,9 @@ struct SelectionGameDetail: Equatable {
                 parts.append("Live")
                 parts.append(headline)
             }
+        } else if phase == .voided {
+            parts.append(SlateGame.GameStatus.voidedDisplayTitle)
+            parts.append(SlateGame.GameStatus.voidedSpokenDetail)
         } else {
             parts.append(headline)
         }
@@ -79,6 +83,9 @@ struct SelectionGameDetail: Equatable {
                 phase = .final
                 headline = "Final"
             }
+        case .voided:
+            phase = .voided
+            headline = SlateGame.GameStatus.voidedDisplayTitle
         }
 
         return SelectionGameDetail(

@@ -66,6 +66,17 @@ enum ColorContrast {
         return (lighter + 0.05) / (darker + 0.05)
     }
 
+    /// Alpha-composites `foreground` over `background` (SwiftUI `.opacity` on a solid surface).
+    static func composited(_ foreground: RGB, over background: RGB, foregroundOpacity: Double) -> RGB {
+        let a = min(max(foregroundOpacity, 0), 1)
+        let t = 1 - a
+        return RGB(
+            r: foreground.r * a + background.r * t,
+            g: foreground.g * a + background.g * t,
+            b: foreground.b * a + background.b * t
+        )
+    }
+
     /// Picks the candidate with the best contrast on `background`, lightening toward white if needed.
     /// Prefers chromatic team colors over pure white/black secondaries when both are readable.
     static func accessibleAccent(

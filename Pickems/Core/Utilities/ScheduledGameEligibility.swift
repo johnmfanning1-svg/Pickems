@@ -10,7 +10,8 @@ enum ScheduledGameEligibility {
 
     /// Game Browse "Upcoming" and scheduled bulk import.
     static func isUpcoming(status: SlateGame.GameStatus, statusLabel: String?) -> Bool {
-        status == .scheduled && canSelectOrPick(statusLabel: statusLabel)
+        guard status == .scheduled else { return false }
+        return canSelectOrPick(statusLabel: statusLabel)
     }
 
     /// A future kickoff does not make a disrupted game selectable or pickable.

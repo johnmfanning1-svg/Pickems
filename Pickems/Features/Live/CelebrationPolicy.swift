@@ -73,7 +73,7 @@ enum CelebrationPolicy {
         case .win: return .win(title: winTitle)
         case .loss: return .miss
         case .push: return .push
-        case .pending: return nil
+        case .pending, .voided: return nil
         }
     }
 

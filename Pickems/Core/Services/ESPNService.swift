@@ -428,10 +428,13 @@ actor ESPNService {
                     return "Final · \(away)-\(home)"
                 }
                 return "Final"
+            case .voided:
+                return SlateGame.GameStatus.voidedDisplayTitle
             }
         }()
         let pickResult: ESPNLiveGameCard.PickResult? = {
             guard pickedTeamId != nil else { return nil }
+            if slate.status == .voided { return .voided }
             switch ScoringEngine.isPickCorrect(pickedTeamId: pickedTeamId!, game: slate, pickMode: pickMode) {
             case .some(true): return .win
             case .some(false): return .loss
@@ -483,6 +486,7 @@ actor ESPNService {
     ) -> ESPNLiveGameCard.PickResult? {
         guard pickedTeamId != nil else { return nil }
         let scoringGame = slateGame ?? game.toSlateGame()
+        if scoringGame.status == .voided { return .voided }
         switch ScoringEngine.isPickCorrect(pickedTeamId: pickedTeamId!, game: scoringGame, pickMode: pickMode) {
         case .some(true): return .win
         case .some(false): return .loss
@@ -513,6 +517,8 @@ actor ESPNService {
                 return "Final · \(away)-\(home)"
             }
             return "Final"
+        case .voided:
+            return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 

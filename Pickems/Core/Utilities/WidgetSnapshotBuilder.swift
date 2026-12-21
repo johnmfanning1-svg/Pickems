@@ -331,6 +331,8 @@ enum WidgetSnapshotBuilder {
             return "Live"
         case .scheduled:
             return game.kickoff.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        case .voided:
+            return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 
@@ -348,6 +350,7 @@ enum WidgetSnapshotBuilder {
         case .lost: return .loss
         case .push: return .push
         case .none:
+            if game.status == .voided { return .voided }
             return game.status == .final ? .loss : .pending
         case .pending, .covering, .trailing:
             return .pending

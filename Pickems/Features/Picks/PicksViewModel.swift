@@ -956,6 +956,7 @@ final class PicksViewModel {
     }
 
     func allowsPicks(_ game: SlateGame) -> Bool {
+        if game.status == .voided { return false }
         guard ScheduledGameEligibility.canSelectOrPick(
             statusLabel: disruptionLabel(forEventId: game.espnEventId)
         ) else { return false }
@@ -963,6 +964,9 @@ final class PicksViewModel {
     }
 
     func pickBlockCaption(_ game: SlateGame) -> String? {
+        if game.status == .voided {
+            return SlateGame.GameStatus.voidedDisplayTitle
+        }
         if BowlCatalogClientSeed.teamsPending(game) {
             return "Teams not set yet"
         }

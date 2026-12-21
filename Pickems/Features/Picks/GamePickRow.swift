@@ -57,7 +57,8 @@ struct GamePickRow: View {
     }
 
     private var showsResultBadge: Bool {
-        guard displayedStatus == .final, let result = liveCard?.pickResult else { return false }
+        guard displayedStatus == .final || displayedStatus == .voided,
+              let result = liveCard?.pickResult else { return false }
         return result != .pending
     }
 
@@ -71,11 +72,6 @@ struct GamePickRow: View {
 
     private var playoffInk: PlayoffChrome.PlayoffInkTokens {
         PlayoffChrome.ink(hostAppearance: hostAppearance)
-    }
-
-    /// Regular cards dim when locked; playoff rows keep foreground at full opacity.
-    private var dimsComfortableRowWhenDisabled: Bool {
-        isDisabled && !isPlayoffGame
     }
 
     /// Locked/final playoff picks: full-strength team marks and abbreviations (not system disabled gray).
@@ -109,10 +105,17 @@ struct GamePickRow: View {
                 .animation(.easeOut(duration: 0.6), value: successPulse)
                 .allowsHitTesting(false)
         }
-        .opacity(dimsComfortableRowWhenDisabled ? 0.55 : 1)
+        .opacity(
+            GamePickRowPresentation.rowOpacity(
+                isDisabled: isDisabled,
+                isPlayoffGame: isPlayoffGame,
+                status: displayedStatus,
+                dense: false
+            )
+        )
         .accessibilityElement(children: .contain)
         .onAppear {
-            watching = displayedStatus != .final
+            watching = displayedStatus != .final && displayedStatus != .voided
         }
         .onChange(of: watch) { old, new in
             celebrateIfNeeded(from: old, to: new)
@@ -193,22 +196,27 @@ struct GamePickRow: View {
                     .foregroundStyle(
                         inkHidden
                             ? Color.clear
-                            : (scoreColumn.captionIsLive
-                                ? (isPlayoffGame
-                                    ? PlayoffChrome.liveQuarterCaptionColor(
-                                        awayTeamId: game.awayTeamId,
-                                        homeTeamId: game.homeTeamId,
-                                        winnerTeamId: game.winnerTeamId,
-                                        isFinal: isPlayoffCompleted,
-                                        hostAppearance: hostAppearance,
-                                        glassCompleted: isPlayoffCompleted
-                                    )
-                                    : PickemsColors.warning)
-                                : (isPlayoffGame && isPlayoffCompleted
-                                    ? playoffInk.textPrimary.color
-                                    : (isPlayoffGame
-                                        ? playoffInk.textSecondary.color
-                                        : PickemsColors.textSecondary)))
+                            : (scoreColumn.captionIsVoided
+                                ? GamePickRowPresentation.voidedStatusLabelColor(
+                                    hostAppearance: hostAppearance,
+                                    onPlayoffGlass: isPlayoffGame
+                                )
+                                : (scoreColumn.captionIsLive
+                                    ? (isPlayoffGame
+                                        ? PlayoffChrome.liveQuarterCaptionColor(
+                                            awayTeamId: game.awayTeamId,
+                                            homeTeamId: game.homeTeamId,
+                                            winnerTeamId: game.winnerTeamId,
+                                            isFinal: isPlayoffCompleted,
+                                            hostAppearance: hostAppearance,
+                                            glassCompleted: isPlayoffCompleted
+                                        )
+                                        : PickemsColors.warning)
+                                    : (isPlayoffGame && isPlayoffCompleted
+                                        ? playoffInk.textPrimary.color
+                                        : (isPlayoffGame
+                                            ? playoffInk.textSecondary.color
+                                            : PickemsColors.textSecondary))))
                     )
             }
         }
@@ -268,6 +276,7 @@ struct GamePickRow: View {
         case .loss: return "xmark.circle.fill"
         case .push: return "minus.circle.fill"
         case .pending: return "clock.fill"
+        case .voided: return "slash.circle"
         }
     }
 
@@ -275,7 +284,7 @@ struct GamePickRow: View {
         from _: GamePickRowPresentation.PickWatch,
         to new: GamePickRowPresentation.PickWatch
     ) {
-        if new.status != .final {
+        if new.status != .final, new.status != .voided {
             watching = true
             return
         }

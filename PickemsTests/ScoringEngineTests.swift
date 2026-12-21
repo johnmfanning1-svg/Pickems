@@ -126,6 +126,92 @@ struct ScoringEngineTests {
         #expect(ScoringEngine.pickBoardStatus(pickedTeamId: "home", game: scheduled) == .pending)
     }
 
+    @Test func boardStatusVoidedWithoutScoresIsNoneNotPending() {
+        let voided = boardGame(status: .voided, homeScore: nil, awayScore: nil)
+        #expect(ScoringEngine.pickBoardStatus(pickedTeamId: "home", game: voided) == .none)
+        #expect(ScoringEngine.pickBoardStatus(pickedTeamId: nil, game: voided) == .none)
+    }
+
+    @Test func scorePicksIgnoresVoidedGamesPickedUnpickedAndScored() {
+        let cover = boardGame(status: .final, homeScore: 28, awayScore: 17)
+        let voidedNoScores = SlateGame(
+            id: "2",
+            espnEventId: "2",
+            homeTeamId: "home",
+            homeTeamName: "Home",
+            homeTeamAbbreviation: "HOM",
+            homeTeamLogoURL: nil,
+            awayTeamId: "away",
+            awayTeamName: "Away",
+            awayTeamAbbreviation: "AWY",
+            awayTeamLogoURL: nil,
+            spread: 7,
+            spreadTeamId: "home",
+            kickoff: Date(),
+            status: .voided,
+            homeScore: nil,
+            awayScore: nil,
+            winnerTeamId: nil
+        )
+        let voidedWithScores = SlateGame(
+            id: "voided-scored",
+            espnEventId: "voided-scored",
+            homeTeamId: "home",
+            homeTeamName: "Home",
+            homeTeamAbbreviation: "HOM",
+            homeTeamLogoURL: nil,
+            awayTeamId: "away",
+            awayTeamName: "Away",
+            awayTeamAbbreviation: "AWY",
+            awayTeamLogoURL: nil,
+            spread: 7,
+            spreadTeamId: "home",
+            kickoff: Date(),
+            status: .voided,
+            homeScore: 21,
+            awayScore: 14,
+            winnerTeamId: "home"
+        )
+        let picked = ScoringEngine.scorePicks(
+            picks: ["1": "home", voidedNoScores.id: "away", voidedWithScores.id: "home"],
+            games: [cover, voidedNoScores, voidedWithScores]
+        )
+        #expect(picked == (wins: 1, losses: 0, pushes: 0))
+        let unpicked = ScoringEngine.scorePicks(picks: [:], games: [cover, voidedNoScores, voidedWithScores])
+        #expect(unpicked == (wins: 0, losses: 1, pushes: 0))
+    }
+
+    @Test func commissionerTieBreakWhenOnlyVoidedGameRemains() {
+        let week = WeekSummary(
+            id: "2026-W6",
+            seasonYear: 2026,
+            weekNumber: 6,
+            status: .locked,
+            slateSize: 2,
+            selectionMode: .member,
+            selectionsPerMember: 1,
+            nominationCount: 0
+        )
+        let voided = boardGame(status: .voided, homeScore: nil, awayScore: nil)
+        let final = boardGame(status: .final, homeScore: 21, awayScore: 14)
+        let live = boardGame(status: .inProgress, homeScore: 7, awayScore: 0)
+        #expect(!ScoringEngine.canShowCommissionerTieBreak(
+            week: week,
+            games: [voided],
+            tieBreaker: .commissionerOverride
+        ))
+        #expect(ScoringEngine.canShowCommissionerTieBreak(
+            week: week,
+            games: [final, voided],
+            tieBreaker: .commissionerOverride
+        ))
+        #expect(!ScoringEngine.canShowCommissionerTieBreak(
+            week: week,
+            games: [live, voided],
+            tieBreaker: .commissionerOverride
+        ))
+    }
+
     private func boardGame(
         status: SlateGame.GameStatus,
         homeScore: Int?,

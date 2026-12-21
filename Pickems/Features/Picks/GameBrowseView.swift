@@ -534,6 +534,7 @@ struct GameBrowseRow: View {
     var isDisrupted: Bool = false
     var nominatorName: String? = nil
     @Environment(\.themePalette) private var theme
+    @Environment(\.colorScheme) private var hostAppearance
 
     var body: some View {
         if isNominated || isDisrupted || isKickedOff {
@@ -675,6 +676,15 @@ struct GameBrowseRow: View {
                         .foregroundStyle(PickemsColors.warning)
                 }
             }
+        case .voided:
+            Text(SlateGame.GameStatus.voidedDisplayTitle)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(
+                    GamePickRowPresentation.voidedStatusLabelColor(
+                        hostAppearance: hostAppearance,
+                        onPlayoffGlass: false
+                    )
+                )
         case .final:
             if let away = game.awayScore, let home = game.homeScore {
                 Text("Final \(away)-\(home)")

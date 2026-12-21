@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Pickems
 
@@ -309,6 +310,7 @@ struct GamePickRowPresentationTests {
         #expect(GamePickRowPresentation.pickResultTone(.win) == .success)
         #expect(GamePickRowPresentation.pickResultTone(.push) == .secondary)
         #expect(GamePickRowPresentation.pickResultTone(.pending) == .warning)
+        #expect(GamePickRowPresentation.pickResultTone(.voided) == .secondary)
         #expect(GamePickRowPresentation.resultBadgeTitle(.win, winTitle: "Covered") == "Covered")
         #expect(GamePickRowPresentation.resultBadgeTitle(.win, winTitle: "Won") == "Won")
         #expect(GamePickRowPresentation.resultBadgeTitle(.loss, winTitle: "Covered") == "Loss")
@@ -322,6 +324,126 @@ struct GamePickRowPresentationTests {
         )
         #expect(GamePickRowPresentation.lineInfoMessage(locked: "UCF -1.5", live: "UCF -1.5", isFinal: false) == nil)
         #expect(GamePickRowPresentation.lineInfoMessage(locked: "UCF -1.5", live: nil, isFinal: false) == nil)
+    }
+
+    @Test func voidedStatusDecodesAndShowsVoidedNoContestNotUpcoming() {
+        let kickoff = calendar.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 15))!
+        let decoded = SlateGameDecoding.make(
+            documentId: "401",
+            data: [
+                "espnEventId": "401",
+                "homeTeamName": "UCF",
+                "awayTeamName": "Baylor",
+                "status": "voided",
+            ],
+            kickoff: kickoff
+        )
+        #expect(decoded?.status == .voided)
+        #expect(!ScheduledGameEligibility.isUpcoming(status: .voided, statusLabel: nil))
+
+        let slate = game(kickoff: kickoff, status: .voided)
+        let column = GamePickRowPresentation.statusColumn(
+            game: slate,
+            liveCard: nil,
+            isDisabled: false,
+            now: morning,
+            calendar: calendar
+        )
+        guard case .voided = column else {
+            Issue.record("Expected voided status column, got \(column)")
+            return
+        }
+        let scoreColumn = GamePickRowPresentation.comfortableScoreColumn(from: column)
+        #expect(scoreColumn?.caption == SlateGame.GameStatus.voidedDisplayTitle)
+        #expect(scoreColumn?.score == "")
+
+        let spoken = GamePickRowPresentation.statusAccessibilityLabel(
+            column: column,
+            kickoffMetaLine: slate.kickoffMetaLine,
+            statusDetail: nil,
+            lockedCaption: nil
+        )
+        #expect(spoken.contains(SlateGame.GameStatus.voidedDisplayTitle))
+        #expect(spoken.contains(SlateGame.GameStatus.voidedSpokenDetail))
+
+        let detail = SelectionGameDetail.make(kickoff: kickoff, status: .voided)
+        #expect(detail.headline == SlateGame.GameStatus.voidedDisplayTitle)
+        #expect(detail.phase == .voided)
+    }
+
+    @Test func voidedLabelInkMeetsContrastOnAppCardSurfaces() {
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let ink = GamePickRowPresentation.voidedStatusLabelRGB(
+                hostAppearance: scheme,
+                onPlayoffGlass: false
+            )
+            let palette = PickemsSurfaces.palette(for: scheme)
+            let surfaces = [palette.background, palette.cardBackground]
+            let worstBackground = scheme == .light
+                ? surfaces.min(by: { $0.luminance < $1.luminance })!
+                : surfaces.max(by: { $0.luminance < $1.luminance })!
+            #expect(
+                ColorContrast.contrastRatio(ink, worstBackground) >= ColorContrast.minimumAccentContrast,
+                "voided ink on \(scheme) card surfaces"
+            )
+        }
+    }
+
+    @Test func voidedLabelContrastUsesFullOpacityWhenLockedRowWouldDim() {
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let ink = GamePickRowPresentation.voidedStatusLabelRGB(
+                hostAppearance: scheme,
+                onPlayoffGlass: false
+            )
+            let palette = PickemsSurfaces.palette(for: scheme)
+            let surfaces = [palette.background, palette.cardBackground]
+            let worstBackground = scheme == .light
+                ? surfaces.min(by: { $0.luminance < $1.luminance })!
+                : surfaces.max(by: { $0.luminance < $1.luminance })!
+            let comfortableDim = GamePickRowPresentation.rowOpacity(
+                isDisabled: true,
+                isPlayoffGame: false,
+                status: .voided,
+                dense: false
+            )
+            let denseDim = GamePickRowPresentation.rowOpacity(
+                isDisabled: true,
+                isPlayoffGame: false,
+                status: .voided,
+                dense: true
+            )
+            #expect(comfortableDim == 1)
+            #expect(denseDim == 1)
+            let drawnComfortable = ColorContrast.composited(
+                ink,
+                over: worstBackground,
+                foregroundOpacity: comfortableDim
+            )
+            #expect(
+                ColorContrast.contrastRatio(drawnComfortable, worstBackground)
+                    >= ColorContrast.minimumAccentContrast
+            )
+            let drawnDense = ColorContrast.composited(
+                ink,
+                over: worstBackground,
+                foregroundOpacity: denseDim
+            )
+            #expect(
+                ColorContrast.contrastRatio(drawnDense, worstBackground)
+                    >= ColorContrast.minimumAccentContrast
+            )
+            if scheme == .light {
+                let dimmedComfortable = ColorContrast.composited(
+                    ink,
+                    over: worstBackground,
+                    foregroundOpacity: GamePickRowPresentation.comfortableDisabledRowOpacity
+                )
+                #expect(
+                    ColorContrast.contrastRatio(dimmedComfortable, worstBackground)
+                        < ColorContrast.minimumAccentContrast
+                )
+            }
+        }
     }
 
     private func game(
