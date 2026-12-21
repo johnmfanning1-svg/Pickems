@@ -344,8 +344,8 @@ describe("syncBowlCatalogSlate pick retention", () => {
         data: {
           homeTeamId: "-2",
           homeTeamName: "TBD",
-          awayTeamId: "87",
-          awayTeamName: "Notre Dame",
+          awayTeamId: "-1",
+          awayTeamName: "TBD",
           kickoff: { toMillis: () => future },
           status: "scheduled",
           spread: 0,
@@ -420,7 +420,7 @@ describe("syncBowlCatalogSlate pick retention", () => {
     expect(teamPatches).toHaveLength(0);
   });
 
-  it("does not clear picks on a locked week when ESPN swaps real teams", async () => {
+  it("does not refresh teams on a locked week when ESPN swaps real teams", async () => {
     const future = Date.parse("2027-01-01T20:00:00.000Z");
     existingGames = [
       {
@@ -451,8 +451,193 @@ describe("syncBowlCatalogSlate pick retention", () => {
     } finally {
       nowSpy.mockRestore();
     }
+    const teamPatches = batchUpdate.mock.calls.filter(
+      ([ref, payload]) => ref.id === "g1" && "homeTeamId" in payload
+    );
+    expect(teamPatches).toHaveLength(0);
     const pickDeletes = batchUpdate.mock.calls.filter(([ref]) => ref.id === "pick-u1");
     expect(pickDeletes).toHaveLength(0);
+  });
+
+  it("skips writes when the game has kicked off by transaction time", async () => {
+    const kickoff = Date.parse("2027-01-01T20:00:00.000Z");
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "-2",
+          homeTeamName: "TBD",
+          awayTeamId: "87",
+          awayTeamName: "Notre Dame",
+          kickoff: { toMillis: () => kickoff },
+          status: "scheduled",
+          spread: 0,
+          spreadTeamId: "-1",
+          teamsPending: true,
+        },
+      },
+    ];
+    const catalog = [
+      espnTeamEvent("g1", { id: "87", name: "Notre Dame" }, { id: "2294", name: "Iowa" }, {
+        spread: 9.5,
+        favorite: "home",
+      }),
+    ];
+    const syncStartSpy = vi.spyOn(Date, "now").mockReturnValue(kickoff - 60_000);
+    const txnSpy = vi.spyOn(Date, "now").mockReturnValue(kickoff + 60_000);
+    mockWeekRef.firestore.runTransaction = async (fn) => {
+      txnSpy.mockRestore();
+      const innerNow = vi.spyOn(Date, "now").mockReturnValue(kickoff + 60_000);
+      const txn = {
+        get: async (ref: { id: string }) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (!row) return { exists: false, data: () => ({}) };
+          return { exists: true, data: () => ({ ...row.data }) };
+        },
+        update: (ref: { id: string }, payload: Record<string, unknown>) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (row) Object.assign(row.data, payload);
+          batchUpdate(ref, payload);
+        },
+      };
+      try {
+        await fn(txn);
+      } finally {
+        innerNow.mockRestore();
+      }
+    };
+    try {
+      await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", weekData, catalog);
+    } finally {
+      syncStartSpy.mockRestore();
+    }
+    const gamePatches = batchUpdate.mock.calls.filter(
+      ([ref, payload]) => ref.id === "g1" && ("homeTeamId" in payload || "spread" in payload)
+    );
+    expect(gamePatches).toHaveLength(0);
+  });
+
+  it("txn re-read preserves a commissioner spread set after the outer games query", async () => {
+    const kickoff = Date.parse("2027-01-01T20:00:00.000Z");
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "254",
+          homeTeamName: "Miami",
+          awayTeamId: "2390",
+          awayTeamName: "Utah",
+          kickoff: { toMillis: () => kickoff },
+          status: "scheduled",
+          spread: 0,
+          spreadTeamId: "-1",
+          teamsPending: false,
+        },
+      },
+    ];
+    const catalog = [
+      espnTeamEvent("g1", { id: "254", name: "Miami" }, { id: "2390", name: "Utah" }, {
+        spread: 1.5,
+        favorite: "home",
+      }),
+    ];
+    const originalRunTransaction = mockWeekRef.firestore.runTransaction;
+    mockWeekRef.firestore.runTransaction = async (fn) => {
+      const txn = {
+        get: async (ref: { id: string }) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (!row) return { exists: false, data: () => ({}) };
+          return {
+            exists: true,
+            data: () => ({ ...row.data, spread: 3, spreadTeamId: "2390" }),
+          };
+        },
+        update: (ref: { id: string }, payload: Record<string, unknown>) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (row) Object.assign(row.data, payload);
+          batchUpdate(ref, payload);
+          gameUpdate(ref, payload);
+        },
+      };
+      await fn(txn);
+    };
+    try {
+      await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", weekData, catalog);
+    } finally {
+      mockWeekRef.firestore.runTransaction = originalRunTransaction;
+    }
+    const spreadPatches = batchUpdate.mock.calls.filter(
+      ([ref, payload]) => ref.id === "g1" && ("spread" in payload || "spreadTeamId" in payload)
+    );
+    expect(spreadPatches).toHaveLength(0);
+  });
+
+  it("scopes game writes to the passed weekRef path (leagues isolated by ref)", async () => {
+    const updatedPaths: string[] = [];
+    const customWeekRef = {
+      ...mockWeekRef,
+      collection: (name: string) => {
+        if (name === "games") {
+          return {
+            doc: (gameId: string) => ({
+              id: gameId,
+              path: `groups/league-a/weeks/2026-BOWL/games/${gameId}`,
+              set: gameSet,
+              update: gameUpdate,
+            }),
+            get: async () => ({
+              docs: existingGames.map((g) => ({
+                id: g.id,
+                ref: { id: g.id, path: `groups/league-a/weeks/2026-BOWL/games/${g.id}` },
+                data: () => g.data,
+              })),
+              size: existingGames.length,
+            }),
+          };
+        }
+        return mockWeekRef.collection(name);
+      },
+    };
+    customWeekRef.firestore.runTransaction = async (fn) => {
+      const txn = {
+        get: async (ref: { id: string; path?: string }) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (!row) return { exists: false, data: () => ({}) };
+          return { exists: true, data: () => ({ ...row.data }) };
+        },
+        update: (ref: { id: string; path?: string }, payload: Record<string, unknown>) => {
+          updatedPaths.push(ref.path ?? ref.id);
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (row) Object.assign(row.data, payload);
+          batchUpdate(ref, payload);
+        },
+      };
+      await fn(txn);
+    };
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "254",
+          homeTeamName: "Miami",
+          awayTeamId: "2390",
+          awayTeamName: "Utah",
+          kickoff: { toMillis: () => Date.parse("2027-01-01T20:00:00.000Z") },
+          status: "scheduled",
+          spread: 0,
+          spreadTeamId: "-1",
+          teamsPending: false,
+        },
+      },
+    ];
+    const catalog = [
+      espnTeamEvent("g1", { id: "254", name: "Miami" }, { id: "2390", name: "Utah" }, {
+        spread: 1.5,
+        favorite: "home",
+      }),
+    ];
+    await syncBowlCatalogSlate(customWeekRef as never, "2026-BOWL", weekData, catalog);
+    expect(updatedPaths).toEqual(["groups/league-a/weeks/2026-BOWL/games/g1"]);
   });
 
   it("second catalog sync pass is idempotent for spread fill", async () => {

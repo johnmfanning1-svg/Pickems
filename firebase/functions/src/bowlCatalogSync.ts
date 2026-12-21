@@ -255,13 +255,17 @@ export function catalogLeagueSpreadUnset(game: { spreadTeamId?: unknown }): bool
   return isPlaceholderTeamId(id);
 }
 
-/** Catalog sync only: no lock snapshot yet, or snapshot still on placeholder favorite id. */
+/** Catalog sync only: unset when there is no finite snapshot, or the favourite id is still a placeholder. */
 export function catalogLockedSpreadUnset(game: {
   lockedSpread?: unknown;
   lockedSpreadTeamId?: unknown;
 }): boolean {
-  if (game.lockedSpread == null && (game.lockedSpreadTeamId == null || game.lockedSpreadTeamId === "")) {
-    return true;
+  const spread = game.lockedSpread;
+  if (typeof spread === "number" && Number.isFinite(spread)) {
+    const id = typeof game.lockedSpreadTeamId === "string" ? game.lockedSpreadTeamId : "";
+    // Finite magnitude without a real team id is still a captured line (legacy rows).
+    if (id === "" || game.lockedSpreadTeamId == null) return false;
+    return isPlaceholderTeamId(id);
   }
   const id = typeof game.lockedSpreadTeamId === "string" ? game.lockedSpreadTeamId : "";
   return isPlaceholderTeamId(id);
@@ -356,15 +360,24 @@ export function buildCatalogGameSyncPatch(
   const weekLocked = weekLevelLocked(weekData, now);
   let placeholderRefresh = false;
   const pickClearRemovedTeamIds = new Set<string>();
-  const teamPatch = teamFieldsRefreshPatch(data, payload, openForTeamUpdate);
+  const removedReal = removedRealTeamIds(data, payload);
+  if (weekLocked && removedReal.size > 0) {
+    logger.warn("bowlCatalogSync: locked week real-team swap held for commissioner review", {
+      gameId,
+      removedTeamIds: [...removedReal],
+    });
+  }
+  const teamPatch =
+    weekLocked && removedReal.size > 0
+      ? null
+      : teamFieldsRefreshPatch(data, payload, openForTeamUpdate);
   if (teamPatch) {
     Object.assign(patch, teamPatch);
     const wasPending = data.teamsPending === true;
     const nowPending = teamPatch.teamsPending === true;
     if (wasPending && !nowPending) placeholderRefresh = true;
-    const removed = removedRealTeamIds(data, payload);
-    if (removed.size > 0 && !weekLocked) {
-      for (const teamId of removed) pickClearRemovedTeamIds.add(teamId);
+    if (removedReal.size > 0 && !weekLocked) {
+      for (const teamId of removedReal) pickClearRemovedTeamIds.add(teamId);
     }
   }
   if (openForTeamUpdate) {
@@ -389,15 +402,15 @@ async function applyCatalogGameSyncTransaction(
   weekData: Record<string, unknown>,
   gameRef: DocumentReference,
   payload: Record<string, unknown>,
-  gameId: string,
-  now: number
+  gameId: string
 ): Promise<CatalogGameSyncPlan | null> {
   let plan: CatalogGameSyncPlan | null = null;
   await db.runTransaction(async (txn) => {
+    const txnNow = Date.now();
     const snap = await txn.get(gameRef);
     if (!snap.exists) return;
     const data = snap.data() ?? {};
-    const next = buildCatalogGameSyncPatch(weekData, data, payload, gameId, now);
+    const next = buildCatalogGameSyncPatch(weekData, data, payload, gameId, txnNow);
     if (Object.keys(next.patch).length === 0) return;
     txn.update(gameRef, next.patch);
     plan = next;
@@ -533,6 +546,7 @@ export async function syncBowlCatalogSlate(
     });
   }
 
+  /** New catalog games only; existing-game updates run in per-game transactions below. */
   const gameWriteOps: Array<(batch: WriteBatch) => void> = [];
   const transactionalGames: Array<{
     gameRef: DocumentReference;
@@ -572,8 +586,9 @@ export async function syncBowlCatalogSlate(
   }
 
   const db = weekRef.firestore;
+  // Game txn commits run before pick clears so the slate reflects ESPN before we drop stale pick ids.
   for (const item of transactionalGames) {
-    const applied = await applyCatalogGameSyncTransaction(db, weekData, item.gameRef, item.payload, item.id, now);
+    const applied = await applyCatalogGameSyncTransaction(db, weekData, item.gameRef, item.payload, item.id);
     if (!applied) continue;
     updated += 1;
     if (applied.placeholderRefresh) placeholderRefresh += 1;
