@@ -220,18 +220,90 @@ struct SlateGameDecodingTests {
         #expect(merged[0].spread == 4.5)
     }
 
-    @Test func spreadRepairRewritesInvertedScheduledFavorite() {
+    @Test func spreadRepairPreservesCommissionerLineWhenEspnDiffers() {
         let stored = game(spread: 5.5, spreadTeamId: "a", status: .scheduled)
         let espn = game(spread: 4, spreadTeamId: "h", status: .scheduled)
-        let repair = SlateGameDecoding.spreadRepair(existing: stored, espn: espn)
-        #expect(repair?.spread == 4)
+        #expect(SlateGameDecoding.spreadRepair(existing: stored, espn: espn, storedSpreadTeamId: "a") == nil)
+        let live = SlateGameDecoding.liveSpreadUpdate(existing: stored, espn: espn)
+        #expect(live?.liveSpread == 4)
+        #expect(live?.liveSpreadTeamId == "h")
+    }
+
+    @Test func spreadRepairFillsUnsetPlaceholderFavoriteFromEspn() {
+        let stored = game(spread: 0, spreadTeamId: "-1", status: .scheduled)
+        let espn = game(spread: 3.5, spreadTeamId: "h", status: .scheduled)
+        let repair = SlateGameDecoding.spreadRepair(existing: stored, espn: espn, storedSpreadTeamId: "-1")
+        #expect(repair?.spread == 3.5)
         #expect(repair?.spreadTeamId == "h")
+    }
+
+    @Test func spreadRepairFillsWhenStoredSpreadTeamIdMissingDespiteDecodeFallback() {
+        let data: [String: Any] = [
+            "espnEventId": "401",
+            "homeTeamName": "Home",
+            "awayTeamName": "Away",
+            "homeTeamId": "h",
+            "awayTeamId": "a",
+            "spread": 7.0,
+        ]
+        let stored = SlateGameDecoding.make(documentId: "401", data: data, kickoff: Date())
+        #expect(stored?.spreadTeamId == "h")
+        #expect(SlateGameDecoding.leagueSpreadUnset(storedSpreadTeamId: nil, spread: 7))
+        let espn = game(spread: 3.5, spreadTeamId: "h", status: .scheduled)
+        let repair = SlateGameDecoding.spreadRepair(
+            existing: stored!,
+            espn: espn,
+            storedSpreadTeamId: nil
+        )
+        #expect(repair?.spread == 3.5)
+        #expect(repair?.spreadTeamId == "h")
+    }
+
+    @Test func spreadRepairFillsWhenStoredSpreadTeamIdEmpty() {
+        let data: [String: Any] = [
+            "espnEventId": "401",
+            "homeTeamName": "Home",
+            "awayTeamName": "Away",
+            "homeTeamId": "h",
+            "awayTeamId": "a",
+            "spread": 6.0,
+            "spreadTeamId": "",
+        ]
+        let stored = SlateGameDecoding.make(documentId: "401", data: data, kickoff: Date())!
+        let espn = game(spread: 2.5, spreadTeamId: "a", status: .scheduled)
+        let repair = SlateGameDecoding.spreadRepair(
+            existing: stored,
+            espn: espn,
+            storedSpreadTeamId: ""
+        )
+        #expect(repair?.spread == 2.5)
+        #expect(repair?.spreadTeamId == "a")
+    }
+
+    @Test func spreadRepairPreservesPickEmZeroWithRealFavorite() {
+        let stored = game(spread: 0, spreadTeamId: "h", status: .scheduled)
+        let espn = game(spread: 4, spreadTeamId: "a", status: .scheduled)
+        #expect(SlateGameDecoding.spreadRepair(existing: stored, espn: espn, storedSpreadTeamId: "h") == nil)
+    }
+
+    @Test func leagueSpreadUnsetUsesRawStoredSpreadTeamId() {
+        #expect(SlateGameDecoding.leagueSpreadUnset(storedSpreadTeamId: "h", spread: 3.5) == false)
+        #expect(SlateGameDecoding.leagueSpreadUnset(storedSpreadTeamId: "h", spread: 0) == false)
+        #expect(SlateGameDecoding.leagueSpreadUnset(storedSpreadTeamId: "-2", spread: 7) == true)
+        #expect(SlateGameDecoding.leagueSpreadUnset(storedSpreadTeamId: nil, spread: 7) == true)
     }
 
     @Test func spreadRepairSkipsALockedGameWhileLiveLineStillUpdates() {
         let stored = game(spread: 3, spreadTeamId: "h", status: .scheduled)
         let espn = game(spread: 6.5, spreadTeamId: "a", status: .scheduled)
-        #expect(SlateGameDecoding.spreadRepair(existing: stored, espn: espn, spreadLocked: true) == nil)
+        #expect(
+            SlateGameDecoding.spreadRepair(
+                existing: stored,
+                espn: espn,
+                spreadLocked: true,
+                storedSpreadTeamId: "h"
+            ) == nil
+        )
         let live = SlateGameDecoding.liveSpreadUpdate(existing: stored, espn: espn)
         #expect(live?.liveSpread == 6.5)
         #expect(live?.liveSpreadTeamId == "a")
@@ -248,10 +320,10 @@ struct SlateGameDecodingTests {
     @Test func spreadRepairSkipsLiveAndMatchingRows() {
         let live = game(spread: 5.5, spreadTeamId: "a", status: .inProgress)
         let espn = game(spread: 4, spreadTeamId: "h", status: .scheduled)
-        #expect(SlateGameDecoding.spreadRepair(existing: live, espn: espn) == nil)
+        #expect(SlateGameDecoding.spreadRepair(existing: live, espn: espn, storedSpreadTeamId: "a") == nil)
 
         let matching = game(spread: 4, spreadTeamId: "h", status: .scheduled)
-        #expect(SlateGameDecoding.spreadRepair(existing: matching, espn: espn) == nil)
+        #expect(SlateGameDecoding.spreadRepair(existing: matching, espn: espn, storedSpreadTeamId: "h") == nil)
     }
 
     @Test func favoriteSpreadDisplayLeadsWithFavoriteAbbreviation() {

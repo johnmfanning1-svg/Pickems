@@ -74,17 +74,19 @@ enum BowlCatalogClientSeed {
         return patch
     }
 
-    /// `leagueSpreadKeysOnly` when spread is still editable. TBD→real team refresh stays on the server.
+    /// `leagueSpreadKeysOnly` when spread is still editable. Fills only unset lines; never overwrites commissioner values.
     static func leagueSpreadRefreshPatch(
         existing: SlateGame,
         incoming: SlateGame,
-        spreadLocked: Bool
+        spreadLocked: Bool,
+        storedSpreadTeamId: Any?
     ) -> [String: Any] {
         guard !spreadLocked, !teamsPending(incoming),
               let repair = SlateGameDecoding.spreadRepair(
                   existing: existing,
                   espn: incoming,
-                  spreadLocked: spreadLocked
+                  spreadLocked: spreadLocked,
+                  storedSpreadTeamId: storedSpreadTeamId
               ) else { return [:] }
         return [
             FirestoreField.spread: repair.spread,
