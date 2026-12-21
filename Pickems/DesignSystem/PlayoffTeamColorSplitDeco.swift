@@ -143,7 +143,7 @@ extension PlayoffTeamColorSplitDeco {
         return normalizeForTint(ColorContrast.RGB.from(hex: team.primaryHex))
     }
 
-  /// Keeps pale navies and near-whites from blowing out subtle tints.
+    /// Keeps pale navies and near-whites from blowing out subtle tints.
     static func normalizeForTint(_ rgb: ColorContrast.RGB) -> ColorContrast.RGB {
         let l = rgb.luminance
         let dark = ColorContrast.RGB(r: 0.12, g: 0.12, b: 0.14)
