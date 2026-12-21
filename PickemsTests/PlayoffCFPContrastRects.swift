@@ -102,7 +102,7 @@ enum PlayoffCFPContrastRects {
             PlayoffCFPContrastSample(slug: "awayName", rect: liveAwayName, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "homeAbbrev", rect: liveHomeAbbrev, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "homeName", rect: liveHomeName, foreground: ink.textPrimary),
-            PlayoffCFPContrastSample(slug: "kickoffDate", rect: liveKickoffDate, foreground: ink.textSecondary),
+            PlayoffCFPContrastSample(slug: "kickoffDate", rect: liveKickoffDate, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "spreadLine", rect: liveSpreadLine, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "lineLockedPill", rect: liveLineLockedPill, foreground: ink.pillText),
             PlayoffCFPContrastSample(

@@ -223,7 +223,7 @@ struct GamePickRow: View {
                 .foregroundStyle(
                     hidesLabelTextForContrast
                         ? Color.clear
-                        : (isPlayoffGame ? playoffInk.textSecondary.color : PickemsColors.textSecondary)
+                        : (isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textSecondary)
                 )
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
