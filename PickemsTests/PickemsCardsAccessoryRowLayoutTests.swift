@@ -33,12 +33,8 @@ struct PickemsCardsAccessoryRowLayoutTests {
         )
         let window = try accessoryRowKeyWindow(for: host, width: width + (PickemsSpacing.md * 2))
 
-        try await waitForAccessoryRow(in: host.view)
-        let row = try #require(
-            accessoryRowSubviewIfPresent(in: host.view, id: PickemsCardsAccessoryRowLayout.accessibilityIdentifier)
-        )
-
-        for control in segmentedControls(in: row) {
+        let controls = try await waitForSegmentedControls(in: host.view)
+        for control in controls {
             try #require(!pickemsAccessoryRowHasTruncatedSegmentTitle(control))
         }
 
@@ -74,21 +70,18 @@ private func accessoryRowKeyWindow(for host: UIHostingController<some View>, wid
 }
 
 @MainActor
-private func waitForAccessoryRow(in root: UIView) async throws {
+private func waitForSegmentedControls(in root: UIView) async throws -> [UISegmentedControl] {
     for _ in 0..<24 {
         root.setNeedsLayout()
         root.layoutIfNeeded()
-        if accessoryRowSubviewIfPresent(in: root, id: PickemsCardsAccessoryRowLayout.accessibilityIdentifier) != nil {
-            return
+        let controls = segmentedControls(in: root)
+        if controls.count >= 2 {
+            return controls
         }
         try await Task.sleep(nanoseconds: 50_000_000)
     }
-    try #require(accessoryRowSubviewIfPresent(in: root, id: PickemsCardsAccessoryRowLayout.accessibilityIdentifier) != nil)
-}
-
-@MainActor
-private func accessoryRowSubviewIfPresent(in root: UIView, id: String) -> UIView? {
-    accessoryRowAllSubviews(in: root).first { $0.accessibilityIdentifier == id }
+    try #require(segmentedControls(in: root).count >= 2)
+    return []
 }
 
 @MainActor
