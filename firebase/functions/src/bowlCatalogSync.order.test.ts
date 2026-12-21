@@ -32,6 +32,25 @@ let picksDocs: Array<{ id: string; ref: { id: string }; data: () => Record<strin
 const mockWeekRef = {
   id: "2026-BOWL",
   firestore: {
+    runTransaction: async (fn: (txn: {
+      get: (ref: { id: string }) => Promise<{ exists: boolean; data: () => Record<string, unknown> }>;
+      update: (ref: { id: string }, payload: Record<string, unknown>) => void;
+    }) => Promise<void>) => {
+      const txn = {
+        get: async (ref: { id: string }) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (!row) return { exists: false, data: () => ({}) };
+          return { exists: true, data: () => ({ ...row.data }) };
+        },
+        update: (ref: { id: string }, payload: Record<string, unknown>) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (row) Object.assign(row.data, payload);
+          writeOrder.push("game-update");
+          batchUpdate(ref, payload);
+        },
+      };
+      await fn(txn);
+    },
     batch: () => ({
       set: (...args: unknown[]) => {
         writeOrder.push("game-set");
@@ -106,7 +125,7 @@ describe("syncBowlCatalogSlate batch ordering", () => {
     });
   });
 
-  it("queues pick deletes before game refresh writes", async () => {
+  it("applies transactional game refresh before pick deletes", async () => {
     const catalog: EspnEvent[] = [
       {
         id: "g1",
@@ -136,9 +155,7 @@ describe("syncBowlCatalogSlate batch ordering", () => {
     const gameIdx = writeOrder.indexOf("game-update");
     expect(pickIdx).toBeGreaterThanOrEqual(0);
     expect(gameIdx).toBeGreaterThanOrEqual(0);
-    expect(pickIdx).toBeLessThan(gameIdx);
-    const firstCommit = batchCommit.mock.invocationCallOrder[0];
-    const secondCommit = batchCommit.mock.invocationCallOrder[1];
-    expect(firstCommit).toBeLessThan(secondCommit);
+    expect(gameIdx).toBeLessThan(pickIdx);
+    expect(batchCommit.mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 });
