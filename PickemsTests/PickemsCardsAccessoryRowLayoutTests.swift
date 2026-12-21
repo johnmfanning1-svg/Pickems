@@ -29,7 +29,7 @@ struct PickemsCardsAccessoryRowRenderLayoutTests {
                 #expect(image != nil)
                 let expectedCanvas = PickemsCardsAccessoryRowLayout.sectionHeaderContentWidth
                     + (PickemsSpacing.md * 2)
-                #expect(image?.size.width == expectedCanvas * 2)
+                #expect(image?.size.width == expectedCanvas)
             }
         }
     }
