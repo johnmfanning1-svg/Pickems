@@ -20,10 +20,12 @@ struct DensityPicker: View {
 
     var body: some View {
         Picker(accessibilityLabel, selection: $isDense) {
-            Text("Comfortable").tag(false)
-                .segmentedPickerLabel(fitsNarrowRow: pickemsAccessoryRow)
-            Text("Dense").tag(true)
-                .segmentedPickerLabel(fitsNarrowRow: pickemsAccessoryRow)
+            Text("Comfortable")
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
+                .tag(false)
+            Text("Dense")
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
+                .tag(true)
         }
         .pickerStyle(.segmented)
         .frame(maxWidth: pickemsAccessoryRow ? .infinity : 210)
@@ -46,15 +48,3 @@ enum DensityPreferenceStore {
     }
 }
 
-private extension Text {
-    @ViewBuilder
-    func segmentedPickerLabel(fitsNarrowRow: Bool) -> some View {
-        if fitsNarrowRow {
-            self
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        } else {
-            self
-        }
-    }
-}

@@ -1,5 +1,18 @@
 import SwiftUI
 
+extension View {
+    @ViewBuilder
+    func pickemsNarrowSegmentedLabel(_ enabled: Bool) -> some View {
+        if enabled {
+            self
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        } else {
+            self
+        }
+    }
+}
+
 struct PlayoffScopePicker: View {
     static let pickemsCardsStorageKey = "pickems.cardsPlayoffScope"
     static let pickemsCardsDefaultScope: PickemsPlayoffScope = .all
@@ -11,10 +24,10 @@ struct PlayoffScopePicker: View {
     var body: some View {
         Picker("Game filter", selection: $scope) {
             Text("All")
-                .segmentedLabel(fitsNarrowRow: pickemsAccessoryRow)
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
                 .tag(PickemsPlayoffScope.all)
             Text("Playoffs")
-                .segmentedLabel(fitsNarrowRow: pickemsAccessoryRow)
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
                 .tag(PickemsPlayoffScope.playoffs)
         }
         .pickerStyle(.segmented)
@@ -124,19 +137,6 @@ struct PickemsCardsAccessoryRow: View {
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier(PickemsCardsAccessoryRowLayout.accessibilityIdentifier)
-    }
-}
-
-private extension Text {
-    @ViewBuilder
-    func segmentedLabel(fitsNarrowRow: Bool) -> some View {
-        if fitsNarrowRow {
-            self
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        } else {
-            self
-        }
     }
 }
 
