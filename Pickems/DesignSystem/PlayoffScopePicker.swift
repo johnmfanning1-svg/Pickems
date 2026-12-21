@@ -10,10 +10,12 @@ struct PlayoffScopePicker: View {
 
     var body: some View {
         Picker("Game filter", selection: $scope) {
-            Text("All").tag(PickemsPlayoffScope.all)
+            Text("All")
                 .segmentedLabel(fitsNarrowRow: pickemsAccessoryRow)
-            Text("Playoffs").tag(PickemsPlayoffScope.playoffs)
+                .tag(PickemsPlayoffScope.all)
+            Text("Playoffs")
                 .segmentedLabel(fitsNarrowRow: pickemsAccessoryRow)
+                .tag(PickemsPlayoffScope.playoffs)
         }
         .pickerStyle(.segmented)
         .frame(maxWidth: pickemsAccessoryRow ? .infinity : 148)
