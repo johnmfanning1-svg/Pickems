@@ -46,6 +46,25 @@ const mockWeekRef = {
       delete: batchDelete,
       commit: batchCommit,
     }),
+    runTransaction: async (fn: (txn: {
+      get: (ref: { id: string }) => Promise<{ exists: boolean; data: () => Record<string, unknown> }>;
+      update: (ref: { id: string }, payload: Record<string, unknown>) => void;
+    }) => Promise<void>) => {
+      const txn = {
+        get: async (ref: { id: string }) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (!row) return { exists: false, data: () => ({}) };
+          return { exists: true, data: () => ({ ...row.data }) };
+        },
+        update: (ref: { id: string }, payload: Record<string, unknown>) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (row) Object.assign(row.data, payload);
+          batchUpdate(ref, payload);
+          gameUpdate(ref, payload);
+        },
+      };
+      await fn(txn);
+    },
   },
   collection: (name: string) => {
     if (name === "games") {
@@ -399,6 +418,73 @@ describe("syncBowlCatalogSlate pick retention", () => {
       ([ref, payload]) => ref.id === "g1" && ("homeTeamId" in payload || "spread" in payload)
     );
     expect(teamPatches).toHaveLength(0);
+  });
+
+  it("does not clear picks on a locked week when ESPN swaps real teams", async () => {
+    const future = Date.parse("2027-01-01T20:00:00.000Z");
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "ohio",
+          homeTeamName: "Ohio State",
+          awayTeamId: "texas",
+          awayTeamName: "Texas",
+          kickoff: { toMillis: () => future },
+          status: "scheduled",
+          teamsPending: false,
+        },
+      },
+    ];
+    picksDocs.push({
+      id: "u1",
+      ref: { id: "pick-u1" },
+      data: () => ({ picks: { g1: "ohio" } }),
+    });
+    const lockedWeek = { ...weekData, status: "locked" };
+    const catalog = [
+      espnTeamEvent("g1", { id: "miami", name: "Miami" }, { id: "texas", name: "Texas" }),
+    ];
+  const nowSpy = vi.spyOn(Date, "now").mockReturnValue(future - 60_000);
+    try {
+      await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", lockedWeek, catalog);
+    } finally {
+      nowSpy.mockRestore();
+    }
+    const pickDeletes = batchUpdate.mock.calls.filter(([ref]) => ref.id === "pick-u1");
+    expect(pickDeletes).toHaveLength(0);
+  });
+
+  it("second catalog sync pass is idempotent for spread fill", async () => {
+    existingGames = [
+      {
+        id: "g1",
+        data: {
+          homeTeamId: "254",
+          homeTeamName: "Miami",
+          awayTeamId: "2390",
+          awayTeamName: "Utah",
+          kickoff: { toMillis: () => Date.parse("2027-01-01T20:00:00.000Z") },
+          status: "scheduled",
+          spread: 0,
+          spreadTeamId: "-1",
+          teamsPending: false,
+        },
+      },
+    ];
+    const catalog = [
+      espnTeamEvent("g1", { id: "254", name: "Miami" }, { id: "2390", name: "Utah" }, {
+        spread: 1.5,
+        favorite: "home",
+      }),
+    ];
+    await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", weekData, catalog);
+    batchUpdate.mockClear();
+    await syncBowlCatalogSlate(mockWeekRef as never, "2026-BOWL", weekData, catalog);
+    const spreadPatches = batchUpdate.mock.calls.filter(
+      ([ref, payload]) => ref.id === "g1" && ("spread" in payload || "lockedSpread" in payload)
+    );
+    expect(spreadPatches).toHaveLength(0);
   });
 
   it("deletes picks only for a removed real team via FieldValue.delete", async () => {

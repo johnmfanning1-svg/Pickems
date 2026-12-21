@@ -44,6 +44,24 @@ function gameRef(id: string) {
 const mockWeekRef = {
   id: "2026-BOWL",
   firestore: {
+    runTransaction: async (fn: (txn: {
+      get: (ref: { id: string }) => Promise<{ exists: boolean; data: () => Record<string, unknown> }>;
+      update: (ref: { id: string }, payload: Record<string, unknown>) => void;
+    }) => Promise<void>) => {
+      const txn = {
+        get: async (ref: { id: string }) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (!row || deletedGameIds.has(ref.id)) return { exists: false, data: () => ({}) };
+          return { exists: true, data: () => ({ ...row.data }) };
+        },
+        update: (ref: { id: string }, payload: Record<string, unknown>) => {
+          const row = existingGames.find((e) => e.id === ref.id);
+          if (row) Object.assign(row.data, payload);
+          batchUpdate(ref, payload);
+        },
+      };
+      await fn(txn);
+    },
     batch: () => ({
       set: batchSet,
       update: batchUpdate,

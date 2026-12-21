@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { EspnEvent } from "./espn";
 import {
+  buildCatalogGameSyncPatch,
+  catalogLeagueSpreadUnset,
+  catalogLockedSpreadUnset,
   catalogSpreadSyncPatch,
   openForCatalogTeamRefresh,
   removedRealTeamIds,
   teamFieldsRefreshPatch,
 } from "./bowlCatalogSync";
-import { isUnsetLeagueSpread, isUnsetLockedSpread } from "./spreadLock";
+import { gameEffectivelyLocked, hasLockedSpread } from "./spreadLock";
 import { isBowlFullSlateWeek } from "./bowlWeek";
+
+const ESPN_LINE = {
+  homeTeamId: "2390",
+  awayTeamId: "254",
+  teamsPending: false,
+  spread: 6.5,
+  spreadTeamId: "254",
+};
 
 describe("bowlCatalogSync guards", () => {
   it("full slate requires 2026-BOWL week id", () => {
@@ -191,42 +202,32 @@ describe("bowlCatalogSync guards", () => {
     expect(patch?.homeTeamId).toBe("84");
   });
 
-  it("catalogSpreadSyncPatch fills unset spread from ESPN and preserves commissioner lines", () => {
-    const payload = {
-      homeTeamId: "2390",
-      awayTeamId: "254",
-      teamsPending: false,
-      spread: 1.5,
+  it("catalogSpreadSyncPatch fills placeholder spread ids from ESPN only", () => {
+    expect(catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "-1" }, ESPN_LINE, { fillLockedSpread: false })).toEqual({
+      spread: 6.5,
       spreadTeamId: "254",
-    };
+    });
+    expect(catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "2390" }, ESPN_LINE, { fillLockedSpread: false })).toBeNull();
+    expect(catalogSpreadSyncPatch({ spread: 3, spreadTeamId: "2390" }, ESPN_LINE, { fillLockedSpread: false })).toBeNull();
     expect(
-      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "-1" }, payload, { fillLockedSpread: false })
-    ).toEqual({ spread: 1.5, spreadTeamId: "254" });
-    expect(
-      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "254" }, payload, { fillLockedSpread: false })
-    ).toEqual({ spread: 1.5, spreadTeamId: "254" });
-    expect(
-      catalogSpreadSyncPatch({ spread: 3, spreadTeamId: "home" }, payload, { fillLockedSpread: false })
-    ).toBeNull();
-    expect(
-      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "-1" }, { ...payload, spread: 0 }, {
+      catalogSpreadSyncPatch({ spread: 0, spreadTeamId: "-1" }, { ...ESPN_LINE, spread: 0, spreadTeamId: "-1" }, {
         fillLockedSpread: false,
       })
     ).toBeNull();
   });
 
-  it("catalogSpreadSyncPatch fills unset lockedSpread on locked weeks", () => {
-    const payload = {
-      homeTeamId: "87",
-      awayTeamId: "2294",
-      teamsPending: false,
-      spread: 9.5,
-      spreadTeamId: "87",
-    };
+  it("catalogSpreadSyncPatch backfills missing lock snapshot from league line, not ESPN", () => {
+    expect(
+      catalogSpreadSyncPatch(
+        { spread: 3, spreadTeamId: "2390" },
+        ESPN_LINE,
+        { fillLockedSpread: true }
+      )
+    ).toEqual({ lockedSpread: 3, lockedSpreadTeamId: "2390" });
     expect(
       catalogSpreadSyncPatch(
         { spread: 0, spreadTeamId: "-1", lockedSpread: 0, lockedSpreadTeamId: "-1" },
-        payload,
+        { homeTeamId: "87", awayTeamId: "2294", teamsPending: false, spread: 9.5, spreadTeamId: "87" },
         { fillLockedSpread: true }
       )
     ).toEqual({
@@ -238,36 +239,142 @@ describe("bowlCatalogSync guards", () => {
     expect(
       catalogSpreadSyncPatch(
         { spread: 4, spreadTeamId: "201", lockedSpread: 4, lockedSpreadTeamId: "201" },
-        payload,
+        ESPN_LINE,
         { fillLockedSpread: true }
       )
     ).toBeNull();
   });
 
-  it("openForCatalogTeamRefresh allows locked-week TBD refresh before kickoff", () => {
+  it("hasLockedSpread still treats locked 0 pick'em as a captured snapshot", () => {
+    expect(hasLockedSpread({ lockedSpread: 0, lockedSpreadTeamId: "2390" })).toBe(true);
+    expect(catalogLeagueSpreadUnset({ spreadTeamId: "2390" })).toBe(false);
+    expect(catalogLockedSpreadUnset({ lockedSpread: 0, lockedSpreadTeamId: "2390" })).toBe(false);
+  });
+
+  it("openForCatalogTeamRefresh allows locked-week TBD refresh before kickoff only", () => {
     const future = Date.now() + 86_400_000;
+    const kick = future;
     const week = { status: "locked" };
     const scheduled = {
-      kickoff: { toMillis: () => future },
+      kickoff: { toMillis: () => kick },
       status: "scheduled",
       homeScore: 0,
       awayScore: 0,
       teamsPending: true,
     };
-    expect(openForCatalogTeamRefresh(week, scheduled, "g1", Date.now())).toBe(true);
+    expect(openForCatalogTeamRefresh(week, scheduled, "g1", kick - 1)).toBe(true);
+    expect(openForCatalogTeamRefresh(week, scheduled, "g1", kick)).toBe(false);
     expect(
-      openForCatalogTeamRefresh(week, { ...scheduled, status: "inProgress", homeScore: 7 }, "g1", Date.now())
+      openForCatalogTeamRefresh(week, { ...scheduled, status: "inProgress", homeScore: 7 }, "g1", kick - 1)
     ).toBe(false);
     expect(
       openForCatalogTeamRefresh(week, { ...scheduled, kickoff: { toMillis: () => Date.now() - 1000 } }, "g1", Date.now())
     ).toBe(false);
   });
 
-  it("isUnsetLeagueSpread and isUnsetLockedSpread treat zero magnitude as placeholder", () => {
-    expect(isUnsetLeagueSpread({ spread: 0 })).toBe(true);
-    expect(isUnsetLeagueSpread({ spread: 2.5 })).toBe(false);
-    expect(isUnsetLockedSpread({ lockedSpread: 0, lockedSpreadTeamId: "-1" })).toBe(true);
-    expect(isUnsetLockedSpread({ lockedSpread: 4, lockedSpreadTeamId: "201" })).toBe(false);
+  it("buildCatalogGameSyncPatch skips pick clears on locked weeks", () => {
+    const future = Date.now() + 86_400_000;
+    const week = { status: "locked" };
+    const stored = {
+      homeTeamId: "old",
+      homeTeamName: "Old",
+      awayTeamId: "a",
+      awayTeamName: "Away",
+      kickoff: { toMillis: () => future },
+      status: "scheduled",
+      teamsPending: false,
+    };
+    const payload = {
+      homeTeamId: "new",
+      homeTeamName: "New",
+      homeTeamAbbreviation: "N",
+      homeTeamLogoURL: null,
+      awayTeamId: "a",
+      awayTeamName: "Away",
+      awayTeamAbbreviation: "A",
+      awayTeamLogoURL: null,
+      teamsPending: false,
+      isPlayoff: false,
+      playoffRound: null,
+      eventNote: null,
+    };
+    const plan = buildCatalogGameSyncPatch(week, stored, payload, "g1", Date.now());
+    expect(plan.pickClearRemovedTeamIds.size).toBe(0);
+  });
+
+  it("buildCatalogGameSyncPatch leaves final and scored games untouched", () => {
+    const week = { status: "picking", pickLockMode: "firstKickoff", pickDeadline: Date.now() + 86_400_000 };
+    const payload = { ...ESPN_LINE, kickoff: { toMillis: () => Date.now() + 86_400_000 } };
+    expect(
+      Object.keys(
+        buildCatalogGameSyncPatch(
+          week,
+          { status: "final", spreadTeamId: "-1", kickoff: payload.kickoff },
+          payload,
+          "g1",
+          Date.now()
+        ).patch
+      )
+    ).toHaveLength(0);
+    expect(
+      Object.keys(
+        buildCatalogGameSyncPatch(
+          week,
+          { status: "scheduled", homeScore: 14, awayScore: 7, spreadTeamId: "-1", kickoff: payload.kickoff },
+          payload,
+          "g1",
+          Date.now()
+        ).patch
+      )
+    ).toHaveLength(0);
+  });
+
+  it("mid-week unlock keeps started game locked while future game refreshes", () => {
+    const now = Date.parse("2026-10-10T16:00:00Z");
+    const future = now + 60_000;
+    const past = now - 60_000;
+    const reopened = { status: "picking", pickLockMode: "firstKickoff", pickDeadline: future };
+    const started = {
+      kickoff: { toMillis: () => past },
+      status: "inProgress",
+      homeScore: 7,
+      awayScore: 0,
+      teamsPending: false,
+    };
+    const futureGame = {
+      kickoff: { toMillis: () => future },
+      status: "scheduled",
+      teamsPending: true,
+      homeTeamId: "-1",
+      homeTeamName: "TBD",
+    };
+    expect(openForCatalogTeamRefresh(reopened, started, "thu", now)).toBe(false);
+    expect(
+      gameEffectivelyLocked(reopened, { id: "thu", kickoff: started.kickoff, status: started.status }, now)
+    ).toBe(true);
+    expect(openForCatalogTeamRefresh(reopened, futureGame, "sun", now)).toBe(true);
+  });
+
+  it("catalog spread sync is idempotent on a second pass", () => {
+    const stored = {
+      spread: 6.5,
+      spreadTeamId: "254",
+      lockedSpread: 3,
+      lockedSpreadTeamId: "2390",
+      homeTeamId: "2390",
+      awayTeamId: "254",
+      teamsPending: false,
+    };
+    expect(catalogSpreadSyncPatch(stored, ESPN_LINE, { fillLockedSpread: true })).toBeNull();
+    expect(
+      buildCatalogGameSyncPatch(
+        { status: "picking", pickLockMode: "firstKickoff", pickDeadline: Date.now() + 86_400_000 },
+        { ...stored, kickoff: { toMillis: () => Date.now() + 86_400_000 }, status: "scheduled" },
+        ESPN_LINE,
+        "g1",
+        Date.now()
+      ).patch
+    ).toEqual({});
   });
 
   it("espn events carry kickoff for mirror merge", () => {

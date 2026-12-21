@@ -23,14 +23,7 @@ import {
 } from "./bowlWeek";
 import { kickoffMillis, lockSnapshotFromGames } from "./pickLock";
 import { kickoffsMillisByEspnEventId } from "./selectionCatalog";
-import {
-  gameEffectivelyLocked,
-  isPregameStatus,
-  isUnsetLeagueSpread,
-  isUnsetLockedSpread,
-  spreadTeamMatchesSlate,
-  weekLevelLocked,
-} from "./spreadLock";
+import { gameEffectivelyLocked, isPregameStatus, spreadTeamMatchesSlate, weekLevelLocked } from "./spreadLock";
 
 /** Stay under Firestore's 500-op batch cap with headroom for mixed pick clears. */
 export const FIRESTORE_BATCH_CHUNK_SIZE = 450;
@@ -256,6 +249,35 @@ export function openForCatalogTeamRefresh(
   return kick != null && now < kick;
 }
 
+/** Catalog sync only: placeholder favorite id means no league line was set yet. */
+export function catalogLeagueSpreadUnset(game: { spreadTeamId?: unknown }): boolean {
+  const id = typeof game.spreadTeamId === "string" ? game.spreadTeamId : "";
+  return isPlaceholderTeamId(id);
+}
+
+/** Catalog sync only: no lock snapshot yet, or snapshot still on placeholder favorite id. */
+export function catalogLockedSpreadUnset(game: {
+  lockedSpread?: unknown;
+  lockedSpreadTeamId?: unknown;
+}): boolean {
+  if (game.lockedSpread == null && (game.lockedSpreadTeamId == null || game.lockedSpreadTeamId === "")) {
+    return true;
+  }
+  const id = typeof game.lockedSpreadTeamId === "string" ? game.lockedSpreadTeamId : "";
+  return isPlaceholderTeamId(id);
+}
+
+function storedLeagueSpreadLine(
+  stored: Record<string, unknown>
+): { spread: number; spreadTeamId: string } | null {
+  if (catalogLeagueSpreadUnset(stored)) return null;
+  const spread =
+    typeof stored.spread === "number" && Number.isFinite(stored.spread) ? Math.abs(stored.spread) : 0;
+  const spreadTeamId = typeof stored.spreadTeamId === "string" ? stored.spreadTeamId : "";
+  if (spreadTeamId === "") return null;
+  return { spread, spreadTeamId };
+}
+
 function espnCatalogLineFromPayload(
   payload: Record<string, unknown>
 ): { spread: number; spreadTeamId: string } | null {
@@ -271,27 +293,116 @@ function espnCatalogLineFromPayload(
   return { spread: Math.abs(spread), spreadTeamId };
 }
 
-/** Fill unset league (and optionally locked) lines from the ESPN catalog payload. */
+/** Fill placeholder league (and optionally locked) lines; never overwrite commissioner pick'em `0`. */
 export function catalogSpreadSyncPatch(
   stored: Record<string, unknown>,
   payload: Record<string, unknown>,
   options: { fillLockedSpread: boolean }
 ): Record<string, unknown> | null {
-  const line = espnCatalogLineFromPayload(payload);
-  if (!line) return null;
+  const espnLine = espnCatalogLineFromPayload(payload);
   const patch: Record<string, unknown> = {};
   let changed = false;
-  if (isUnsetLeagueSpread(stored)) {
-    patch.spread = line.spread;
-    patch.spreadTeamId = line.spreadTeamId;
+  if (catalogLeagueSpreadUnset(stored) && espnLine) {
+    patch.spread = espnLine.spread;
+    patch.spreadTeamId = espnLine.spreadTeamId;
     changed = true;
   }
-  if (options.fillLockedSpread && isUnsetLockedSpread(stored)) {
-    patch.lockedSpread = line.spread;
-    patch.lockedSpreadTeamId = line.spreadTeamId;
-    changed = true;
+  if (options.fillLockedSpread && catalogLockedSpreadUnset(stored)) {
+    const leagueLine = storedLeagueSpreadLine(stored);
+    const lockLine = leagueLine ?? espnLine;
+    if (lockLine) {
+      patch.lockedSpread = lockLine.spread;
+      patch.lockedSpreadTeamId = lockLine.spreadTeamId;
+      changed = true;
+    }
   }
   return changed ? patch : null;
+}
+
+export type CatalogGameSyncPlan = {
+  patch: Record<string, unknown>;
+  placeholderRefresh: boolean;
+  /** Real-team swap pick clears are skipped on locked weeks (picks are frozen at lock). */
+  pickClearRemovedTeamIds: Set<string>;
+};
+
+/** Pure patch planner for one stored game + ESPN payload (re-run inside transactions). */
+export function buildCatalogGameSyncPatch(
+  weekData: Record<string, unknown>,
+  data: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  gameId: string,
+  now: number
+): CatalogGameSyncPlan {
+  const patch: Record<string, unknown> = {};
+  const newKickoffMs = kickoffMillis(payload.kickoff);
+  const oldKickoffMs = kickoffMillis(data.kickoff);
+  const openForKickoffUpdate = !gameEffectivelyLocked(
+    weekData,
+    { id: gameId, kickoff: data.kickoff, status: data.status },
+    now
+  );
+  if (
+    openForKickoffUpdate &&
+    newKickoffMs != null &&
+    oldKickoffMs != null &&
+    newKickoffMs !== oldKickoffMs
+  ) {
+    patch.kickoff = payload.kickoff;
+  } else if (openForKickoffUpdate && oldKickoffMs == null && newKickoffMs != null) {
+    patch.kickoff = payload.kickoff;
+  }
+  const openForTeamUpdate = openForCatalogTeamRefresh(weekData, data, gameId, now);
+  const weekLocked = weekLevelLocked(weekData, now);
+  let placeholderRefresh = false;
+  const pickClearRemovedTeamIds = new Set<string>();
+  const teamPatch = teamFieldsRefreshPatch(data, payload, openForTeamUpdate);
+  if (teamPatch) {
+    Object.assign(patch, teamPatch);
+    const wasPending = data.teamsPending === true;
+    const nowPending = teamPatch.teamsPending === true;
+    if (wasPending && !nowPending) placeholderRefresh = true;
+    const removed = removedRealTeamIds(data, payload);
+    if (removed.size > 0 && !weekLocked) {
+      for (const teamId of removed) pickClearRemovedTeamIds.add(teamId);
+    }
+  }
+  if (openForTeamUpdate) {
+    const spreadPatch = catalogSpreadSyncPatch(data, payload, {
+      fillLockedSpread: weekLocked && openForTeamUpdate,
+    });
+    if (spreadPatch) {
+      Object.assign(patch, spreadPatch);
+    }
+  }
+  if (data.status !== "final" && data.status !== "inProgress") {
+    if (typeof payload.liveSpread === "number") {
+      patch.liveSpread = payload.liveSpread;
+      patch.liveSpreadTeamId = payload.liveSpreadTeamId;
+    }
+  }
+  return { patch, placeholderRefresh, pickClearRemovedTeamIds };
+}
+
+async function applyCatalogGameSyncTransaction(
+  db: Firestore,
+  weekData: Record<string, unknown>,
+  gameRef: DocumentReference,
+  payload: Record<string, unknown>,
+  gameId: string,
+  now: number
+): Promise<CatalogGameSyncPlan | null> {
+  let plan: CatalogGameSyncPlan | null = null;
+  await db.runTransaction(async (txn) => {
+    const snap = await txn.get(gameRef);
+    if (!snap.exists) return;
+    const data = snap.data() ?? {};
+    const next = buildCatalogGameSyncPatch(weekData, data, payload, gameId, now);
+    if (Object.keys(next.patch).length === 0) return;
+    txn.update(gameRef, next.patch);
+    plan = next;
+  });
+  return plan;
 }
 
 /** Real team id on a stored game replaced by a different real team (not placeholder refresh). */
@@ -423,6 +534,11 @@ export async function syncBowlCatalogSlate(
   }
 
   const gameWriteOps: Array<(batch: WriteBatch) => void> = [];
+  const transactionalGames: Array<{
+    gameRef: DocumentReference;
+    payload: Record<string, unknown>;
+    id: string;
+  }> = [];
   let created = 0;
   let updated = 0;
   let placeholderRefresh = 0;
@@ -440,56 +556,29 @@ export async function syncBowlCatalogSlate(
       created += 1;
     } else {
       const data = stored.data();
-      const patch: Record<string, unknown> = {};
-      const newKickoffMs = kickoffMillis(payload.kickoff);
-      const oldKickoffMs = kickoffMillis(data.kickoff);
-      const openForKickoffUpdate = !gameEffectivelyLocked(weekData, {
-        id,
-        kickoff: data.kickoff,
-        status: data.status,
-      }, now);
-      if (
-        openForKickoffUpdate &&
-        newKickoffMs != null &&
-        oldKickoffMs != null &&
-        newKickoffMs !== oldKickoffMs
-      ) {
-        patch.kickoff = payload.kickoff;
-      } else if (openForKickoffUpdate && oldKickoffMs == null && newKickoffMs != null) {
-        patch.kickoff = payload.kickoff;
+      const preview = buildCatalogGameSyncPatch(weekData, data, payload, id, now);
+      if (Object.keys(preview.patch).length > 0) {
+        transactionalGames.push({ gameRef, payload, id });
       }
-      const openForTeamUpdate = openForCatalogTeamRefresh(weekData, data, id, now);
-      const weekLocked = weekLevelLocked(weekData, now);
-      const teamPatch = teamFieldsRefreshPatch(data, payload, openForTeamUpdate);
-      if (teamPatch) {
-        Object.assign(patch, teamPatch);
-        const wasPending = data.teamsPending === true;
-        const nowPending = teamPatch.teamsPending === true;
-        if (wasPending && !nowPending) placeholderRefresh += 1;
+    }
+  }
 
-        const removed = removedRealTeamIds(data, payload);
-        if (removed.size > 0) {
-          pickClears.push({ gameId: id, removedTeamIds: removed });
-        }
-      }
-      if (openForTeamUpdate) {
-        const spreadPatch = catalogSpreadSyncPatch(data, payload, {
-          fillLockedSpread: weekLocked && openForTeamUpdate,
-        });
-        if (spreadPatch) {
-          Object.assign(patch, spreadPatch);
-        }
-      }
-      if (data.status !== "final" && data.status !== "inProgress") {
-        if (typeof payload.liveSpread === "number") {
-          patch.liveSpread = payload.liveSpread;
-          patch.liveSpreadTeamId = payload.liveSpreadTeamId;
-        }
-      }
-      if (Object.keys(patch).length > 0) {
-        gameWriteOps.push((batch) => batch.update(gameRef, patch));
-        updated += 1;
-      }
+  if (gameWriteOps.length > 0) {
+    const gameChunked = new FirestoreChunkedBatch(weekRef.firestore);
+    for (const op of gameWriteOps) {
+      await gameChunked.add(op);
+    }
+    await gameChunked.commit();
+  }
+
+  const db = weekRef.firestore;
+  for (const item of transactionalGames) {
+    const applied = await applyCatalogGameSyncTransaction(db, weekData, item.gameRef, item.payload, item.id, now);
+    if (!applied) continue;
+    updated += 1;
+    if (applied.placeholderRefresh) placeholderRefresh += 1;
+    if (applied.pickClearRemovedTeamIds.size > 0) {
+      pickClears.push({ gameId: item.id, removedTeamIds: applied.pickClearRemovedTeamIds });
     }
   }
 
@@ -509,14 +598,6 @@ export async function syncBowlCatalogSlate(
       }
     }
     await pickChunked.commit();
-  }
-
-  if (gameWriteOps.length > 0) {
-    const gameChunked = new FirestoreChunkedBatch(weekRef.firestore);
-    for (const op of gameWriteOps) {
-      await gameChunked.add(op);
-    }
-    await gameChunked.commit();
   }
 
   const pruned =

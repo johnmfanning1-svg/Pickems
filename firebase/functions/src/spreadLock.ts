@@ -94,37 +94,9 @@ export function hasLockedSpread(game: {
   return (
     typeof game.lockedSpread === "number" &&
     Number.isFinite(game.lockedSpread) &&
-    Math.abs(game.lockedSpread as number) !== 0 &&
     typeof game.lockedSpreadTeamId === "string" &&
     game.lockedSpreadTeamId.length > 0
   );
-}
-
-/** Placeholder league line (`0` magnitude). Commissioner non-zero lines are intentional. */
-export function isUnsetLeagueSpread(game: { spread?: unknown }): boolean {
-  return !(
-    typeof game.spread === "number" &&
-    Number.isFinite(game.spread) &&
-    Math.abs(game.spread) !== 0
-  );
-}
-
-/** Missing lock snapshot or still the placeholder `0` line at lock time. */
-export function isUnsetLockedSpread(game: {
-  lockedSpread?: unknown;
-  lockedSpreadTeamId?: unknown;
-}): boolean {
-  if (game.lockedSpread == null && (game.lockedSpreadTeamId == null || game.lockedSpreadTeamId === "")) {
-    return true;
-  }
-  if (
-    typeof game.lockedSpread === "number" &&
-    Number.isFinite(game.lockedSpread) &&
-    Math.abs(game.lockedSpread) === 0
-  ) {
-    return true;
-  }
-  return false;
 }
 
 /** True when the favorite id is one of the two teams on the slate. */
