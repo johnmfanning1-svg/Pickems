@@ -142,19 +142,56 @@ enum SlateGameDecoding {
         )
     }
 
-    /// Week 0 rows were seeded with an inverted favorite. Repair the league line
-    /// only while this game is still unlocked. Never rewrite a locked line.
+    /// Keep in sync with `catalogLeagueSpreadUnset` in `bowlCatalogSync.ts`.
+    /// Uses the stored Firestore `spreadTeamId` value (missing / empty / placeholder), not decode fallbacks.
+    /// `spread: 0` with a real stored `spreadTeamId` is a commissioner pick'em — not unset.
+    static func leagueSpreadUnset(storedSpreadTeamId: Any?, spread: Double) -> Bool {
+        if storedSpreadTeamId == nil || storedSpreadTeamId is NSNull {
+            return true
+        }
+        let raw = stringValue(storedSpreadTeamId) ?? ""
+        if ShortSlateCap.isPlaceholderTeamId(raw) {
+            return true
+        }
+        if !spread.isFinite {
+            return true
+        }
+        return false
+    }
+
+    /// Fill the league line from ESPN only while the stored line is still unset.
+    /// Never overwrite commissioner lines or pick'em zeros. Locked / non-scheduled games are skipped.
     static func spreadRepair(
         existing: SlateGame,
         espn: SlateGame,
-        spreadLocked: Bool = false
+        spreadLocked: Bool = false,
+        storedSpreadTeamId: Any?
     ) -> (spread: Double, spreadTeamId: String)? {
         guard !spreadLocked else { return nil }
         guard existing.status == .scheduled else { return nil }
+        guard leagueSpreadUnset(storedSpreadTeamId: storedSpreadTeamId, spread: existing.spread) else { return nil }
+        guard espnCatalogFillLine(from: espn) != nil else { return nil }
         if existing.spread == espn.spread && existing.spreadTeamId == espn.spreadTeamId {
             return nil
         }
-        return (espn.spread, espn.spreadTeamId)
+        return (abs(espn.spread), espn.spreadTeamId)
+    }
+
+    /// Mirror `espnCatalogLineFromPayload` — catalog must not impose pick'em `0` from ESPN.
+    private static func espnCatalogFillLine(from espn: SlateGame) -> (spread: Double, spreadTeamId: String)? {
+        if espn.teamsPending == true { return nil }
+        if ShortSlateCap.teamsPendingFromSides(
+            homeTeamId: espn.homeTeamId,
+            homeTeamName: espn.homeTeamName,
+            awayTeamId: espn.awayTeamId,
+            awayTeamName: espn.awayTeamName
+        ) { return nil }
+        guard espn.spread.isFinite, abs(espn.spread) > 0 else { return nil }
+        guard !ShortSlateCap.isPlaceholderTeamId(espn.spreadTeamId) else { return nil }
+        let home = espn.homeTeamId
+        let away = espn.awayTeamId
+        guard espn.spreadTeamId == home || espn.spreadTeamId == away else { return nil }
+        return (abs(espn.spread), espn.spreadTeamId)
     }
 
     /// Market-line movement shown as Current / Closing line. Updates after the graded line is frozen.

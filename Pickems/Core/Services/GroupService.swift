@@ -704,12 +704,13 @@ final class GroupService {
                 .collection("weeks").document(weekId)
             let gamesRef = weekRef.collection("games")
             let existingSnap = try await gamesRef.getDocuments()
-            let existingByEventId: [String: (documentId: String, game: SlateGame)] = Dictionary(
+            let existingByEventId: [String: (documentId: String, game: SlateGame, storedSpreadTeamId: Any?)] = Dictionary(
                 existingSnap.documents.compactMap { doc in
-                    guard let game = SlateGame.fromDocument(id: doc.documentID, data: doc.data()) else {
+                    let data = doc.data()
+                    guard let game = SlateGame.fromDocument(id: doc.documentID, data: data) else {
                         return nil
                     }
-                    return (game.espnEventId, (doc.documentID, game))
+                    return (game.espnEventId, (doc.documentID, game, data["spreadTeamId"]))
                 },
                 uniquingKeysWith: { first, _ in first }
             )
@@ -746,7 +747,8 @@ final class GroupService {
                     let leaguePatch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
                         existing: existing.game,
                         incoming: slate,
-                        spreadLocked: spreadLocked
+                        spreadLocked: spreadLocked,
+                        storedSpreadTeamId: existing.storedSpreadTeamId
                     )
                     let livePatch = BowlCatalogClientSeed.liveSpreadRefreshPatch(
                         existing: existing.game,

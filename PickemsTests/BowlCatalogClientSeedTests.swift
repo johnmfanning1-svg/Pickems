@@ -160,7 +160,7 @@ struct BowlCatalogClientSeedTests {
         #expect(!Set(patch.keys).contains("homeTeamId"))
     }
 
-    @Test func leagueSpreadRefreshPatchOnlyTouchesLeagueSpreadKeys() {
+    @Test func leagueSpreadRefreshPatchOnlyTouchesLeagueSpreadKeysWhenUnset() {
         let kickoff = Date().addingTimeInterval(86_400)
         let existing = SlateGame(
             id: "g1",
@@ -187,9 +187,116 @@ struct BowlCatalogClientSeedTests {
         let patch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
             existing: existing,
             incoming: incoming,
-            spreadLocked: false
+            spreadLocked: false,
+            storedSpreadTeamId: "10"
+        )
+        #expect(patch.isEmpty)
+    }
+
+    @Test func leagueSpreadRefreshPatchFillsUnsetCommissionerLine() {
+        let kickoff = Date().addingTimeInterval(86_400)
+        let existing = SlateGame(
+            id: "g1",
+            espnEventId: "g1",
+            homeTeamId: "10",
+            homeTeamName: "Home",
+            homeTeamAbbreviation: "HOME",
+            homeTeamLogoURL: nil,
+            awayTeamId: "11",
+            awayTeamName: "Away",
+            awayTeamAbbreviation: "AWAY",
+            awayTeamLogoURL: nil,
+            spread: 0,
+            spreadTeamId: "-1",
+            kickoff: kickoff,
+            status: .scheduled,
+            homeScore: nil,
+            awayScore: nil,
+            winnerTeamId: nil
+        )
+        var incoming = existing
+        incoming.spread = 3.5
+        incoming.spreadTeamId = "10"
+        let patch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+            existing: existing,
+            incoming: incoming,
+            spreadLocked: false,
+            storedSpreadTeamId: "-1"
         )
         #expect(Set(patch.keys).isSubset(of: BowlCatalogClientSeed.leagueSpreadPatchKeys))
+        #expect(patch["spread"] as? Double == 3.5)
+        #expect(patch["spreadTeamId"] as? String == "10")
+    }
+
+    @Test func leagueSpreadRefreshPatchWritesNothingWhenSpreadLockedEvenIfUnset() {
+        let kickoff = Date().addingTimeInterval(86_400)
+        let existing = SlateGame(
+            id: "g1",
+            espnEventId: "g1",
+            homeTeamId: "10",
+            homeTeamName: "Home",
+            homeTeamAbbreviation: "HOME",
+            homeTeamLogoURL: nil,
+            awayTeamId: "11",
+            awayTeamName: "Away",
+            awayTeamAbbreviation: "AWAY",
+            awayTeamLogoURL: nil,
+            spread: 0,
+            spreadTeamId: "-1",
+            kickoff: kickoff,
+            status: .scheduled,
+            homeScore: nil,
+            awayScore: nil,
+            winnerTeamId: nil
+        )
+        var incoming = existing
+        incoming.spread = 4
+        incoming.spreadTeamId = "10"
+        let patch = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+            existing: existing,
+            incoming: incoming,
+            spreadLocked: true,
+            storedSpreadTeamId: "-1"
+        )
+        #expect(patch.isEmpty)
+    }
+
+    @Test func commissionerSpreadPreservedWhileLiveSpreadRefreshes() {
+        let kickoff = Date().addingTimeInterval(86_400)
+        let existing = SlateGame(
+            id: "g1",
+            espnEventId: "g1",
+            homeTeamId: "10",
+            homeTeamName: "Home",
+            homeTeamAbbreviation: "HOME",
+            homeTeamLogoURL: nil,
+            awayTeamId: "11",
+            awayTeamName: "Away",
+            awayTeamAbbreviation: "AWAY",
+            awayTeamLogoURL: nil,
+            spread: 3.5,
+            spreadTeamId: "10",
+            liveSpread: 3,
+            liveSpreadTeamId: "10",
+            kickoff: kickoff,
+            status: .scheduled,
+            homeScore: nil,
+            awayScore: nil,
+            winnerTeamId: nil
+        )
+        var incoming = existing
+        incoming.spread = 6.5
+        incoming.spreadTeamId = "11"
+        let league = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
+            existing: existing,
+            incoming: incoming,
+            spreadLocked: false,
+            storedSpreadTeamId: "10"
+        )
+        let live = BowlCatalogClientSeed.liveSpreadRefreshPatch(existing: existing, incoming: incoming)
+        #expect(league.isEmpty)
+        #expect(live["liveSpread"] as? Double == 6.5)
+        #expect(live["liveSpreadTeamId"] as? String == "11")
     }
 
     @Test func mixedSpreadPatchesStaySeparableForRules() {
@@ -223,10 +330,11 @@ struct BowlCatalogClientSeedTests {
         let league = BowlCatalogClientSeed.leagueSpreadRefreshPatch(
             existing: existing,
             incoming: incoming,
-            spreadLocked: false
+            spreadLocked: false,
+            storedSpreadTeamId: "10"
         )
         let live = BowlCatalogClientSeed.liveSpreadRefreshPatch(existing: existing, incoming: incoming)
-        #expect(!league.isEmpty)
+        #expect(league.isEmpty)
         #expect(!live.isEmpty)
         #expect(Set(league.keys).isDisjoint(with: Set(live.keys)))
     }
