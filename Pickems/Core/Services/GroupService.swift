@@ -1419,12 +1419,14 @@ final class GroupService {
         }
 
         if group.commissionerId == userId {
-            guard let successor = group.memberIds.first(where: { $0 != userId }) else {
-                try await dissolveGroupViaCallable(groupId: groupId, forAccountDeletion: false)
-                await applyGroupDissolvedLocally(groupId: groupId)
+            let uniqueOthers = Array(Set(group.memberIds).subtracting([userId]))
+            if let successor = uniqueOthers.first {
+                try await transferCommissioner(groupId: groupId, toUserId: successor)
+            } else {
+                // Duplicate-only memberIds: shrink roster without calling dissolve.
+                try await removeMemberFromGroup(group: group, userId: userId)
                 return
             }
-            try await transferCommissioner(groupId: groupId, toUserId: successor)
         }
 
         guard let updated = groups.first(where: { $0.id == groupId }) else { return }

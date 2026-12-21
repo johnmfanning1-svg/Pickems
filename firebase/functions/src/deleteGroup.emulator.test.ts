@@ -8,6 +8,7 @@ const describeEmulator = emulatorHost ? describe : describe.skip;
 
 describeEmulator("deleteGroupTree (Firestore emulator)", () => {
   const groupId = "emu-delete-group";
+  const otherGroupId = "emu-delete-other-league";
   const weekId = "2026-W3";
   let app: App;
   let db: Firestore;
@@ -67,20 +68,43 @@ describeEmulator("deleteGroupTree (Firestore emulator)", () => {
     await nomRef.collection("vetoVotes").doc("v1").set({ vote: true });
   }
 
+  async function seedOtherLeague() {
+    await db.collection("groups").doc(otherGroupId).set({
+      name: "Untouched League",
+      commissionerId: "other-comm",
+      memberIds: ["other-comm"],
+      inviteCode: "OTHER",
+    });
+  }
+
   it(
     "recursiveDelete leaves no documents under groups/{id}",
     async () => {
-    await seedFullGroupTree();
-    await deleteGroupTree(db, groupId, "EMU1");
+      await seedFullGroupTree();
+      await seedOtherLeague();
+      await deleteGroupTree(db, groupId, "EMU1");
 
-    const groupRef = db.collection("groups").doc(groupId);
-    expect((await groupRef.get()).exists).toBe(false);
+      const groupRef = db.collection("groups").doc(groupId);
+      expect((await groupRef.get()).exists).toBe(false);
 
-    const subcollections = await groupRef.listCollections();
-    expect(subcollections).toHaveLength(0);
+      const subcollections = await groupRef.listCollections();
+      expect(subcollections).toHaveLength(0);
 
-    expect((await db.collection("inviteCodes").doc("EMU1").get()).exists).toBe(false);
-    expect((await db.collection("publicLeagues").doc(groupId).get()).exists).toBe(false);
+      expect((await db.collection("inviteCodes").doc("EMU1").get()).exists).toBe(false);
+      expect((await db.collection("publicLeagues").doc(groupId).get()).exists).toBe(false);
+
+      expect((await db.collection("groups").doc(otherGroupId).get()).exists).toBe(true);
+    },
+    60_000
+  );
+
+  it(
+    "second deleteGroupTree call is a no-op when the league is already gone",
+    async () => {
+      await seedFullGroupTree();
+      await deleteGroupTree(db, groupId, "EMU1");
+      await expect(deleteGroupTree(db, groupId, "EMU1")).resolves.toBeUndefined();
+      expect((await db.collection("groups").doc(groupId).get()).exists).toBe(false);
     },
     60_000
   );

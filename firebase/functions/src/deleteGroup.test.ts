@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { HttpsError } from "firebase-functions/v2/https";
 import { assertDeleteGroupAuthorized, type GroupDeleteDoc } from "./deleteGroupLogic";
-import { loadAndAuthorizeGroupDelete } from "./deleteGroup";
+import { executeDeleteGroupCallable, loadAndAuthorizeGroupDelete } from "./deleteGroup";
 
 const group: GroupDeleteDoc = {
   commissionerId: "comm",
@@ -34,6 +34,19 @@ describe("assertDeleteGroupAuthorized: commissioner deleteGroup", () => {
         assertDeleteGroupAuthorized({ callerUid: "member", group, mode: "commissioner" })
       )
     ).toBe("permission-denied");
+  });
+
+  it("allows a platform admin who is not the commissioner", () => {
+    expect(
+      codeOf(() =>
+        assertDeleteGroupAuthorized({
+          callerUid: "admin-user",
+          group,
+          mode: "commissioner",
+          callerIsAdmin: true,
+        })
+      )
+    ).toBeUndefined();
   });
 
   it("denies when the league is missing", () => {
@@ -82,6 +95,20 @@ describe("assertDeleteGroupAuthorized: sole-member account deletion", () => {
         })
       )
     ).toBe("permission-denied");
+  });
+});
+
+describe("executeDeleteGroupCallable", () => {
+  it("rejects unauthenticated callers", async () => {
+    await expect(
+      executeDeleteGroupCallable({ data: { groupId: "g1" } }, "commissioner")
+    ).rejects.toMatchObject({ code: "unauthenticated" });
+  });
+
+  it("rejects a missing groupId", async () => {
+    await expect(
+      executeDeleteGroupCallable({ auth: { uid: "comm" }, data: {} }, "commissioner")
+    ).rejects.toMatchObject({ code: "invalid-argument" });
   });
 });
 

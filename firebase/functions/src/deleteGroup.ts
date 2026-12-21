@@ -12,7 +12,8 @@ export async function loadAndAuthorizeGroupDelete(
   db: Firestore,
   groupId: string,
   callerUid: string,
-  mode: DeleteGroupAuthMode
+  mode: DeleteGroupAuthMode,
+  callerIsAdmin = false
 ): Promise<{ idempotent: true } | { idempotent: false; inviteCode?: string }> {
   const ref = db.collection("groups").doc(groupId);
   let snap = await ref.get();
@@ -23,6 +24,7 @@ export async function loadAndAuthorizeGroupDelete(
     callerUid,
     group: snap.data() as GroupDeleteDoc,
     mode,
+    callerIsAdmin,
   });
 
   snap = await ref.get();
@@ -30,7 +32,7 @@ export async function loadAndAuthorizeGroupDelete(
     return { idempotent: true };
   }
   const group = snap.data() as GroupDeleteDoc;
-  assertDeleteGroupAuthorized({ callerUid, group, mode });
+  assertDeleteGroupAuthorized({ callerUid, group, mode, callerIsAdmin });
   return { idempotent: false, inviteCode: group.inviteCode };
 }
 
@@ -48,8 +50,14 @@ export async function deleteGroupTree(
   await db.collection("publicLeagues").doc(groupId).delete().catch(() => undefined);
 }
 
-async function runDeleteGroupCallable(
-  request: { auth?: { uid: string }; data?: unknown },
+type DeleteGroupCallableRequest = {
+  auth?: { uid: string; token?: Record<string, unknown> };
+  data?: unknown;
+};
+
+/** Shared callable body — exported for vitest (auth + teardown). */
+export async function executeDeleteGroupCallable(
+  request: DeleteGroupCallableRequest,
   mode: DeleteGroupAuthMode
 ) {
   const auth = request.auth;
@@ -61,9 +69,16 @@ async function runDeleteGroupCallable(
     throw new HttpsError("invalid-argument", "`groupId` is required.");
   }
   const groupId = data.groupId.trim();
+  const callerIsAdmin = auth.token?.admin === true;
   const db = getFirestore();
 
-  const authorized = await loadAndAuthorizeGroupDelete(db, groupId, auth.uid, mode);
+  const authorized = await loadAndAuthorizeGroupDelete(
+    db,
+    groupId,
+    auth.uid,
+    mode,
+    callerIsAdmin
+  );
   if (authorized.idempotent) {
     return { groupId, deleted: true, idempotent: true };
   }
@@ -73,6 +88,7 @@ async function runDeleteGroupCallable(
     groupId,
     callerUid: auth.uid,
     mode,
+    callerIsAdmin,
     idempotent: false,
   });
   return { groupId, deleted: true, idempotent: false };
@@ -80,10 +96,10 @@ async function runDeleteGroupCallable(
 
 /** Commissioner dissolves a league (Admin SDK bypasses started-game delete rules). */
 export const deleteGroup = onCall(async (request) =>
-  runDeleteGroupCallable(request, "commissioner")
+  executeDeleteGroupCallable(request, "commissioner")
 );
 
 /** Sole remaining member dissolves a league during account deletion. */
 export const deleteGroupForAccountDeletion = onCall(async (request) =>
-  runDeleteGroupCallable(request, "soleMemberAccountDeletion")
+  executeDeleteGroupCallable(request, "soleMemberAccountDeletion")
 );

@@ -13,14 +13,15 @@ export function assertDeleteGroupAuthorized(params: {
   callerUid: string;
   group: GroupDeleteDoc | undefined;
   mode: DeleteGroupAuthMode;
+  callerIsAdmin?: boolean;
 }): void {
-  const { callerUid, group, mode } = params;
+  const { callerUid, group, mode, callerIsAdmin = false } = params;
   if (!group) {
     throw new HttpsError("not-found", "League not found.");
   }
   const memberIds = group.memberIds ?? [];
   if (mode === "commissioner") {
-    if (group.commissionerId !== callerUid) {
+    if (group.commissionerId !== callerUid && !callerIsAdmin) {
       throw new HttpsError("permission-denied", "Only the commissioner can delete this league.");
     }
     return;
