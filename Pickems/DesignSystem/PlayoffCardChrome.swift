@@ -55,7 +55,12 @@ struct PlayoffCardChrome<Content: View>: View {
                     lineWidth: 2
                 )
         }
-        .shadow(color: PlayoffChrome.cardShadow(hostAppearance: hostAppearance, completed: isCompleted))
+        .shadow(
+            color: PlayoffChrome.cardShadow(hostAppearance: hostAppearance, completed: isCompleted),
+            radius: hostAppearance == .light ? 9 : 14,
+            x: 0,
+            y: hostAppearance == .light ? 3 : 0
+        )
     }
 
     private var trimmedEventNote: String? {
