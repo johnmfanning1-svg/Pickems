@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 @testable import Pickems
 
@@ -12,11 +13,13 @@ enum PlayoffSnapshotLuminance {
 
     /// Contrast ratio using foreground relative luminance vs gamma-encoded background sample.
     static func contrastRatio(foreground: ColorContrast.RGB, backgroundLuminance: CGFloat) -> CGFloat {
-        let background = min(1, max(0, backgroundLuminance))
-        let foregroundLuminance = foreground.luminance
-        let lighter = max(foregroundLuminance, background)
-        let darker = min(foregroundLuminance, background)
-        return CGFloat((lighter + 0.05) / (darker + 0.05))
+        let peak = min(1, max(0, backgroundLuminance))
+        let background = ColorContrast.RGB(r: Double(peak), g: Double(peak), b: Double(peak))
+        return contrastRatio(foreground: foreground, background: background)
+    }
+
+    static func contrastRatio(foreground: ColorContrast.RGB, background: ColorContrast.RGB) -> CGFloat {
+        CGFloat(ColorContrast.contrastRatio(foreground, background))
     }
 }
 
@@ -53,7 +56,7 @@ extension UIImage {
     /// Diagnostic: luminance-filtered peak (not used for pass/fail — avoids circular band exclusion).
     func peakBackgroundLuminanceFiltered(
         in normalizedRect: CGRect,
-        surfaceLuminanceCap: CGFloat = PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
+        surfaceLuminanceCap: CGFloat = 0.96
     ) -> CGFloat {
         let surface = rasterSnapshot(in: normalizedRect).luminances.filter { $0 <= surfaceLuminanceCap }
         return surface.max() ?? 1
@@ -62,6 +65,37 @@ extension UIImage {
     /// Legacy cutoff kept for diagnostics only (included antialiased white labels as “background”).
     func peakBackgroundLuminanceLegacyGlyphCutoff(in normalizedRect: CGRect, textCutoff: CGFloat = 0.82) -> CGFloat {
         rasterSnapshot(in: normalizedRect).luminances.filter { $0 < textCutoff }.max() ?? 0
+    }
+
+    /// Darkest pixel in `normalizedRect` (ink-hidden contrast sampling for light cards).
+    func darkestPixel(in normalizedRect: CGRect) -> PlayoffSnapshotPixelSample? {
+        let snapshot = rasterSnapshot(in: normalizedRect)
+        var best: (index: Int, luma: CGFloat)?
+        for (offset, luma) in snapshot.luminances.enumerated() {
+            if best == nil || luma < best!.luma {
+                best = (offset, luma)
+            }
+        }
+        return best.map { samplePixel(snapshot: snapshot, index: $0.index, luma: $0.luma) }
+    }
+
+    /// Background sample for WCAG contrast: min luma (light host) or max luma (dark host).
+    func contrastBackgroundRGB(in normalizedRect: CGRect, hostScheme: ColorScheme) -> ColorContrast.RGB {
+        let sample = hostScheme == .light
+            ? darkestPixel(in: normalizedRect)
+            : brightestPixel(in: normalizedRect)
+        guard let sample else {
+            return hostScheme == .light
+                ? ColorContrast.RGB(r: 1, g: 1, b: 1)
+                : ColorContrast.RGB(r: 0, g: 0, b: 0)
+        }
+        return ColorContrast.RGB(r: Double(sample.red), g: Double(sample.green), b: Double(sample.blue))
+    }
+
+    func contrastBackgroundLuminance(in normalizedRect: CGRect, hostScheme: ColorScheme) -> CGFloat {
+        hostScheme == .light
+            ? (darkestPixel(in: normalizedRect)?.luminance ?? 1)
+            : peakLuminance(in: normalizedRect)
     }
 
     /// Brightest pixel in `normalizedRect`, optionally capped at `maxLuminance`.
@@ -75,16 +109,20 @@ extension UIImage {
             }
         }
         guard let best else { return nil }
+        return samplePixel(snapshot: snapshot, index: best.index, luma: best.luma)
+    }
+
+    private func samplePixel(snapshot: RasterSnapshot, index: Int, luma: CGFloat) -> PlayoffSnapshotPixelSample {
         let rgba = snapshot.rgba
-        let base = best.index * 4
+        let base = index * 4
         let r = CGFloat(rgba[base]) / 255
         let g = CGFloat(rgba[base + 1]) / 255
         let b = CGFloat(rgba[base + 2]) / 255
-        let px = snapshot.pixelCoordinate(forLinearIndex: best.index)
+        let px = snapshot.pixelCoordinate(forLinearIndex: index)
         let normX = (CGFloat(px.x) + 0.5) / CGFloat(snapshot.fullPixelWidth)
         let normY = (CGFloat(px.y) + 0.5) / CGFloat(snapshot.fullPixelHeight)
         return PlayoffSnapshotPixelSample(
-            luminance: best.luma,
+            luminance: luma,
             normalizedCenter: CGPoint(x: normX, y: normY),
             red: r,
             green: g,
@@ -95,7 +133,7 @@ extension UIImage {
     /// Largest absolute luminance delta between adjacent glass pixels (ignores text / pick edges).
     func maxAdjacentLuminanceStep(
         in normalizedRect: CGRect,
-        surfaceRange: ClosedRange<CGFloat> = PlayoffCFPSheenContrastRects.maskEdgeSurfaceLuminanceRange
+        surfaceRange: ClosedRange<CGFloat> = 0.015...0.38
     ) -> CGFloat {
         let snapshot = rasterSnapshot(in: normalizedRect)
         let width = snapshot.sampleWidth

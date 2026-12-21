@@ -10,6 +10,7 @@ struct LockedSpreadLabel: View {
     var font: Font = .caption2.weight(.semibold)
     var lockedColor: Color = PickemsColors.textSecondary
     var lockedPillTitle: String = "Locked"
+    var lockedPillColor: Color?
     var pillStrokeOpacity: CGFloat = 0.55
     @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
 
@@ -67,9 +68,10 @@ struct LockedSpreadLabel: View {
     }
 
     private func lockedPill(inkHidden: Bool) -> some View {
-        Text(lockedPillTitle)
+        let pillInk = lockedPillColor ?? lockedColor
+        return Text(lockedPillTitle)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(inkHidden ? Color.clear : lockedColor)
+            .foregroundStyle(inkHidden ? Color.clear : pillInk)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .overlay(

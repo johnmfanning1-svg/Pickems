@@ -8,18 +8,22 @@ enum PlayoffPickAccent {
 
     private static let defaultAccent = PickemsSurfaces.dark.accent
 
-    static func resolved(forTeamId teamId: String, glassCompleted: Bool = false) -> Color {
-        resolvedRGB(forTeamId: teamId, glassCompleted: glassCompleted).color
-    }
-
-    static func resolvedRGB(forTeamId teamId: String, glassCompleted: Bool = false) -> ColorContrast.RGB {
+    static func resolvedRGB(
+        forTeamId teamId: String,
+        glassCompleted: Bool = false,
+        hostAppearance: ColorScheme = .dark
+    ) -> ColorContrast.RGB {
         guard !teamId.isEmpty, let team = TeamThemeCatalog.team(id: teamId) else {
             return defaultAccent
         }
         let primary = ColorContrast.RGB.from(hex: team.primaryHex)
         let secondary = ColorContrast.RGB.from(hex: team.secondaryHex)
-        let background = PlayoffChrome.glassLightestInk(completed: glassCompleted)
+        let background = PlayoffChrome.glassLightestInk(completed: glassCompleted, hostAppearance: hostAppearance)
         return resolvedRGB(primary: primary, secondary: secondary, onGlass: background)
+    }
+
+    static func resolved(forTeamId teamId: String, glassCompleted: Bool = false, hostAppearance: ColorScheme = .dark) -> Color {
+        resolvedRGB(forTeamId: teamId, glassCompleted: glassCompleted, hostAppearance: hostAppearance).color
     }
 
     static func resolvedRGB(primary: ColorContrast.RGB?, secondary: ColorContrast.RGB?) -> ColorContrast.RGB {

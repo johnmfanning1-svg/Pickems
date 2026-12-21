@@ -84,9 +84,6 @@ enum PlayoffFinalCardRenderer {
         .pickemsScreenBackground()
         .environment(\.colorScheme, colorScheme)
         .environment(\.playoffContrastMeasurementHidesLabelText, opts.hidesLabelText)
-        .environment(\.playoffSheenSuppressedForMeasurement, opts.sheenDisabled)
-        .environment(\.playoffSheenLegacyNegativeControl, opts.legacyNegativeControlSheen)
-        .environment(\.playoffSheenMeasurementPhase, opts.sheenPhase)
         .preferredColorScheme(colorScheme)
         .frame(width: width)
         return ShareCardRenderer.render(

@@ -68,6 +68,7 @@ set -e
 # TBD bowl rows + placeholder rank guards (#243) adds 4 tests.
 # Collapsible kickoff-day section headers adds 7 tests.
 # Playoff final CFP card dense layout snapshot tests (#253 follow-up) add 2 tests.
+# CFP team-color split redesign: removed 16 sheen tests, added 12 contrast/deco tests.
 MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1134}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"

@@ -64,7 +64,6 @@ struct PicksView: View {
             gamesSignature: "\(picksExpanded)-\(appState.pickService.slateGames.map(\.id).joined(separator: ","))"
         ))
         .pickemsScreenBackground()
-        .playoffSheenPhasePublisher()
         .navigationTitle(kind == .selections ? "Selections" : "Pickems")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

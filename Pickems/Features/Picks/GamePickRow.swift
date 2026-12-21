@@ -27,6 +27,7 @@ struct GamePickRow: View {
     var winResultTitle: String = "Covered"
     let onSelect: (String) -> Void
     @Environment(\.themePalette) private var theme
+    @Environment(\.colorScheme) private var hostAppearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
     @State private var watching = false
@@ -68,6 +69,10 @@ struct GamePickRow: View {
         isPlayoffGame && displayedStatus == .final
     }
 
+    private var playoffInk: PlayoffChrome.PlayoffInkTokens {
+        PlayoffChrome.ink(hostAppearance: hostAppearance)
+    }
+
     /// Regular cards dim when locked; playoff rows keep foreground at full opacity.
     private var dimsComfortableRowWhenDisabled: Bool {
         isDisabled && !isPlayoffGame
@@ -81,7 +86,13 @@ struct GamePickRow: View {
     var body: some View {
         Group {
             if isPlayoffGame {
-                PlayoffCardChrome(eventNote: game.eventNote, isCompleted: isPlayoffCompleted) {
+                PlayoffCardChrome(
+                    eventNote: game.eventNote,
+                    isCompleted: isPlayoffCompleted,
+                    awayTeamId: game.awayTeamId,
+                    homeTeamId: game.homeTeamId,
+                    winnerTeamId: game.winnerTeamId
+                ) {
                     pickRowContent
                 }
             } else {
@@ -164,13 +175,17 @@ struct GamePickRow: View {
                 .foregroundStyle(
                     inkHidden
                         ? Color.clear
-                        : (isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary)
+                        : (isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textSecondary)
                 )
             if let scoreColumn {
                 if !scoreColumn.score.isEmpty {
                     Text(scoreColumn.score)
                         .font(.title3.weight(.bold).monospacedDigit())
-                        .foregroundStyle(inkHidden ? Color.clear : PickemsColors.textPrimary)
+                        .foregroundStyle(
+                            inkHidden
+                                ? Color.clear
+                                : (isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textPrimary)
+                        )
                         .fixedSize()
                 }
                 Text(scoreColumn.caption)
@@ -180,9 +195,20 @@ struct GamePickRow: View {
                             ? Color.clear
                             : (scoreColumn.captionIsLive
                                 ? (isPlayoffGame
-                                    ? PlayoffChrome.liveQuarterCaptionColor(completed: isPlayoffCompleted)
+                                    ? PlayoffChrome.liveQuarterCaptionColor(
+                                        awayTeamId: game.awayTeamId,
+                                        homeTeamId: game.homeTeamId,
+                                        winnerTeamId: game.winnerTeamId,
+                                        isFinal: isPlayoffCompleted,
+                                        hostAppearance: hostAppearance,
+                                        glassCompleted: isPlayoffCompleted
+                                    )
                                     : PickemsColors.warning)
-                                : PickemsColors.textSecondary)
+                                : (isPlayoffGame && isPlayoffCompleted
+                                    ? playoffInk.textPrimary.color
+                                    : (isPlayoffGame
+                                        ? playoffInk.textSecondary.color
+                                        : PickemsColors.textSecondary)))
                     )
             }
         }
@@ -197,7 +223,7 @@ struct GamePickRow: View {
                 .foregroundStyle(
                     hidesLabelTextForContrast
                         ? Color.clear
-                        : (isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary)
+                        : (isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textSecondary)
                 )
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -211,11 +237,10 @@ struct GamePickRow: View {
                     isLocked: true,
                     isFinal: displayedStatus == .final,
                     font: .caption.weight(.semibold),
-                    lockedColor: isPlayoffGame ? PickemsColors.textPrimary : PickemsColors.textSecondary,
+                    lockedColor: isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textSecondary,
                     lockedPillTitle: "Line locked",
-                    pillStrokeOpacity: isPlayoffGame
-                        ? PlayoffChrome.lockedSpreadPillStrokeOpacity
-                        : 0.55
+                    lockedPillColor: isPlayoffGame ? playoffInk.pillText.color : nil,
+                    pillStrokeOpacity: isPlayoffGame ? playoffInk.pillStrokeOpacity : 0.55
                 )
                 .multilineTextAlignment(.trailing)
             }
@@ -229,7 +254,11 @@ struct GamePickRow: View {
             systemImage: resultSymbol(result)
         )
         .font(.caption.weight(.semibold))
-        .foregroundStyle(GamePickRowPresentation.pickResultTone(result).color)
+        .foregroundStyle(
+            isPlayoffGame && result == .win
+                ? playoffInk.covered.color
+                : GamePickRowPresentation.pickResultTone(result).color
+        )
         .symbolEffect(.bounce, value: reduceMotion ? 0 : bounceToken)
     }
 
@@ -284,13 +313,21 @@ struct GamePickRow: View {
 
     private func pickAccent(for teamId: String) -> Color {
         isPlayoffGame
-            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isPlayoffCompleted)
+            ? PlayoffPickAccent.resolved(
+                forTeamId: teamId,
+                glassCompleted: isPlayoffCompleted,
+                hostAppearance: hostAppearance
+            )
             : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
-        let rgb = PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isPlayoffCompleted)
+        let rgb = PlayoffPickAccent.resolvedRGB(
+            forTeamId: teamId,
+            glassCompleted: isPlayoffCompleted,
+            hostAppearance: hostAppearance
+        )
         return ColorContrast.onAccent(for: rgb).color
     }
 
@@ -350,7 +387,9 @@ struct GamePickRow: View {
             .foregroundStyle(
                 inkHidden
                     ? Color.clear
-                    : (playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
+                    : (playoffLockedPickControls || isPlayoffGame
+                        ? PlayoffChrome.teamNameInk(hostAppearance: hostAppearance)
+                        : PickemsColors.textPrimary)
             )
             .padding(.vertical, PickemsSpacing.xs)
             .padding(.horizontal, 6)

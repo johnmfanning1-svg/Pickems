@@ -15,13 +15,20 @@ enum PlayoffSealLayout {
 /// Original V2 playoff mark: upright football with laces inside a gold ring (not an official CFP asset).
 struct PlayoffSeal: View {
     var size: CGFloat = 34
+    var lightFill: Bool = false
 
     private var scale: CGFloat { size / PlayoffSealLayout.viewBox }
+
+    private var innerFill: Color {
+        lightFill
+            ? Color(red: 255 / 255, green: 252 / 255, blue: 244 / 255)
+            : Color(red: 0.067, green: 0.067, blue: 0.078)
+    }
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color(red: 0.067, green: 0.067, blue: 0.078))
+                .fill(innerFill)
                 .overlay {
                     Circle()
                         .strokeBorder(goldGradient, lineWidth: 3.2 * scale)

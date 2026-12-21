@@ -78,6 +78,7 @@ struct GamePickRowDense: View {
     let onSelect: (String) -> Void
 
     @Environment(\.themePalette) private var theme
+    @Environment(\.colorScheme) private var hostAppearance
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var watching = false
@@ -200,7 +201,15 @@ struct GamePickRowDense: View {
             }
             row
         }
-        .modifier(PlayoffDenseRowChrome(isPlayoff: isPlayoffGame, isCompleted: isFinal))
+        .modifier(
+            PlayoffDenseRowChrome(
+                isPlayoff: isPlayoffGame,
+                isCompleted: isFinal,
+                awayTeamId: game.awayTeamId,
+                homeTeamId: game.homeTeamId,
+                winnerTeamId: game.winnerTeamId
+            )
+        )
     }
 
     private var singleLine: some View {
@@ -267,14 +276,22 @@ struct GamePickRowDense: View {
 
     private func pickAccent(for teamId: String) -> Color {
         isPlayoffGame
-            ? PlayoffPickAccent.resolved(forTeamId: teamId, glassCompleted: isFinal)
+            ? PlayoffPickAccent.resolved(
+                forTeamId: teamId,
+                glassCompleted: isFinal,
+                hostAppearance: hostAppearance
+            )
             : theme.accent
     }
 
     private func checkmarkFill(for teamId: String) -> Color {
         guard isPlayoffGame else { return theme.accent }
         return ColorContrast.onAccent(
-            for: PlayoffPickAccent.resolvedRGB(forTeamId: teamId, glassCompleted: isFinal)
+            for: PlayoffPickAccent.resolvedRGB(
+                forTeamId: teamId,
+                glassCompleted: isFinal,
+                hostAppearance: hostAppearance
+            )
         ).color
     }
 
@@ -339,7 +356,11 @@ struct GamePickRowDense: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 8)
                 .frame(minHeight: 44)
-                .foregroundStyle(playoffLockedPickControls ? PlayoffChrome.teamNameInk : PickemsColors.textPrimary)
+                .foregroundStyle(
+                    playoffLockedPickControls || isPlayoffGame
+                        ? PlayoffChrome.teamNameInk(hostAppearance: hostAppearance)
+                        : PickemsColors.textPrimary
+                )
                 .background(
                     isSelected
                         ? accent.opacity(isPlayoffGame ? PlayoffChrome.pickFillOpacity : 0.22)

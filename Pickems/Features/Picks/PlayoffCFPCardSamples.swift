@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// Representative CFP rows for sheen evidence exports (live / upcoming / final).
+/// Representative CFP rows for contrast evidence exports (live / upcoming / final).
 enum PlayoffCFPCardSamples {
     static let kickoff = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 17)) ?? Date()
 
@@ -81,5 +81,57 @@ enum PlayoffCFPCardSamples {
 
     static let finalIUByu = PlayoffFinalCardFixture.game
     static let finalIUByuCard = PlayoffFinalCardFixture.liveCard
+
+    static let finalMiamiUtahKickoff = kickoff.addingTimeInterval(172_800)
+
+    static let finalMiamiUtah = SlateGame(
+        id: "cfp-final-mia-utah",
+        espnEventId: "cfp-final-mia-utah",
+        homeTeamId: "254",
+        homeTeamName: "Utah",
+        homeTeamAbbreviation: "UTAH",
+        homeTeamLogoURL: nil,
+        awayTeamId: "2390",
+        awayTeamName: "Miami",
+        awayTeamAbbreviation: "MIA",
+        awayTeamLogoURL: nil,
+        spread: 1.5,
+        spreadTeamId: "2390",
+        kickoff: finalMiamiUtahKickoff,
+        status: .final,
+        homeScore: 24,
+        awayScore: 31,
+        winnerTeamId: "2390",
+        isNeutralSite: true,
+        isPlayoff: true,
+        playoffRound: "quarterfinal",
+        eventNote: "College Football Playoff Quarterfinal at the Vrbo Fiesta Bowl"
+    )
+
+    static let finalMiamiUtahCard = ESPNLiveGameCard(
+        id: finalMiamiUtah.id,
+        espnEventId: finalMiamiUtah.espnEventId,
+        awayTeamId: finalMiamiUtah.awayTeamId,
+        awayTeamName: finalMiamiUtah.awayTeamName,
+        awayTeamAbbreviation: finalMiamiUtah.awayTeamAbbreviation,
+        awayTeamLogoURL: nil,
+        homeTeamId: finalMiamiUtah.homeTeamId,
+        homeTeamName: finalMiamiUtah.homeTeamName,
+        homeTeamAbbreviation: finalMiamiUtah.homeTeamAbbreviation,
+        homeTeamLogoURL: nil,
+        awayScore: 31,
+        homeScore: 24,
+        spreadLabel: finalMiamiUtah.favoriteSpreadDisplay,
+        status: .final,
+        statusDetail: "Final",
+        kickoff: finalMiamiUtahKickoff,
+        isSlateGame: true,
+        homeCuratedRank: 2,
+        awayCuratedRank: 7,
+        homeConferenceId: nil,
+        awayConferenceId: nil,
+        userPickTeamAbbreviation: "MIA",
+        pickResult: .win
+    )
 }
 #endif
