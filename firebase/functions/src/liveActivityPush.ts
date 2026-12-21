@@ -2,10 +2,11 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { logger } from "firebase-functions";
 import {
-  isStaleLiveActivityTokenError,
   LIVE_ACTIVITY_FIELDS,
   liveActivityKey,
+  normalizeLiveActivityPushToken,
   planLiveActivityPushes,
+  shouldClearLiveActivitySubscription,
   type LiveActivityPickSource,
 } from "./liveActivityContent";
 import { membersOnRoster, type MemberDoc, type PickDoc, type PickMode, type SlateGameDoc } from "./scoring";
@@ -35,7 +36,7 @@ export async function pushLiveActivityUpdates(input: {
   const subscriptions = subsSnap.docs.flatMap((doc) => {
     const data = doc.data();
     const fcmToken = text(data.fcmToken);
-    const liveActivityToken = text(data[LIVE_ACTIVITY_FIELDS.token]);
+    const liveActivityToken = normalizeLiveActivityPushToken(text(data[LIVE_ACTIVITY_FIELDS.token]));
     if (!fcmToken || !liveActivityToken) return [];
     return [{ userId: doc.id, fcmToken, liveActivityToken }];
   });
@@ -93,7 +94,7 @@ export async function pushLiveActivityUpdates(input: {
         event: plan.event,
         code: codeOf(err),
       });
-      if (!isStaleLiveActivityTokenError(err)) continue;
+      if (!shouldClearLiveActivitySubscription(err)) continue;
       try {
         await db.collection("users").doc(plan.userId).set(
           {

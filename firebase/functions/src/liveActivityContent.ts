@@ -25,6 +25,21 @@ export const MAX_LIVE_ACTIVITY_PICKS = 3;
 export const LIVE_ACTIVITY_STALE_SECONDS = 20 * 60;
 export const LIVE_ACTIVITY_DISMISS_SECONDS = 3 * 60 * 60;
 
+/** Main app bundle id — keep in sync with `PRODUCT_BUNDLE_IDENTIFIER` in Pickems.xcodeproj. */
+export const LIVE_ACTIVITY_IOS_BUNDLE_ID = "FannypackInc.Pickems";
+
+const LIVE_ACTIVITY_PUSH_TOKEN = /^[0-9a-f]+$/i;
+
+const PICK_PHASES = new Set<LiveActivityPickPayload["phase"]>(["live", "upcoming", "final"]);
+const PICK_RESULTS = new Set<LiveActivityPickPayload["result"]>([
+  "pending",
+  "covering",
+  "trailing",
+  "won",
+  "lost",
+  "push",
+]);
+
 export const LIVE_ACTIVITY_FIELDS = {
   token: "liveActivityToken",
   groupId: "liveActivityGroupId",
@@ -34,6 +49,19 @@ export const LIVE_ACTIVITY_FIELDS = {
 
 export function liveActivityKey(groupId: string, weekId: string): string {
   return `${groupId}|${weekId}`;
+}
+
+export function liveActivityApnsTopic(bundleId: string = LIVE_ACTIVITY_IOS_BUNDLE_ID): string {
+  const trimmed = bundleId.trim();
+  return `${trimmed}.push-type.liveactivity`;
+}
+
+export function normalizeLiveActivityPushToken(token: string): string | null {
+  const trimmed = token.trim();
+  if (!trimmed || trimmed.length < 32 || trimmed.length > 256 || !LIVE_ACTIVITY_PUSH_TOKEN.test(trimmed)) {
+    return null;
+  }
+  return trimmed.toLowerCase();
 }
 
 export interface LiveActivityPickPayload {
@@ -186,7 +214,7 @@ export function planLiveActivityPushes(input: {
   const plans: PlannedLiveActivityPush[] = [];
   for (const subscription of input.subscriptions) {
     const fcmToken = subscription.fcmToken.trim();
-    const liveActivityToken = subscription.liveActivityToken.trim();
+    const liveActivityToken = normalizeLiveActivityPushToken(subscription.liveActivityToken);
     if (!fcmToken || !liveActivityToken) continue;
     const record = records.get(subscription.userId);
     if (!record) continue;
@@ -205,20 +233,57 @@ export function planLiveActivityPushes(input: {
       updatedAt: nowSec,
     });
     const event = input.dismiss ? "end" : "update";
+    const message = liveActivityMessage({
+      fcmToken,
+      liveActivityToken,
+      event,
+      contentState,
+      nowSec,
+    });
+    if (!message) continue;
     plans.push({
       userId: subscription.userId,
       event,
       pickCount: contentState.picks.length,
-      message: liveActivityMessage({
-        fcmToken,
-        liveActivityToken,
-        event,
-        contentState,
-        nowSec,
-      }),
+      message,
     });
   }
   return plans;
+}
+
+export function sanitizeLiveActivityContentState(
+  state: LiveActivityContentState
+): LiveActivityContentState | null {
+  const weeklyWins = finiteInt(state.weeklyWins, { min: 0 });
+  const weeklyLosses = finiteInt(state.weeklyLosses, { min: 0 });
+  const weeklyPushes = finiteInt(state.weeklyPushes, { min: 0 });
+  const updatedAt = finiteInt(state.updatedAt, { min: 0 });
+  const contentVersion = finiteInt(state.contentVersion, { min: 0 });
+  if (weeklyWins == null || weeklyLosses == null || weeklyPushes == null) return null;
+  if (updatedAt == null || contentVersion == null) return null;
+
+  const showRank = weeklyWins + weeklyLosses > 0;
+  const rankRaw = finiteInt(state.rank, { min: 1 });
+  const rank = showRank && rankRaw != null ? rankRaw : undefined;
+  const rankTied = rank != null && state.rankTied === true;
+
+  const picks: LiveActivityPickPayload[] = [];
+  for (const pick of state.picks) {
+    const sanitized = sanitizeLiveActivityPick(pick);
+    if (sanitized) picks.push(sanitized);
+  }
+
+  const sanitized: LiveActivityContentState = {
+    weeklyWins,
+    weeklyLosses,
+    weeklyPushes,
+    rankTied,
+    picks: picks.slice(0, MAX_LIVE_ACTIVITY_PICKS),
+    updatedAt,
+    contentVersion,
+  };
+  if (rank != null) sanitized.rank = rank;
+  return sanitized;
 }
 
 export function liveActivityMessage(input: {
@@ -227,24 +292,31 @@ export function liveActivityMessage(input: {
   event: "update" | "end";
   contentState: LiveActivityContentState;
   nowSec: number;
-}): Message {
+}): Message | null {
+  const fcmToken = input.fcmToken.trim();
+  const liveActivityToken = normalizeLiveActivityPushToken(input.liveActivityToken);
+  const nowSec = finiteInt(input.nowSec, { min: 0 });
+  const contentState = sanitizeLiveActivityContentState(input.contentState);
+  if (!fcmToken || !liveActivityToken || nowSec == null || !contentState) return null;
+
   const aps: Aps = {
-    timestamp: input.nowSec,
+    timestamp: nowSec,
     event: input.event,
   };
-  aps["content-state"] = input.contentState;
+  aps["content-state"] = contentState;
   if (input.event === "end") {
-    aps["dismissal-date"] = input.nowSec + LIVE_ACTIVITY_DISMISS_SECONDS;
+    aps["dismissal-date"] = nowSec + LIVE_ACTIVITY_DISMISS_SECONDS;
   } else {
-    aps["stale-date"] = input.nowSec + LIVE_ACTIVITY_STALE_SECONDS;
+    aps["stale-date"] = nowSec + LIVE_ACTIVITY_STALE_SECONDS;
   }
   return {
-    token: input.fcmToken,
+    token: fcmToken,
     apns: {
-      liveActivityToken: input.liveActivityToken,
+      liveActivityToken,
       headers: {
         "apns-priority": "10",
         "apns-push-type": "liveactivity",
+        "apns-topic": liveActivityApnsTopic(),
       },
       payload: { aps },
     },
@@ -261,6 +333,14 @@ export function isStaleLiveActivityTokenError(err: unknown): boolean {
     return false;
   }
   return /BadDeviceToken|DeviceTokenNotForTopic|Unregistered|ExpiredToken/i.test(errorText(err));
+}
+
+/** Drop stored Live Activity fields when APNs/FCM says the activity token is no longer valid. */
+export function shouldClearLiveActivitySubscription(err: unknown): boolean {
+  if (isStaleLiveActivityTokenError(err)) return true;
+  if (errorCode(err) !== "messaging/invalid-argument") return false;
+  const text = errorText(err).toLowerCase();
+  return /live.activity|live_activity|activity.token|push.type.liveactivity|baddevicetoken/.test(text);
 }
 
 export function pickedChangedGame(
@@ -337,12 +417,63 @@ function pickRow(candidate: Candidate, pickMode: PickMode): LiveActivityPickPayl
     kickoffUnix: (kickoffMillis(game.kickoff) ?? 0) / 1000,
   };
   if (ready) {
-    const pickedScore = pickedIsHome ? game.homeScore : game.awayScore;
-    const opponentScore = pickedIsHome ? game.awayScore : game.homeScore;
+    const pickedScore = finiteInt(pickedIsHome ? game.homeScore : game.awayScore, { min: 0 });
+    const opponentScore = finiteInt(pickedIsHome ? game.awayScore : game.homeScore, { min: 0 });
     if (pickedScore != null) row.pickedScore = pickedScore;
     if (opponentScore != null) row.opponentScore = opponentScore;
   }
   return row;
+}
+
+function sanitizeLiveActivityPick(pick: LiveActivityPickPayload): LiveActivityPickPayload | null {
+  const gameId = nonEmptyString(pick.gameId);
+  const picked = nonEmptyString(pick.picked);
+  const opponent = nonEmptyString(pick.opponent);
+  const resultLabel = nonEmptyString(pick.resultLabel);
+  const kickoffUnix = finiteNumber(pick.kickoffUnix);
+  const phase = PICK_PHASES.has(pick.phase) ? pick.phase : null;
+  const result = PICK_RESULTS.has(pick.result) ? pick.result : null;
+  if (!gameId || !picked || !opponent || !resultLabel || kickoffUnix == null || !phase || !result) {
+    return null;
+  }
+  const row: LiveActivityPickPayload = {
+    gameId,
+    picked,
+    opponent,
+    phase,
+    result,
+    resultLabel,
+    kickoffUnix,
+  };
+  const pickedScore = finiteInt(pick.pickedScore, { min: 0 });
+  const opponentScore = finiteInt(pick.opponentScore, { min: 0 });
+  if (pickedScore != null) row.pickedScore = pickedScore;
+  if (opponentScore != null) row.opponentScore = opponentScore;
+  return row;
+}
+
+function finiteNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function finiteInt(value: unknown, options?: { min?: number; max?: number }): number | null {
+  const num = finiteNumber(value);
+  if (num == null) return null;
+  const rounded = Math.round(num);
+  if (options?.min != null && rounded < options.min) return null;
+  if (options?.max != null && rounded > options.max) return null;
+  return rounded;
+}
+
+function nonEmptyString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
 }
 
 function grade(
