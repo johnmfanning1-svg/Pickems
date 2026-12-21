@@ -90,7 +90,7 @@ struct PlayoffScopePickerTests {
 }
 
 private enum PlayoffScopeFilterSamples {
-    static func game(id: String, kickoff: Date, isPlayoff: Bool) -> SlateGame {
+    static func game(id: String, kickoff: Date, isPlayoff: Bool? = nil) -> SlateGame {
         SlateGame(
             id: id,
             espnEventId: id,
