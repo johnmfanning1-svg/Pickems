@@ -14,7 +14,6 @@ import {
   planLiveActivityPushes,
   sanitizeLiveActivityContentState,
   scoreLiveActivityBoard,
-  shouldClearLiveActivitySubscription,
   type LiveActivityContentState,
 } from "./liveActivityContent";
 import type { SlateGameDoc } from "./scoring";
@@ -212,7 +211,9 @@ describe("live activity push plan", () => {
     expect(plans[0].message.apns?.liveActivityToken).toBe(actToken("ada"));
     expect(plans[0].message.notification).toBeUndefined();
     expect(plans[0].message.apns?.headers?.["apns-push-type"]).toBe("liveactivity");
-    expect(plans[0].message.apns?.headers?.["apns-topic"]).toBe(liveActivityApnsTopic());
+    expect(plans[0].message.apns?.headers?.["apns-topic"]).toBe(
+      "FannypackInc.Pickems.push-type.liveactivity"
+    );
     const aps = plans[0].message.apns?.payload?.aps as Aps & Record<string, unknown>;
     expect(aps.event).toBe("update");
     expect(aps.timestamp).toBe(NOW / 1000);
@@ -268,14 +269,32 @@ describe("isStaleLiveActivityTokenError", () => {
   });
 });
 
+const SWIFT_CONTENT_STATE_KEYS = [
+  "weeklyWins",
+  "weeklyLosses",
+  "weeklyPushes",
+  "rankTied",
+  "picks",
+  "updatedAt",
+  "contentVersion",
+] as const;
+
 describe("live activity FCM payload", () => {
   it("builds the Live Activity apns-topic from the iOS bundle id", () => {
-    expect(liveActivityApnsTopic()).toBe(`${LIVE_ACTIVITY_IOS_BUNDLE_ID}.push-type.liveactivity`);
+    expect(liveActivityApnsTopic()).toBe("FannypackInc.Pickems.push-type.liveactivity");
+    expect(LIVE_ACTIVITY_IOS_BUNDLE_ID).toBe("FannypackInc.Pickems");
   });
 
   it("rejects activity tokens that are not hex", () => {
     expect(normalizeLiveActivityPushToken("act-ada")).toBeNull();
     expect(normalizeLiveActivityPushToken(actToken("ok"))).toHaveLength(64);
+  });
+
+  it("accepts uppercase hex and 160-character activity tokens", () => {
+    const upper = actToken("upper").toUpperCase();
+    expect(normalizeLiveActivityPushToken(upper)).toBe(upper.toLowerCase());
+    const longToken = "ab".repeat(80);
+    expect(normalizeLiveActivityPushToken(longToken)).toBe(longToken);
   });
 
   it("drops non-JSON-safe scores and coerces numeric strings before send", () => {
@@ -319,6 +338,18 @@ describe("live activity FCM payload", () => {
     });
     expect(repaired?.picks[0].pickedScore).toBeUndefined();
     expect(repaired?.picks[0].opponentScore).toBe(18);
+    for (const key of SWIFT_CONTENT_STATE_KEYS) {
+      expect(repaired).toHaveProperty(key);
+    }
+    expect(repaired?.picks[0]).toMatchObject({
+      gameId: "g1",
+      picked: "HOME",
+      opponent: "AWAY",
+      phase: "live",
+      result: "covering",
+      resultLabel: "Covering",
+      kickoffUnix: 1,
+    });
 
     const message = liveActivityMessage({
       fcmToken: "fcm-ada",
@@ -346,15 +377,21 @@ describe("live activity FCM payload", () => {
     expect(plans).toEqual([]);
   });
 
-  it("clears subscription on token-related invalid-argument, not generic payload errors", () => {
+  it("does not treat messaging/invalid-argument as a stale activity token", () => {
     expect(
-      shouldClearLiveActivitySubscription({
+      isStaleLiveActivityTokenError({
         code: "messaging/invalid-argument",
-        message: "Invalid live_activity_token",
+        message: "Invalid value at 'message.apns.live_activity_token'",
       })
-    ).toBe(true);
+    ).toBe(false);
     expect(
-      shouldClearLiveActivitySubscription({
+      isStaleLiveActivityTokenError({
+        code: "messaging/invalid-argument",
+        message: "Invalid apns-topic push-type.liveactivity",
+      })
+    ).toBe(false);
+    expect(
+      isStaleLiveActivityTokenError({
         code: "messaging/invalid-argument",
         message: "Request contains an invalid argument.",
       })

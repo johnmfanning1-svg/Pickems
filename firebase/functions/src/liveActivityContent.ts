@@ -1,4 +1,5 @@
 import type { Message, Aps } from "firebase-admin/messaging";
+import { logger } from "firebase-functions";
 import { teamTag } from "./pushAlert";
 import { kickoffMillis } from "./pickLock";
 import {
@@ -215,7 +216,20 @@ export function planLiveActivityPushes(input: {
   for (const subscription of input.subscriptions) {
     const fcmToken = subscription.fcmToken.trim();
     const liveActivityToken = normalizeLiveActivityPushToken(subscription.liveActivityToken);
-    if (!fcmToken || !liveActivityToken) continue;
+    if (!fcmToken) {
+      logger.warn("live activity push skipped", {
+        userId: subscription.userId,
+        reason: "missing_fcm_token",
+      });
+      continue;
+    }
+    if (!liveActivityToken) {
+      logger.warn("live activity push skipped", {
+        userId: subscription.userId,
+        reason: "invalid_live_activity_token",
+      });
+      continue;
+    }
     const record = records.get(subscription.userId);
     if (!record) continue;
     const source = input.picksByUserId[subscription.userId];
@@ -240,7 +254,20 @@ export function planLiveActivityPushes(input: {
       contentState,
       nowSec,
     });
-    if (!message) continue;
+    if (!message) {
+      const reason = liveActivityMessageSkipReason({
+        fcmToken,
+        liveActivityToken,
+        event,
+        contentState,
+        nowSec,
+      });
+      logger.warn("live activity push skipped", {
+        userId: subscription.userId,
+        reason: reason ?? "invalid_payload",
+      });
+      continue;
+    }
     plans.push({
       userId: subscription.userId,
       event,
@@ -286,6 +313,21 @@ export function sanitizeLiveActivityContentState(
   return sanitized;
 }
 
+export function liveActivityMessageSkipReason(input: {
+  fcmToken: string;
+  liveActivityToken: string;
+  event: "update" | "end";
+  contentState: LiveActivityContentState;
+  nowSec: number;
+}): string | null {
+  const fcmToken = input.fcmToken.trim();
+  if (!fcmToken) return "missing_fcm_token";
+  if (!normalizeLiveActivityPushToken(input.liveActivityToken)) return "invalid_live_activity_token";
+  if (finiteInt(input.nowSec, { min: 0 }) == null) return "invalid_timestamp";
+  if (!sanitizeLiveActivityContentState(input.contentState)) return "invalid_content_state";
+  return null;
+}
+
 export function liveActivityMessage(input: {
   fcmToken: string;
   liveActivityToken: string;
@@ -293,11 +335,11 @@ export function liveActivityMessage(input: {
   contentState: LiveActivityContentState;
   nowSec: number;
 }): Message | null {
+  if (liveActivityMessageSkipReason(input)) return null;
   const fcmToken = input.fcmToken.trim();
-  const liveActivityToken = normalizeLiveActivityPushToken(input.liveActivityToken);
-  const nowSec = finiteInt(input.nowSec, { min: 0 });
-  const contentState = sanitizeLiveActivityContentState(input.contentState);
-  if (!fcmToken || !liveActivityToken || nowSec == null || !contentState) return null;
+  const liveActivityToken = normalizeLiveActivityPushToken(input.liveActivityToken)!;
+  const nowSec = finiteInt(input.nowSec, { min: 0 })!;
+  const contentState = sanitizeLiveActivityContentState(input.contentState)!;
 
   const aps: Aps = {
     timestamp: nowSec,
@@ -335,12 +377,8 @@ export function isStaleLiveActivityTokenError(err: unknown): boolean {
   return /BadDeviceToken|DeviceTokenNotForTopic|Unregistered|ExpiredToken/i.test(errorText(err));
 }
 
-/** Drop stored Live Activity fields when APNs/FCM says the activity token is no longer valid. */
-export function shouldClearLiveActivitySubscription(err: unknown): boolean {
-  if (isStaleLiveActivityTokenError(err)) return true;
-  if (errorCode(err) !== "messaging/invalid-argument") return false;
-  const text = errorText(err).toLowerCase();
-  return /live.activity|live_activity|activity.token|push.type.liveactivity|baddevicetoken/.test(text);
+export function messagingErrorFields(err: unknown): { code: string; message: string } {
+  return { code: errorCode(err), message: errorText(err) };
 }
 
 export function pickedChangedGame(
