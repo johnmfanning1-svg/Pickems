@@ -29,7 +29,7 @@ jobs:
         with:
           name: pickems-accessory-row-snapshots
           path: build/pickems-accessory-row/
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 14
       - name: Upload playoff final card snapshots
         if: success()

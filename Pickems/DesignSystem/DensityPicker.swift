@@ -15,14 +15,20 @@ struct DensityPicker: View {
     @Binding var isDense: Bool
     var accessibilityLabel: String
     var hint: String
+    /// Shares one row with `PlayoffScopePicker` on the Pickems list (fits iPhone SE content width).
+    var pickemsAccessoryRow = false
 
     var body: some View {
         Picker(accessibilityLabel, selection: $isDense) {
-            Text("Comfortable").tag(false)
-            Text("Dense").tag(true)
+            Text("Comfortable")
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
+                .tag(false)
+            Text("Dense")
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
+                .tag(true)
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 210)
+        .frame(maxWidth: pickemsAccessoryRow ? .infinity : 210)
         .labelsHidden()
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(isDense ? "Dense" : "Comfortable")
@@ -41,3 +47,4 @@ enum DensityPreferenceStore {
         defaults.set(isDense, forKey: key)
     }
 }
+

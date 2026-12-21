@@ -12,7 +12,7 @@ struct PlayoffScopePickerTests {
         #expect(PlayoffScopePicker.pickemsCardsDefaultScope == .all)
     }
 
-    @Test func preferenceStoreUsesIndependentDefaultsSuite() {
+    @Test func storedScopeUsesIndependentDefaultsSuite() {
         let suite = "pickems.playoffScope.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suite) else {
             Issue.record("Failed to create UserDefaults suite")
@@ -21,7 +21,7 @@ struct PlayoffScopePickerTests {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         #expect(
-            PickemsPlayoffScopePreferenceStore.scope(
+            PickemsPlayoffScope.storedScope(
                 forKey: PlayoffScopePicker.pickemsCardsStorageKey,
                 default: PlayoffScopePicker.pickemsCardsDefaultScope,
                 defaults: defaults
@@ -29,18 +29,18 @@ struct PlayoffScopePickerTests {
         )
         #expect(defaults.object(forKey: PlayoffScopePicker.pickemsCardsStorageKey) == nil)
 
-        PickemsPlayoffScopePreferenceStore.setScope(.playoffs, forKey: PlayoffScopePicker.pickemsCardsStorageKey, defaults: defaults)
+        PickemsPlayoffScope.storeScope(.playoffs, forKey: PlayoffScopePicker.pickemsCardsStorageKey, defaults: defaults)
         #expect(
-            PickemsPlayoffScopePreferenceStore.scope(
+            PickemsPlayoffScope.storedScope(
                 forKey: PlayoffScopePicker.pickemsCardsStorageKey,
                 default: PlayoffScopePicker.pickemsCardsDefaultScope,
                 defaults: defaults
             ) == .playoffs
         )
 
-        PickemsPlayoffScopePreferenceStore.setScope(.all, forKey: PlayoffScopePicker.pickemsCardsStorageKey, defaults: defaults)
+        PickemsPlayoffScope.storeScope(.all, forKey: PlayoffScopePicker.pickemsCardsStorageKey, defaults: defaults)
         #expect(
-            PickemsPlayoffScopePreferenceStore.scope(
+            PickemsPlayoffScope.storedScope(
                 forKey: PlayoffScopePicker.pickemsCardsStorageKey,
                 default: PlayoffScopePicker.pickemsCardsDefaultScope,
                 defaults: defaults
@@ -76,6 +76,51 @@ struct PlayoffScopePickerTests {
         let playoffSections = BowlPickListChrome.kickoffDaySections(games: filtered, calendar: eastern)
         #expect(playoffSections.count == 1)
         #expect(playoffSections[0].games.map(\.id) == ["cfp"])
+    }
+
+    @Test func kickoffDaySectionsUseFullSlateWhilePlayoffsFiltersDisplay() {
+        let eastern = BowlPickListChrome.easternCalendar()
+        let dec28 = easternKickoff(year: 2026, month: 12, day: 28, hour: 12, calendar: eastern)
+        let dec29 = easternKickoff(year: 2026, month: 12, day: 29, hour: 15, calendar: eastern)
+        let dec29Late = easternKickoff(year: 2026, month: 12, day: 29, hour: 18, calendar: eastern)
+        let slate = [
+            PlayoffScopeFilterSamples.game(id: "bowl", kickoff: dec28, isPlayoff: false),
+            PlayoffScopeFilterSamples.game(id: "cfp-a", kickoff: dec29, isPlayoff: true),
+            PlayoffScopeFilterSamples.game(id: "cfp-b", kickoff: dec29Late, isPlayoff: true),
+        ]
+        let display = PickemsPlayoffScopeFiltering.filteredGames(slate, scope: .playoffs)
+        #expect(BowlPickListChrome.kickoffDaySections(games: display, calendar: eastern).count == 1)
+        #expect(BowlPickListChrome.kickoffDaySections(games: slate, calendar: eastern).count > 1)
+        #expect(BowlPickListChrome.kickoffDaySections(games: display, calendar: eastern).count <= 1)
+    }
+
+    @Test func submitAndIncompleteCountsUseFullSlateWhilePlayoffsIsSelected() {
+        let slate = PlayoffScopeFilterSamples.mixedSlate
+        let display = PickemsPlayoffScopeFiltering.filteredGames(slate, scope: .playoffs)
+        #expect(display.count == 1)
+        #expect(slate.count == 3)
+
+        let openGames = PickemsPlayoffScopeSubmitPolicy.openGamesForSubmit(
+            slateGames: slate,
+            isGameLocked: { _ in false },
+            allowsPicks: { _ in true }
+        )
+        #expect(openGames.count == slate.count)
+
+        let progress = PickemsPlayoffScopeSubmitPolicy.openPickProgress(
+            draftPicks: ["bowl-1": "a"],
+            openGames: openGames,
+            slateGames: slate
+        )
+        #expect(progress.openTotal == 3)
+        #expect(progress.slateTotal == 3)
+        #expect(progress.openPicked == 1)
+        #expect(
+            PickemsPlayoffScopeSubmitPolicy.hasIncompletePickems(
+                draftPicks: ["bowl-1": "a"],
+                openGames: openGames
+            )
+        )
     }
 
     private func easternKickoff(year: Int, month: Int, day: Int, hour: Int, calendar: Calendar) -> Date {

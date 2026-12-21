@@ -1,9 +1,17 @@
 import SwiftUI
+import UIKit
 
-/// All vs Playoffs filter for the Pickems game list (same persistence pattern as `DensityPicker`).
-enum PickemsPlayoffScope: String, CaseIterable, Equatable {
-    case all
-    case playoffs
+extension View {
+    @ViewBuilder
+    func pickemsNarrowSegmentedLabel(_ enabled: Bool) -> some View {
+        if enabled {
+            self
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        } else {
+            self
+        }
+    }
 }
 
 struct PlayoffScopePicker: View {
@@ -11,14 +19,20 @@ struct PlayoffScopePicker: View {
     static let pickemsCardsDefaultScope: PickemsPlayoffScope = .all
 
     @Binding var scope: PickemsPlayoffScope
+    /// Shares one row with `DensityPicker` on the Pickems list (fits iPhone SE content width).
+    var pickemsAccessoryRow = false
 
     var body: some View {
         Picker("Game filter", selection: $scope) {
-            Text("All").tag(PickemsPlayoffScope.all)
-            Text("Playoffs").tag(PickemsPlayoffScope.playoffs)
+            Text("All")
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
+                .tag(PickemsPlayoffScope.all)
+            Text("Playoffs")
+                .pickemsNarrowSegmentedLabel(pickemsAccessoryRow)
+                .tag(PickemsPlayoffScope.playoffs)
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 148)
+        .frame(maxWidth: pickemsAccessoryRow ? .infinity : 148)
         .labelsHidden()
         .accessibilityLabel("Game filter")
         .accessibilityValue(scope == .playoffs ? "Playoffs" : "All")
@@ -26,11 +40,17 @@ struct PlayoffScopePicker: View {
     }
 }
 
-/// Reads and writes the same `UserDefaults` keys `AppStorage` uses for `PlayoffScopePicker`.
-enum PickemsPlayoffScopePreferenceStore {
-    static func scope(
-        forKey key: String,
-        default defaultValue: PickemsPlayoffScope,
+/// All vs Playoffs filter for the Pickems game list (same persistence pattern as `DensityPicker`).
+enum PickemsPlayoffScope: String, CaseIterable, Equatable {
+    case all
+    case playoffs
+
+    static let pickemsCardsStorageKey = PlayoffScopePicker.pickemsCardsStorageKey
+    static let pickemsCardsDefaultScope = PlayoffScopePicker.pickemsCardsDefaultScope
+
+    static func storedScope(
+        forKey key: String = pickemsCardsStorageKey,
+        default defaultValue: PickemsPlayoffScope = pickemsCardsDefaultScope,
         defaults: UserDefaults = .standard
     ) -> PickemsPlayoffScope {
         guard let raw = defaults.string(forKey: key),
@@ -40,7 +60,11 @@ enum PickemsPlayoffScopePreferenceStore {
         return value
     }
 
-    static func setScope(_ scope: PickemsPlayoffScope, forKey key: String, defaults: UserDefaults = .standard) {
+    static func storeScope(
+        _ scope: PickemsPlayoffScope,
+        forKey key: String = pickemsCardsStorageKey,
+        defaults: UserDefaults = .standard
+    ) {
         defaults.set(scope.rawValue, forKey: key)
     }
 }
@@ -58,6 +82,80 @@ enum PickemsPlayoffScopeFiltering {
     static var playoffsEmptyMessage: String { "No playoff games on this slate." }
 }
 
+/// Submit / incomplete-pick flows always key off the full slate, not the playoff display filter.
+enum PickemsPlayoffScopeSubmitPolicy {
+    static func openGamesForSubmit(
+        slateGames: [SlateGame],
+        isGameLocked: (SlateGame) -> Bool,
+        allowsPicks: (SlateGame) -> Bool
+    ) -> [SlateGame] {
+        slateGames.filter { !isGameLocked($0) && allowsPicks($0) }
+    }
+
+    static func openPickProgress(
+        draftPicks: [String: String],
+        openGames: [SlateGame],
+        slateGames: [SlateGame]
+    ) -> (openPicked: Int, openTotal: Int, slateTotal: Int) {
+        let openIds = Set(openGames.map(\.id))
+        let openPicked = draftPicks.keys.filter { openIds.contains($0) }.count
+        return (openPicked, openGames.count, slateGames.count)
+    }
+
+    static func hasIncompletePickems(
+        draftPicks: [String: String],
+        openGames: [SlateGame]
+    ) -> Bool {
+        let openIds = Set(openGames.map(\.id))
+        guard !openIds.isEmpty else { return false }
+        return openIds.contains { draftPicks[$0] == nil }
+    }
+}
+
+enum PickemsCardsAccessoryRowLayout {
+    /// Screen width 375 minus `PickemsSectionHeader` horizontal padding (2 × 16).
+    static let sectionHeaderContentWidth: CGFloat = 343
+    static let accessibilityIdentifier = "pickems-cards-accessory-row"
+    static let minimumSegmentTitleScale: CGFloat = 0.8
+    static let narrowSegmentTitles = ["All", "Playoffs", "Comfortable", "Dense"]
+
+    /// Each segmented control gets half the row minus `PickemsSpacing.xxs` between them.
+    static func perSegmentTitleWidth(contentWidth: CGFloat = sectionHeaderContentWidth) -> CGFloat {
+        let pickerSpan = (contentWidth - PickemsSpacing.xxs) / 2
+        return max(pickerSpan / 2 - 6, 1)
+    }
+
+    static func segmentTitleNaturalWidth(_ title: String, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let base = UIFont.systemFont(ofSize: 13, weight: .regular)
+        let scaled = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: base)
+        let sized = dynamicTypeSize.scaledUIFont(from: scaled)
+        return (title as NSString).size(withAttributes: [.font: sized]).width
+    }
+
+    static func segmentTitlesFitAtNarrowWidth(dynamicTypeSize: DynamicTypeSize) -> Bool {
+        let segmentWidth = perSegmentTitleWidth()
+        return narrowSegmentTitles.allSatisfy { title in
+            segmentTitleNaturalWidth(title, dynamicTypeSize: dynamicTypeSize) * minimumSegmentTitleScale
+                <= segmentWidth + 0.5
+        }
+    }
+}
+
+private extension DynamicTypeSize {
+    func scaledUIFont(from font: UIFont) -> UIFont {
+        switch self {
+        case .xLarge:
+            return font.withSize(font.pointSize * 1.12)
+        case .xxLarge:
+            return font.withSize(font.pointSize * 1.2)
+        case .xxxLarge:
+            return font.withSize(font.pointSize * 1.32)
+        default:
+            return font
+        }
+    }
+}
+
 /// Playoff scope (leading) and density (trailing) on one row in the Spread Pickems header.
 struct PickemsCardsAccessoryRow: View {
     @Binding var playoffScope: PickemsPlayoffScope
@@ -66,16 +164,18 @@ struct PickemsCardsAccessoryRow: View {
     var densityHint: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            PlayoffScopePicker(scope: $playoffScope)
-            Spacer(minLength: 4)
+        HStack(spacing: PickemsSpacing.xxs) {
+            PlayoffScopePicker(scope: $playoffScope, pickemsAccessoryRow: true)
+                .frame(maxWidth: .infinity)
             DensityPicker(
                 isDense: $isDense,
                 accessibilityLabel: densityAccessibilityLabel,
-                hint: densityHint
+                hint: densityHint,
+                pickemsAccessoryRow: true
             )
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 366)
+        .accessibilityIdentifier(PickemsCardsAccessoryRowLayout.accessibilityIdentifier)
     }
 }
 
@@ -86,7 +186,8 @@ enum PickemsCardsAccessoryRowRenderer {
         playoffScope: PickemsPlayoffScope,
         isDense: Bool,
         colorScheme: ColorScheme,
-        width: CGFloat = 366
+        width: CGFloat = PickemsCardsAccessoryRowLayout.sectionHeaderContentWidth,
+        dynamicTypeSize: DynamicTypeSize = .medium
     ) -> UIImage? {
         let view = PickemsCardsAccessoryRow(
             playoffScope: .constant(playoffScope),
@@ -94,10 +195,11 @@ enum PickemsCardsAccessoryRowRenderer {
             densityAccessibilityLabel: "Pickems density",
             densityHint: "Dense shows more games on screen. Comfortable shows the larger cards."
         )
-        .padding(12)
+        .padding(.horizontal, PickemsSpacing.md)
         .background(PickemsColors.background)
         .environment(\.colorScheme, colorScheme)
-        .frame(width: width)
+        .environment(\.dynamicTypeSize, dynamicTypeSize)
+        .frame(width: width + (PickemsSpacing.md * 2))
 
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2

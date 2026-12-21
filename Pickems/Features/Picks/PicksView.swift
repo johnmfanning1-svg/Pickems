@@ -705,9 +705,11 @@ struct PicksView: View {
         let submittedFrozen = !rolling && appState.pickService.userPick?.isLocked == true
         let slateGames = sortedSlateGames
         let displayGames = pickemsDisplayGames(for: week)
-        let openGames = slateGames.filter {
-            !WeekTransition.isGameLocked($0, week: week) && viewModel.allowsPicks($0)
-        }
+        let openGames = PickemsPlayoffScopeSubmitPolicy.openGamesForSubmit(
+            slateGames: slateGames,
+            isGameLocked: { WeekTransition.isGameLocked($0, week: week) },
+            allowsPicks: { viewModel.allowsPicks($0) }
+        )
 
         let rules = appState.groupService.selectedGroup?.rules ?? .default
 
@@ -792,6 +794,7 @@ struct PicksView: View {
 
             PickemsGameList(
                 games: displayGames,
+                sectionGroupingGames: slateGames,
                 isDense: cardsAreDense,
                 bowlWeek: week,
                 bowlRules: appState.groupService.selectedGroup?.rules,
@@ -890,9 +893,10 @@ struct PicksView: View {
     }
 
     private func hasIncompletePickems(openGames: [SlateGame]) -> Bool {
-        let openIds = Set(openGames.map(\.id))
-        guard !openIds.isEmpty else { return false }
-        return openIds.contains { viewModel.draftPicks[$0] == nil }
+        PickemsPlayoffScopeSubmitPolicy.hasIncompletePickems(
+            draftPicks: viewModel.draftPicks,
+            openGames: openGames
+        )
     }
 
     private func incompletePickemsCaption(openGames: [SlateGame]) -> String {
@@ -992,6 +996,7 @@ struct PicksView: View {
                     .padding(.top, 8)
                     PickemsGameList(
                         games: pickemsDisplayGames(for: week),
+                        sectionGroupingGames: sortedSlateGames,
                         isDense: cardsAreDense,
                         comfortableSpacing: PickemsSpacing.xs,
                         comfortableHorizontalPadding: 4,
@@ -1077,6 +1082,7 @@ private enum PickemsKickoffGrouping {
 /// Comfortable cards stay separate. Dense rows share one rounded container with hairline dividers.
 private struct PickemsGameList<Row: View>: View {
     let games: [SlateGame]
+    var sectionGroupingGames: [SlateGame]
     var isDense: Bool
     var comfortableSpacing: CGFloat = 10
     var comfortableHorizontalPadding: CGFloat = PickemsSpacing.md
@@ -1108,7 +1114,7 @@ private struct PickemsGameList<Row: View>: View {
 
     private var usesKickoffDaySections: Bool {
         PickemsKickoffGrouping.usesKickoffDaySections(
-            games: games,
+            games: sectionGroupingGames,
             bowlWeek: bowlWeek,
             bowlRules: bowlRules
         )
