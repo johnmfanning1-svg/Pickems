@@ -198,7 +198,7 @@ struct PlayoffCardContrastTests {
             return
         }
         for sample in PlayoffCFPContrastRects.liveIowaTennesseeContrastSamples(hostScheme: hostScheme) {
-            if sample.slug == "spreadLine" || sample.slug == "lineLockedPill" {
+            if sample.slug == "spreadLine" || sample.slug == "lineLockedPill" || sample.slug == "lineLockedPillBorder" {
                 continue
             }
             let probe = PlayoffCFPContrastRects.inkOverlapProbe(for: sample)

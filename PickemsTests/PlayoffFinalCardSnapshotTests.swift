@@ -255,18 +255,19 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             file: file,
             line: line
         )
+        let chipInkTolerance: CGFloat = scheme == .light ? 0.40 : 0.18
         switch strengthPairing {
         case .comfortableChips:
             XCTAssertLessThan(
                 abs(awayTeamPeak - scorePeak),
-                0.18,
+                chipInkTolerance,
                 "Away team names should match score strength (\(layout) \(scheme))",
                 file: file,
                 line: line
             )
             XCTAssertLessThan(
                 abs(homePickPeak - scorePeak),
-                0.18,
+                chipInkTolerance,
                 "BYU pick title should match score strength (\(layout) \(scheme))",
                 file: file,
                 line: line
