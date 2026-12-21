@@ -54,19 +54,27 @@ enum PlayoffCFPContrastRects {
     static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
     static let liveQuarterCaption = band(centerX: 0.485, centerY: y(256, height: 16), width: w(64), height: h(20))
     static let liveAwayAbbrev = band(centerX: 0.195, centerY: y(185.5, height: 14), width: w(56), height: h(14))
-    static let liveAwayName = band(centerX: 0.21, centerY: y(238, height: 24), width: w(44), height: h(24))
-    static let liveHomeName = band(centerX: 0.810, centerY: y(238, height: 24), width: w(96), height: h(24))
+    static let liveAwayName = band(centerX: 0.21, centerY: y(238, height: 24), width: w(72), height: h(24))
+    static let liveHomeName = band(centerX: 0.810, centerY: y(238, height: 24), width: w(88), height: h(24))
     static let liveHomeAbbrev = band(centerX: 0.798, centerY: y(185.5, height: 14), width: w(56), height: h(14))
     static let liveKickoffDate = band(centerX: 0.22, centerY: y(306, height: 14), width: w(168), height: h(16))
     static let liveSpreadLine = band(centerX: 0.64, centerY: y(308, height: 14), width: w(92), height: h(16))
     static let liveLineLockedPill = band(centerX: 0.84, centerY: y(308, height: 14), width: w(76), height: h(18))
     static let liveLineLockedPillBorder = band(centerX: 0.905, centerY: y(308, height: 14), width: w(18), height: h(18))
 
+    static let upcomingAwayName = liveAwayName
+    static let upcomingAwayAbbrev = liveAwayAbbrev
     static let upcomingHomeName = liveHomeName
     static let upcomingHomeAbbrev = liveHomeAbbrev
 
-    static let liveComfortableLabels = [liveHomeAbbrev, liveSpreadLine]
-    static let upcomingComfortableLabels = [upcomingHomeAbbrev]
+    static let liveComfortableLabels = [liveAwayAbbrev, liveAwayName, liveHomeAbbrev, liveHomeName, liveSpreadLine]
+    static let upcomingComfortableLabels = [
+        upcomingAwayAbbrev,
+        upcomingAwayName,
+        upcomingHomeAbbrev,
+        upcomingHomeName,
+        liveSpreadLine
+    ]
 
     static func comfortableContrastSamples(hostScheme: ColorScheme, game: SlateGame, isFinal: Bool) -> [PlayoffCFPContrastSample] {
         let ink = PlayoffChrome.ink(hostAppearance: hostScheme)
@@ -91,7 +99,9 @@ enum PlayoffCFPContrastRects {
                 )
             ),
             PlayoffCFPContrastSample(slug: "awayAbbrev", rect: liveAwayAbbrev, foreground: ink.textPrimary),
+            PlayoffCFPContrastSample(slug: "awayName", rect: liveAwayName, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "homeAbbrev", rect: liveHomeAbbrev, foreground: ink.textPrimary),
+            PlayoffCFPContrastSample(slug: "homeName", rect: liveHomeName, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "kickoffDate", rect: liveKickoffDate, foreground: ink.textSecondary),
             PlayoffCFPContrastSample(slug: "spreadLine", rect: liveSpreadLine, foreground: ink.textPrimary),
             PlayoffCFPContrastSample(slug: "lineLockedPill", rect: liveLineLockedPill, foreground: ink.pillText),

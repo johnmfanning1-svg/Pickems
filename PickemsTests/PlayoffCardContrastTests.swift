@@ -84,16 +84,22 @@ struct PlayoffCardContrastTests {
                 Issue.record("Failed to render \(slug) \(scheme)")
                 continue
             }
+            let glass = PlayoffChrome.glassLightestInk(completed: false, hostAppearance: scheme)
             for rect in rects {
-                let geometricPeak = image.peakLuminance(in: rect)
-                let glassCap = PlayoffChrome.glassLightestInk(
-                    completed: false,
-                    hostAppearance: scheme
-                ).luminance + 0.12
-                #expect(
-                    geometricPeak <= CGFloat(glassCap) + 0.04,
-                    "\(slug) \(scheme) geometric bgPeak=\(geometricPeak)"
-                )
+                let sampleLuma = image.contrastBackgroundLuminance(in: rect, hostScheme: scheme)
+                if scheme == .light {
+                    let floor = glass.luminance - 0.10
+                    #expect(
+                        sampleLuma >= CGFloat(floor) - 0.04,
+                        "\(slug) light darkest bg=\(sampleLuma)"
+                    )
+                } else {
+                    let cap = glass.luminance + 0.12
+                    #expect(
+                        sampleLuma <= CGFloat(cap) + 0.04,
+                        "\(slug) dark brightest bg=\(sampleLuma)"
+                    )
+                }
             }
         }
     }

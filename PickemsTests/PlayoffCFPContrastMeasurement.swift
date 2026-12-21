@@ -13,14 +13,14 @@ struct PlayoffCFPContrastResult: Sendable {
 enum PlayoffCFPContrastMeasurement {
     static func resolvedForeground(
         for sample: PlayoffCFPContrastSample,
-        backgroundPeak: CGFloat,
+        background: ColorContrast.RGB,
         hostScheme: ColorScheme
     ) -> ColorContrast.RGB {
         let ink = PlayoffChrome.ink(hostAppearance: hostScheme)
         if sample.slug == "lineLockedPillBorder" {
             return PlayoffChrome.lockedSpreadPillStrokeRGB(
-                backgroundPeak: backgroundPeak,
-                lockedColor: ink.textPrimary,
+                background: background,
+                strokeColor: ink.pillText,
                 strokeOpacity: ink.pillStrokeOpacity
             )
         }
@@ -48,12 +48,10 @@ enum PlayoffCFPContrastMeasurement {
             return []
         }
         return samples.map { sample in
-            let bgPeak = image.peakLuminance(in: sample.rect)
-            let foreground = resolvedForeground(for: sample, backgroundPeak: bgPeak, hostScheme: hostScheme)
-            let ratio = PlayoffSnapshotLuminance.contrastRatio(
-                foreground: foreground,
-                backgroundLuminance: bgPeak
-            )
+            let background = image.contrastBackgroundRGB(in: sample.rect, hostScheme: hostScheme)
+            let bgPeak = CGFloat(background.luminance)
+            let foreground = resolvedForeground(for: sample, background: background, hostScheme: hostScheme)
+            let ratio = PlayoffSnapshotLuminance.contrastRatio(foreground: foreground, background: background)
             return PlayoffCFPContrastResult(sample: sample, backgroundPeak: bgPeak, ratio: ratio)
         }
     }

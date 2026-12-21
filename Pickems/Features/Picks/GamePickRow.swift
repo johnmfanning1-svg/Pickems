@@ -255,7 +255,7 @@ struct GamePickRow: View {
         )
         .font(.caption.weight(.semibold))
         .foregroundStyle(
-            isPlayoffGame
+            isPlayoffGame && result == .win
                 ? playoffInk.covered.color
                 : GamePickRowPresentation.pickResultTone(result).color
         )

@@ -7,6 +7,15 @@ struct PlayoffTeamColorSplitDeco: View {
     let winnerTeamId: String?
     let isFinal: Bool
     @Environment(\.colorScheme) private var hostAppearance
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
+    private var tintStrength: CGFloat {
+        if reduceTransparency || colorSchemeContrast == .increased {
+            return 0
+        }
+        return 1
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -14,41 +23,55 @@ struct PlayoffTeamColorSplitDeco: View {
             let rightRGB = Self.tintSourceRGB(forTeamId: homeTeamId)
             let leftWinner = isFinal && winnerTeamId == awayTeamId
             let rightWinner = isFinal && winnerTeamId == homeTeamId
-            let leftAlphas = Self.radialAlphas(hostAppearance: hostAppearance, isWinner: leftWinner, isFinal: isFinal)
-            let rightAlphas = Self.radialAlphasRight(
-                hostAppearance: hostAppearance,
-                isWinner: rightWinner,
-                isFinal: isFinal
+            let leftAlphas = Self.scaled(
+                Self.radialAlphas(hostAppearance: hostAppearance, isWinner: leftWinner, isFinal: isFinal),
+                by: tintStrength
             )
+            let rightAlphas = Self.scaled(
+                Self.radialAlphasRight(
+                    hostAppearance: hostAppearance,
+                    isWinner: rightWinner,
+                    isFinal: isFinal
+                ),
+                by: tintStrength
+            )
+            let cardSize = geo.size
             ZStack {
                 radialHalf(
                     color: leftRGB.color,
                     alphas: leftAlphas,
                     center: UnitPoint(x: 0.08, y: 0.60),
-                    isLeft: true
+                    isLeft: true,
+                    cardSize: cardSize
                 )
                 radialHalf(
                     color: rightRGB.color,
                     alphas: rightAlphas,
                     center: UnitPoint(x: 0.92, y: 0.40),
-                    isLeft: false
+                    isLeft: false,
+                    cardSize: cardSize
                 )
-                goldSeam(in: geo.size)
+                if tintStrength > 0 {
+                    goldSeam(in: cardSize)
+                }
             }
             .padding(-geo.size.height * 0.20)
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .mask(verticalDecoMask)
         .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func radialHalf(
         color: Color,
         alphas: (peak: CGFloat, mid: CGFloat),
         center: UnitPoint,
-        isLeft: Bool
+        isLeft: Bool,
+        cardSize: CGSize
     ) -> some View {
-        RadialGradient(
+        let endRadius = max(cardSize.width, cardSize.height) * 1.20
+        return RadialGradient(
             stops: [
                 .init(color: color.opacity(alphas.peak), location: 0),
                 .init(color: color.opacity(alphas.mid), location: 0.40),
@@ -56,7 +79,7 @@ struct PlayoffTeamColorSplitDeco: View {
             ],
             center: center,
             startRadius: 0,
-            endRadius: 1.20
+            endRadius: endRadius
         )
         .clipShape(DiagonalTeamHalfClip(isLeft: isLeft))
     }
@@ -172,7 +195,37 @@ extension PlayoffTeamColorSplitDeco {
         return (0.28, 0.15)
     }
 
-    /// Conservative peak luminance behind labels (tint @ radial peak over palest glass).
+    static func scaled(_ alphas: (peak: CGFloat, mid: CGFloat), by strength: CGFloat) -> (peak: CGFloat, mid: CGFloat) {
+        (peak: alphas.peak * strength, mid: alphas.mid * strength)
+    }
+
+    /// Worst-case glass+tint RGB behind center labels (brightest in dark, darkest in light).
+    static func worstGlassRGBUnderTint(
+        awayTeamId: String,
+        homeTeamId: String,
+        winnerTeamId: String?,
+        isFinal: Bool,
+        hostAppearance: ColorScheme,
+        glassCompleted: Bool
+    ) -> ColorContrast.RGB {
+        let glass = PlayoffChrome.glassLightestInk(completed: glassCompleted, hostAppearance: hostAppearance)
+        let leftRGB = tintSourceRGB(forTeamId: awayTeamId)
+        let rightRGB = tintSourceRGB(forTeamId: homeTeamId)
+        let leftWinner = isFinal && winnerTeamId == awayTeamId
+        let rightWinner = isFinal && winnerTeamId == homeTeamId
+        let leftA = Double(radialAlphas(hostAppearance: hostAppearance, isWinner: leftWinner, isFinal: isFinal).peak)
+        let rightA = Double(
+            radialAlphasRight(hostAppearance: hostAppearance, isWinner: rightWinner, isFinal: isFinal).peak
+        )
+        let leftComposite = glass.mixed(toward: leftRGB, amount: leftA)
+        let rightComposite = glass.mixed(toward: rightRGB, amount: rightA)
+        let candidates = [glass, leftComposite, rightComposite]
+        if hostAppearance == .light {
+            return candidates.min(by: { $0.luminance < $1.luminance }) ?? glass
+        }
+        return candidates.max(by: { $0.luminance < $1.luminance }) ?? glass
+    }
+
     static func worstGlassPeakUnderTint(
         awayTeamId: String,
         homeTeamId: String,
@@ -181,30 +234,16 @@ extension PlayoffTeamColorSplitDeco {
         hostAppearance: ColorScheme,
         glassCompleted: Bool
     ) -> CGFloat {
-        let glass = PlayoffChrome.glassLightestInk(completed: glassCompleted, hostAppearance: hostAppearance).luminance
-        let leftRGB = tintSourceRGB(forTeamId: awayTeamId)
-        let rightRGB = tintSourceRGB(forTeamId: homeTeamId)
-        let leftWinner = isFinal && winnerTeamId == awayTeamId
-        let rightWinner = isFinal && winnerTeamId == homeTeamId
-        let leftA = radialAlphas(hostAppearance: hostAppearance, isWinner: leftWinner, isFinal: isFinal).peak
-        let rightA = radialAlphasRight(
-            hostAppearance: hostAppearance,
-            isWinner: rightWinner,
-            isFinal: isFinal
-        ).peak
-        let leftPeak = compositeLuminance(foreground: leftRGB, backgroundLuminance: glass, alpha: leftA)
-        let rightPeak = compositeLuminance(foreground: rightRGB, backgroundLuminance: glass, alpha: rightA)
-        return max(leftPeak, rightPeak, glass)
-    }
-
-    private static func compositeLuminance(
-        foreground: ColorContrast.RGB,
-        backgroundLuminance: Double,
-        alpha: CGFloat
-    ) -> CGFloat {
-        let a = Double(alpha)
-        let fg = foreground.luminance
-        return CGFloat(a * fg + (1 - a) * backgroundLuminance)
+        CGFloat(
+            worstGlassRGBUnderTint(
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: winnerTeamId,
+                isFinal: isFinal,
+                hostAppearance: hostAppearance,
+                glassCompleted: glassCompleted
+            ).luminance
+        )
     }
 }
 

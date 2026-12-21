@@ -93,11 +93,13 @@ struct PlayoffCardChrome<Content: View>: View {
 
             PlayoffSeal(size: 34, lightFill: hostAppearance == .light)
                 .opacity(hidesLabelTextForContrast ? 0.001 : 1)
-                .shadow(
-                    color: hidesLabelTextForContrast ? .clear : PlayoffChrome.sealShadow(hostAppearance: hostAppearance),
-                    radius: hostAppearance == .light ? 1.5 : 2,
-                    x: 0,
-                    y: 1
+                .modifier(
+                    PlayoffSealDropShadow(
+                        color: hidesLabelTextForContrast
+                            ? .clear
+                            : PlayoffChrome.sealDropShadowColor(hostAppearance: hostAppearance),
+                        radius: hostAppearance == .light ? 1.5 : 2
+                    )
                 )
                 .accessibilityHidden(hidesLabelTextForContrast)
         }
@@ -157,6 +159,15 @@ struct PlayoffLockedPickButtonStyle: ButtonStyle {
     }
 }
 
+private struct PlayoffSealDropShadow: ViewModifier {
+    let color: Color
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.shadow(color: color, radius: radius, x: 0, y: 1)
+    }
+}
+
 enum PlayoffChrome {
     static let glassInk = ColorContrast.RGB.from(hex: "#0B0B0D")
     static let goldGlow = Color(red: 0.79, green: 0.64, blue: 0.30)
@@ -197,7 +208,7 @@ enum PlayoffChrome {
             quarterCaption: ColorContrast.RGB(r: 128 / 255, g: 96 / 255, b: 24 / 255),
             covered: ColorContrast.RGB(r: 22 / 255, g: 120 / 255, b: 60 / 255),
             pillText: ColorContrast.RGB(r: 40 / 255, g: 40 / 255, b: 46 / 255),
-            pillStrokeOpacity: 0.38
+            pillStrokeOpacity: 0.48
         )
     }
 
@@ -260,7 +271,7 @@ enum PlayoffChrome {
         hostAppearance: ColorScheme,
         glassCompleted: Bool
     ) -> ColorContrast.RGB {
-        let backgroundPeak = PlayoffTeamColorSplitDeco.worstGlassPeakUnderTint(
+        let background = PlayoffTeamColorSplitDeco.worstGlassRGBUnderTint(
             awayTeamId: awayTeamId,
             homeTeamId: homeTeamId,
             winnerTeamId: winnerTeamId,
@@ -272,8 +283,7 @@ enum PlayoffChrome {
         let tokens = ink(hostAppearance: hostAppearance)
         let base = hostAppearance == .light ? tokens.quarterCaption : PickemsSurfaces.dark.warning
         func ratio(foreground: ColorContrast.RGB) -> Double {
-            let bg = ColorContrast.RGB(r: Double(backgroundPeak), g: Double(backgroundPeak), b: Double(backgroundPeak))
-            return ColorContrast.contrastRatio(foreground, bg)
+            ColorContrast.contrastRatio(foreground, background)
         }
         if ratio(foreground: base) >= target {
             return base
@@ -314,14 +324,12 @@ enum PlayoffChrome {
     }
 
     static func lockedSpreadPillStrokeRGB(
-        backgroundPeak: CGFloat,
-        lockedColor: ColorContrast.RGB,
+        background: ColorContrast.RGB,
+        strokeColor: ColorContrast.RGB,
         strokeOpacity: CGFloat
     ) -> ColorContrast.RGB {
-        let peak = min(1, max(0, backgroundPeak))
-        let bg = ColorContrast.RGB(r: Double(peak), g: Double(peak), b: Double(peak))
         let ink = min(1, max(0, strokeOpacity))
-        return lockedColor.mixed(toward: bg, amount: Double(1 - ink))
+        return strokeColor.mixed(toward: background, amount: Double(1 - ink))
     }
 
     static func glassLightestInk(completed: Bool, hostAppearance: ColorScheme = .dark) -> ColorContrast.RGB {
