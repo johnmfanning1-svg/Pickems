@@ -57,10 +57,10 @@ struct PlayoffCardContrastTests {
 
     @Test @MainActor func labelRectsSampleTrueCardSurface() {
         let cases: [(String, ColorScheme, [CGRect])] = [
-            ("live", .dark, PlayoffCFPContrastRects.liveComfortableLabels),
-            ("live", .light, PlayoffCFPContrastRects.liveComfortableLabels),
-            ("upcoming", .dark, PlayoffCFPContrastRects.upcomingComfortableLabels),
-            ("upcoming", .light, PlayoffCFPContrastRects.upcomingComfortableLabels)
+            ("live", .dark, PlayoffCFPContrastRects.liveSurfaceSamplingRects),
+            ("live", .light, PlayoffCFPContrastRects.liveSurfaceSamplingRects),
+            ("upcoming", .dark, PlayoffCFPContrastRects.upcomingSurfaceSamplingRects),
+            ("upcoming", .light, PlayoffCFPContrastRects.upcomingSurfaceSamplingRects)
         ]
         for (slug, scheme, rects) in cases {
             let game: SlateGame

@@ -208,7 +208,7 @@ enum PlayoffChrome {
             quarterCaption: ColorContrast.RGB(r: 128 / 255, g: 96 / 255, b: 24 / 255),
             covered: ColorContrast.RGB(r: 22 / 255, g: 120 / 255, b: 60 / 255),
             pillText: ColorContrast.RGB(r: 40 / 255, g: 40 / 255, b: 46 / 255),
-            pillStrokeOpacity: 0.48
+            pillStrokeOpacity: 0.62
         )
     }
 

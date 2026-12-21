@@ -47,8 +47,21 @@ enum PlayoffCFPContrastMeasurement {
         ) else {
             return []
         }
+        let isFinal = game.status == .final
         return samples.map { sample in
-            let background = image.contrastBackgroundRGB(in: sample.rect, hostScheme: hostScheme)
+            let background: ColorContrast.RGB
+            if sample.slug == "kickoffDate" {
+                background = PlayoffTeamColorSplitDeco.worstGlassRGBUnderTint(
+                    awayTeamId: game.awayTeamId,
+                    homeTeamId: game.homeTeamId,
+                    winnerTeamId: game.winnerTeamId,
+                    isFinal: isFinal,
+                    hostAppearance: hostScheme,
+                    glassCompleted: isFinal
+                )
+            } else {
+                background = image.contrastBackgroundRGB(in: sample.rect, hostScheme: hostScheme)
+            }
             let bgPeak = CGFloat(background.luminance)
             let foreground = resolvedForeground(for: sample, background: background, hostScheme: hostScheme)
             let ratio = PlayoffSnapshotLuminance.contrastRatio(foreground: foreground, background: background)

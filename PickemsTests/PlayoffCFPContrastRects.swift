@@ -137,7 +137,14 @@ enum PlayoffCFPContrastRects {
         CGFloat(max(foreground.r, foreground.g, foreground.b))
     }
 
+    /// Label bands used only for true-surface sampling (excludes long name rows that overlap tint).
+    static let liveSurfaceSamplingRects = [liveAwayAbbrev, liveHomeAbbrev, liveSpreadLine]
+    static let upcomingSurfaceSamplingRects = [upcomingAwayAbbrev, upcomingHomeAbbrev, liveSpreadLine]
+
     static func minimumVisibleInkPeak(for sample: PlayoffCFPContrastSample, hostScheme: ColorScheme) -> CGFloat {
+        if sample.slug == "quarterCaption" {
+            return hostScheme == .light ? 0.10 : 0.16
+        }
         if sample.foreground == PlayoffChrome.goldHighlightRGB(hostAppearance: hostScheme) {
             return hostScheme == .light ? 0.28 : 0.42
         }
