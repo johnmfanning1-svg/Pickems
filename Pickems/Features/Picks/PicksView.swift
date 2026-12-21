@@ -10,6 +10,7 @@ struct PicksView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.themePalette) private var theme
     @AppStorage(DensityPicker.pickemsCardsStorageKey) private var cardsAreDense = DensityPicker.pickemsCardsDefaultDense
+    @AppStorage(PlayoffScopePicker.pickemsCardsStorageKey) private var playoffScopeRaw = PlayoffScopePicker.pickemsCardsDefaultScope.rawValue
     @State private var showIncompletePickemsAlert = false
     @State private var incompletePickemsAlertText = ""
     @State private var isRefreshing = false
@@ -19,6 +20,18 @@ struct PicksView: View {
     @State private var didHandleInitialPickemsAppear = false
 
     private var viewModel: PicksViewModel { appState.picksViewModel }
+
+    private var playoffScope: PickemsPlayoffScope {
+        get { PickemsPlayoffScope(rawValue: playoffScopeRaw) ?? PlayoffScopePicker.pickemsCardsDefaultScope }
+        nonmutating set { playoffScopeRaw = newValue.rawValue }
+    }
+
+    private var playoffScopeBinding: Binding<PickemsPlayoffScope> {
+        Binding(
+            get: { playoffScope },
+            set: { playoffScope = $0 }
+        )
+    }
 
     /// PicksView is mounted on both tabs. Scope each confirm to this copy so the
     /// other tab's presenter does not dismiss it.
@@ -186,18 +199,31 @@ struct PicksView: View {
         }
     }
 
-    private func kickoffDaySections(for week: WeekSummary) -> [BowlPickListChrome.KickoffDaySection] {
-        BowlPickListChrome.kickoffDaySections(
-            games: appState.pickService.slateGames.sortedByKickoff
-        )
+    private var sortedSlateGames: [SlateGame] {
+        appState.pickService.slateGames.sortedByKickoff
     }
 
-    private func usesKickoffDaySections(for week: WeekSummary) -> Bool {
-        PickemsKickoffGrouping.usesKickoffDaySections(
-            games: appState.pickService.slateGames.sortedByKickoff,
+    private func pickemsDisplayGames(for week: WeekSummary) -> [SlateGame] {
+        PickemsPlayoffScopeFiltering.filteredGames(sortedSlateGames, scope: playoffScope)
+    }
+
+    private func kickoffDaySections(for week: WeekSummary, games: [SlateGame]? = nil) -> [BowlPickListChrome.KickoffDaySection] {
+        let source = games ?? pickemsDisplayGames(for: week)
+        return BowlPickListChrome.kickoffDaySections(games: source)
+    }
+
+    private func usesKickoffDaySections(for week: WeekSummary, games: [SlateGame]? = nil) -> Bool {
+        let source = games ?? sortedSlateGames
+        return PickemsKickoffGrouping.usesKickoffDaySections(
+            games: source,
             bowlWeek: week,
             bowlRules: appState.groupService.selectedGroup?.rules
         )
+    }
+
+    private func pickemsFilteredEmptyMessage(for week: WeekSummary) -> String? {
+        guard playoffScope == .playoffs, pickemsDisplayGames(for: week).isEmpty else { return nil }
+        return PickemsPlayoffScopeFiltering.playoffsEmptyMessage
     }
 
     private var submitPickemsAlertMessage: String {
@@ -677,8 +703,9 @@ struct PicksView: View {
         let allowLate = !rolling && appState.groupService.selectedGroup?.rules.allowLatePicks == true
         let picksClosed = fullyLocked && !allowLate
         let submittedFrozen = !rolling && appState.pickService.userPick?.isLocked == true
-        let games = appState.pickService.slateGames.sortedByKickoff
-        let openGames = games.filter {
+        let slateGames = sortedSlateGames
+        let displayGames = pickemsDisplayGames(for: week)
+        let openGames = slateGames.filter {
             !WeekTransition.isGameLocked($0, week: week) && viewModel.allowsPicks($0)
         }
 
@@ -764,14 +791,15 @@ struct PicksView: View {
             }
 
             PickemsGameList(
-                games: games,
+                games: displayGames,
                 isDense: cardsAreDense,
                 bowlWeek: week,
                 bowlRules: appState.groupService.selectedGroup?.rules,
                 dayExpansion: $kickoffDayExpansion,
                 draftPicks: viewModel.draftPicks,
                 revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
-                allPicks: appState.pickService.allPicks
+                allPicks: appState.pickService.allPicks,
+                filteredEmptyMessage: pickemsFilteredEmptyMessage(for: week)
             ) { game in
                 let gameLocked = WeekTransition.isGameLocked(game, week: week)
                 let pickBlocked = !viewModel.allowsPicks(game)
@@ -963,7 +991,7 @@ struct PicksView: View {
                     }
                     .padding(.top, 8)
                     PickemsGameList(
-                        games: appState.pickService.slateGames.sortedByKickoff,
+                        games: pickemsDisplayGames(for: week),
                         isDense: cardsAreDense,
                         comfortableSpacing: PickemsSpacing.xs,
                         comfortableHorizontalPadding: 4,
@@ -973,7 +1001,8 @@ struct PicksView: View {
                         dayExpansion: $kickoffDayExpansion,
                         draftPicks: viewModel.draftPicks,
                         revealedPicksByGameId: appState.pickService.revealedPicksByGameId,
-                        allPicks: appState.pickService.allPicks
+                        allPicks: appState.pickService.allPicks,
+                        filteredEmptyMessage: pickemsFilteredEmptyMessage(for: week)
                     ) { game in
                         GamePickRowAdaptive(
                             isDense: cardsAreDense,
@@ -994,11 +1023,12 @@ struct PicksView: View {
         .padding(.horizontal)
     }
 
-    private var pickemsDensityPicker: some View {
-        DensityPicker(
+    private var pickemsCardsAccessory: some View {
+        PickemsCardsAccessoryRow(
+            playoffScope: playoffScopeBinding,
             isDense: $cardsAreDense,
-            accessibilityLabel: "Pickems density",
-            hint: "Dense shows more games on screen. Comfortable shows the larger cards."
+            densityAccessibilityLabel: "Pickems density",
+            densityHint: "Dense shows more games on screen. Comfortable shows the larger cards."
         )
     }
 
@@ -1006,12 +1036,13 @@ struct PicksView: View {
     private func pickemsDensityAccessory(for week: WeekSummary) -> some View {
         if usesKickoffDaySections(for: week) {
             KickoffDaySectionsDensityAccessory(
+                playoffScope: playoffScopeBinding,
                 isDense: $cardsAreDense,
                 densityAccessibilityLabel: "Pickems density",
                 densityHint: "Dense shows more games on screen. Comfortable shows the larger cards."
             )
         } else {
-            pickemsDensityPicker
+            pickemsCardsAccessory
         }
     }
 
@@ -1056,6 +1087,7 @@ private struct PickemsGameList<Row: View>: View {
     var draftPicks: [String: String] = [:]
     var revealedPicksByGameId: [String: RevealedGamePicks] = [:]
     var allPicks: [UserPick] = []
+    var filteredEmptyMessage: String? = nil
     let row: (SlateGame) -> Row
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1084,7 +1116,14 @@ private struct PickemsGameList<Row: View>: View {
 
     var body: some View {
         Group {
-            if usesKickoffDaySections {
+            if games.isEmpty, let filteredEmptyMessage {
+                Text(filteredEmptyMessage)
+                    .font(.caption)
+                    .foregroundStyle(PickemsColors.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, comfortableHorizontalPadding)
+                    .accessibilityLabel(filteredEmptyMessage)
+            } else if usesKickoffDaySections {
                 kickoffDayGroupedList
             } else if usesDense {
                 flatGameStack(games)

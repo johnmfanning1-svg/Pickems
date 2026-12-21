@@ -70,7 +70,8 @@ set -e
 # Playoff final CFP card dense layout snapshot tests (#253 follow-up) add 2 tests.
 # CFP team-color split redesign: removed 16 sheen tests, added 12 contrast/deco tests.
 # League teardown callable (+2 GroupDissolvePolicy tests).
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1136}"
+# Pickems playoff scope pills + density accessory row adds 6 tests (5 Swift Testing + 1 snapshot).
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1142}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then

@@ -57,17 +57,19 @@ struct BowlKickoffDayHeader: View {
     }
 }
 
-/// Density control for pick lists that use kickoff-day sections (Expand all lives in `PicksView`).
+/// Playoff filter + density for pick lists that use kickoff-day sections (Expand all lives in `PicksView`).
 struct KickoffDaySectionsDensityAccessory: View {
+    @Binding var playoffScope: PickemsPlayoffScope
     @Binding var isDense: Bool
     var densityAccessibilityLabel: String
     var densityHint: String
 
     var body: some View {
-        DensityPicker(
+        PickemsCardsAccessoryRow(
+            playoffScope: $playoffScope,
             isDense: $isDense,
-            accessibilityLabel: densityAccessibilityLabel,
-            hint: densityHint
+            densityAccessibilityLabel: densityAccessibilityLabel,
+            densityHint: densityHint
         )
     }
 }
