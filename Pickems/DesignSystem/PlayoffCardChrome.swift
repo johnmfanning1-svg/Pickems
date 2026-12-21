@@ -204,7 +204,7 @@ enum PlayoffChrome {
         static let light = PlayoffInkTokens(
             textPrimary: ColorContrast.RGB(r: 20 / 255, g: 20 / 255, b: 26 / 255),
             textSecondary: ColorContrast.RGB(r: 60 / 255, g: 60 / 255, b: 67 / 255),
-            headerNote: ColorContrast.RGB(r: 122 / 255, g: 94 / 255, b: 28 / 255),
+            headerNote: ColorContrast.RGB(r: 96 / 255, g: 72 / 255, b: 18 / 255),
             quarterCaption: ColorContrast.RGB(r: 128 / 255, g: 96 / 255, b: 24 / 255),
             covered: ColorContrast.RGB(r: 22 / 255, g: 120 / 255, b: 60 / 255),
             pillText: ColorContrast.RGB(r: 40 / 255, g: 40 / 255, b: 46 / 255),

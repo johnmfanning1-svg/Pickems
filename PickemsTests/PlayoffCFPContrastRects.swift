@@ -49,7 +49,8 @@ enum PlayoffCFPContrastRects {
         )
     }
 
-    static let liveHeader = band(centerX: 0.17, centerY: y(71, height: 16), width: w(132), height: h(16))
+  // Full event-note header band (comfortable layout reference: 780×382; taller exports rescale in measurement).
+    static let liveHeader = band(centerX: 0.30, centerY: y(66, height: 34), width: w(290), height: h(34))
     static let liveVersus = band(centerX: 0.485, centerY: y(204, height: 14), width: w(52), height: h(16))
     static let liveScore = band(centerX: 0.485, centerY: y(220, height: 18), width: w(88), height: h(22))
     static let liveQuarterCaption = band(centerX: 0.485, centerY: y(256, height: 16), width: w(64), height: h(20))
