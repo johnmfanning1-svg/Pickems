@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension View {
     @ViewBuilder
@@ -115,6 +116,44 @@ enum PickemsCardsAccessoryRowLayout {
     /// Screen width 375 minus `PickemsSectionHeader` horizontal padding (2 × 16).
     static let sectionHeaderContentWidth: CGFloat = 343
     static let accessibilityIdentifier = "pickems-cards-accessory-row"
+    static let minimumSegmentTitleScale: CGFloat = 0.8
+    static let narrowSegmentTitles = ["All", "Playoffs", "Comfortable", "Dense"]
+
+    /// Each segmented control gets half the row minus `PickemsSpacing.xxs` between them.
+    static func perSegmentTitleWidth(contentWidth: CGFloat = sectionHeaderContentWidth) -> CGFloat {
+        let pickerSpan = (contentWidth - PickemsSpacing.xxs) / 2
+        return max(pickerSpan / 2 - 6, 1)
+    }
+
+    static func segmentTitleNaturalWidth(_ title: String, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let base = UIFont.systemFont(ofSize: 13, weight: .regular)
+        let scaled = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: base)
+        let sized = dynamicTypeSize.scaledUIFont(from: scaled)
+        return (title as NSString).size(withAttributes: [.font: sized]).width
+    }
+
+    static func segmentTitlesFitAtNarrowWidth(dynamicTypeSize: DynamicTypeSize) -> Bool {
+        let segmentWidth = perSegmentTitleWidth()
+        return narrowSegmentTitles.allSatisfy { title in
+            segmentTitleNaturalWidth(title, dynamicTypeSize: dynamicTypeSize) * minimumSegmentTitleScale
+                <= segmentWidth + 0.5
+        }
+    }
+}
+
+private extension DynamicTypeSize {
+    func scaledUIFont(from font: UIFont) -> UIFont {
+        switch self {
+        case .xLarge:
+            return font.withSize(font.pointSize * 1.12)
+        case .xxLarge:
+            return font.withSize(font.pointSize * 1.2)
+        case .xxxLarge:
+            return font.withSize(font.pointSize * 1.32)
+        default:
+            return font
+        }
+    }
 }
 
 /// Playoff scope (leading) and density (trailing) on one row in the Spread Pickems header.
