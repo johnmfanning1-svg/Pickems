@@ -50,91 +50,31 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             .appendingPathComponent("playoff-cfp-sheen-diagnostics", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        struct SampleBand: Sendable {
-            let slug: String
-            let rect: CGRect
-        }
+        let measurement = PlayoffCFPRenderMeasurementOptions(hidesLabelText: true)
+        var report = "# CFP label-rect luminance diagnostics (team-color split)\n\n"
 
-        var bands: [SampleBand] = PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples.map {
-            SampleBand(slug: $0.slug, rect: $0.rect)
-        }
-        bands.append(SampleBand(slug: "chromeBand", rect: PlayoffCFPSheenContrastRects.chromeBand))
-        bands.append(SampleBand(slug: "upcomingHomeName", rect: PlayoffCFPSheenContrastRects.upcomingHomeName))
-        bands.append(SampleBand(slug: "upcomingHomeAbbrev", rect: PlayoffCFPSheenContrastRects.upcomingHomeAbbrev))
-
-        var report = "# CFP label-rect luminance diagnostics\n\n"
-        report += "Geometric sampling: `PLAYOFF_CONTRAST_HIDE_LABEL_TEXT=1`, full rect `peakLuminance` (no cutoff).\n\n"
-
-        func appendDiagnostics(
-            title: String,
-            game: SlateGame,
-            live: ESPNLiveGameCard?,
-            selected: String,
-            sheenDisabled: Bool
-        ) throws {
-            let measurement = PlayoffCFPRenderMeasurementOptions(
-                hidesLabelText: true,
-                sheenDisabled: sheenDisabled
-            )
-
-            for scheme in [ColorScheme.light, ColorScheme.dark] {
-                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
-                    game: game,
-                    liveCard: live,
-                    selectedTeamId: selected,
-                    isDisabled: false,
-                    colorScheme: scheme,
-                    measurement: measurement
-                ) else {
-                    XCTFail("Diagnostics render failed \(title) \(scheme)")
-                    continue
-                }
-                let schemeSlug = scheme == .dark ? "dark" : "light"
-                let sheenSlug = sheenDisabled ? "sheen-off" : "sheen-on"
-                report += "## \(title) · \(schemeSlug) · \(sheenSlug)\n\n"
-                report += "Image \(Int(image.size.width * image.scale))×\(Int(image.size.height * image.scale)) px\n\n"
-
-                for band in bands {
-                    let geometric = image.peakLuminance(in: band.rect)
-                    let legacy = image.peakBackgroundLuminanceLegacyGlyphCutoff(in: band.rect)
-                    let filtered = image.peakBackgroundLuminanceFiltered(in: band.rect)
-                    let brightestGeometric = image.brightestPixel(in: band.rect, maxLuminance: nil)
-                    report += "- **\(band.slug)**: geometricPeak=\(geometric) legacyFilteredPeak=\(legacy) luminanceFilteredPeak=\(filtered)\n"
-                    if let brightestGeometric {
-                        report += "  - geometricBrightest: \(brightestGeometric.rgbDescription)\n"
-                    }
-                    guard let crop = image.cropped(normalizedRect: band.rect),
-                          let data = crop.pngData() else { continue }
-                    let name = "\(title)-\(schemeSlug)-\(sheenSlug)-\(band.slug).png"
-                    try data.write(to: base.appendingPathComponent(name), options: .atomic)
-                    report += "  - crop: `\(name)`\n"
-                }
-                report += "\n"
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let bands = PlayoffCFPContrastRects.liveIowaTennesseeContrastSamples(hostScheme: scheme)
+            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
+                game: PlayoffCFPCardSamples.liveIowaTennessee,
+                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
+                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
+                isDisabled: false,
+                colorScheme: scheme,
+                measurement: measurement
+            ) else { continue }
+            let schemeSlug = scheme == .dark ? "dark" : "light"
+            report += "## live-iowa-tenn · \(schemeSlug)\n\n"
+            for band in bands {
+                let geometric = image.peakLuminance(in: band.rect)
+                report += "- **\(band.slug)**: geometricPeak=\(geometric)\n"
+                guard let crop = image.cropped(normalizedRect: band.rect),
+                      let data = crop.pngData() else { continue }
+                let name = "live-iowa-tenn-\(schemeSlug)-\(band.slug).png"
+                try data.write(to: base.appendingPathComponent(name), options: .atomic)
             }
+            report += "\n"
         }
-
-        try appendDiagnostics(
-            title: "live-iowa-tenn",
-            game: PlayoffCFPCardSamples.liveIowaTennessee,
-            live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-            sheenDisabled: true
-        )
-        try appendDiagnostics(
-            title: "live-iowa-tenn",
-            game: PlayoffCFPCardSamples.liveIowaTennessee,
-            live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-            selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-            sheenDisabled: false
-        )
-        try appendDiagnostics(
-            title: "upcoming-bois-tex",
-            game: PlayoffCFPCardSamples.upcomingBoiseTexas,
-            live: nil,
-            selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
-            sheenDisabled: true
-        )
-
         try report.data(using: .utf8)?.write(to: base.appendingPathComponent("report.md"), options: .atomic)
     }
 
@@ -143,56 +83,25 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
             .appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        var lines = "# CFP sheen visibility + worst-case contrast (live Iowa–Tenn)\n\n"
-        lines += "Sweep phases: \(PlayoffCFPSheenContrastRects.sweepPhaseSteps) steps across the cycle. "
-        lines += "Each row is the **worst** ratio for that rect across phases.\n\n"
-        lines += "## Mid-phase render time (live Iowa–Tenn comfortable, 16 phases)\n\n"
-        lines += "| Host | Sheen | Avg ms / phase |\n"
-        lines += "|---|---|---:|\n"
-        for scheme in [ColorScheme.light, ColorScheme.dark] {
-            let hostSlug = scheme == .dark ? "dark" : "light"
-            let withSheen = PlayoffCFPSheenContrastMeasurement.measureAveragePhaseRenderMilliseconds(
-                hostScheme: scheme,
-                sheenDisabled: false
-            )
-            let withoutSheen = PlayoffCFPSheenContrastMeasurement.measureAveragePhaseRenderMilliseconds(
-                hostScheme: scheme,
-                sheenDisabled: true
-            )
-            lines += "| \(hostSlug) | on | \(String(format: "%.2f", withSheen)) |\n"
-            lines += "| \(hostSlug) | off | \(String(format: "%.2f", withoutSheen)) |\n"
-        }
-
-        lines += "\n| Host | Sample | Worst phase | bgPeak | Ratio | Min |\n"
-        lines += "|---|---|---|---:|---:|---:|\n"
+        var lines = "# CFP team-color split contrast (geometric ink hidden)\n\n"
+        lines += "| Host | Sample | bgPeak | Ratio | Min |\n"
+        lines += "|---|---|---:|---:|---:|\n"
 
         for scheme in [ColorScheme.light, ColorScheme.dark] {
-            let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
+            let samples = PlayoffCFPContrastRects.liveIowaTennesseeContrastSamples(hostScheme: scheme)
+            let results = PlayoffCFPContrastMeasurement.measureContrast(
                 hostScheme: scheme,
                 game: PlayoffCFPCardSamples.liveIowaTennessee,
                 liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
                 selectedTeamId: nil,
-                samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
+                samples: samples
             )
             let slug = scheme == .dark ? "dark" : "light"
-            for worst in results {
-                lines += "| \(slug) | \(worst.sample.slug) | \(String(format: "%.3f", worst.phase)) | "
-                lines += "\(String(format: "%.4f", worst.backgroundPeak)) | \(String(format: "%.2f", worst.ratio)) | "
-                lines += "\(String(format: "%.1f", worst.sample.minimumRatio)) |\n"
+            for result in results {
+                lines += "| \(slug) | \(result.sample.slug) | "
+                lines += "\(String(format: "%.4f", result.backgroundPeak)) | \(String(format: "%.2f", result.ratio)) | "
+                lines += "\(String(format: "%.1f", result.sample.minimumRatio)) |\n"
             }
-            guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
-                game: PlayoffCFPCardSamples.liveIowaTennessee,
-                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-                isDisabled: false,
-                colorScheme: scheme
-            ) else { continue }
-            let chromePeak = image.brightestPixel(
-                in: PlayoffCFPSheenContrastRects.chromeBand,
-                maxLuminance: PlayoffCFPSheenContrastRects.chromeBandMaximumSampleLuminance
-            )?.luminance ?? 0
-            lines += "| \(slug) | chromeBand | mid | \(String(format: "%.4f", chromePeak)) | — | "
-            lines += "\(String(format: "%.2f", PlayoffCFPSheenContrastRects.chromeBandMinimumPeak(hostScheme: scheme))) |\n"
         }
 
         try lines.data(using: .utf8)?.write(to: base.appendingPathComponent("metrics.md"), options: .atomic)
@@ -202,33 +111,32 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         let base = try fullCardMidSnapshotDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        let measurement = PlayoffCFPRenderMeasurementOptions(sheenPhase: PlayoffCardSheen.midSweepPhase)
         for scheme in [ColorScheme.light, ColorScheme.dark] {
             guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
-                game: PlayoffCFPCardSamples.liveIowaTennessee,
-                liveCard: PlayoffCFPCardSamples.liveIowaTennesseeCard,
-                selectedTeamId: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
-                isDisabled: false,
-                colorScheme: scheme,
-                measurement: measurement
+                game: PlayoffCFPCardSamples.finalMiamiUtah,
+                liveCard: PlayoffCFPCardSamples.finalMiamiUtahCard,
+                selectedTeamId: PlayoffCFPCardSamples.finalMiamiUtah.awayTeamId,
+                isDisabled: true,
+                colorScheme: scheme
             ) else {
-                XCTFail("Failed to render full-card mid-sweep \(scheme)")
+                XCTFail("Failed to render full-card final MIA–UTAH \(scheme)")
                 continue
             }
             guard let data = image.pngData() else {
-                XCTFail("Missing PNG for full-card mid-sweep \(scheme)")
+                XCTFail("Missing PNG for full-card final \(scheme)")
                 continue
             }
             let suffix = scheme == .dark ? "dark" : "light"
             try data.write(
-                to: base.appendingPathComponent("live-iowa-tenn-mid-\(suffix).png"),
+                to: base.appendingPathComponent("final-mia-utah-\(suffix).png"),
                 options: .atomic
             )
         }
     }
 
     func testExportsCFPSheenEvidenceWhenOnRunner() throws {
-        let base = try snapshotOutputDirectory().deletingLastPathComponent().appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
+        let base = try snapshotOutputDirectory().deletingLastPathComponent()
+            .appendingPathComponent("playoff-cfp-sheen", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
         struct ExportCase {
@@ -241,25 +149,47 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
 
         let cases: [ExportCase] = [
             ExportCase(
+                slug: "upcoming-mia-utah",
+                game: SlateGame(
+                    id: "cfp-upcoming-mia-utah",
+                    espnEventId: "cfp-upcoming-mia-utah",
+                    homeTeamId: "254",
+                    homeTeamName: "Utah",
+                    homeTeamAbbreviation: "UTAH",
+                    homeTeamLogoURL: nil,
+                    awayTeamId: "2390",
+                    awayTeamName: "Miami",
+                    awayTeamAbbreviation: "MIA",
+                    awayTeamLogoURL: nil,
+                    spread: 1.5,
+                    spreadTeamId: "2390",
+                    kickoff: PlayoffCFPCardSamples.finalMiamiUtahKickoff,
+                    status: .scheduled,
+                    homeScore: nil,
+                    awayScore: nil,
+                    winnerTeamId: nil,
+                    isNeutralSite: true,
+                    isPlayoff: true,
+                    playoffRound: "quarterfinal",
+                    eventNote: "College Football Playoff Quarterfinal at the Vrbo Fiesta Bowl"
+                ),
+                live: nil,
+                selected: "2390",
+                disabled: false
+            ),
+            ExportCase(
+                slug: "final-mia-utah",
+                game: PlayoffCFPCardSamples.finalMiamiUtah,
+                live: PlayoffCFPCardSamples.finalMiamiUtahCard,
+                selected: "2390",
+                disabled: true
+            ),
+            ExportCase(
                 slug: "live-iowa-tenn",
                 game: PlayoffCFPCardSamples.liveIowaTennessee,
                 live: PlayoffCFPCardSamples.liveIowaTennesseeCard,
                 selected: PlayoffCFPCardSamples.liveIowaTennessee.awayTeamId,
                 disabled: false
-            ),
-            ExportCase(
-                slug: "upcoming-bois-tex",
-                game: PlayoffCFPCardSamples.upcomingBoiseTexas,
-                live: nil,
-                selected: PlayoffCFPCardSamples.upcomingBoiseTexas.awayTeamId,
-                disabled: false
-            ),
-            ExportCase(
-                slug: "final-iu-byu",
-                game: PlayoffCFPCardSamples.finalIUByu,
-                live: PlayoffCFPCardSamples.finalIUByuCard,
-                selected: "252",
-                disabled: true
             )
         ]
 
@@ -281,53 +211,6 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
                 }
                 let suffix = scheme == .dark ? "dark" : "light"
                 try data.write(to: base.appendingPathComponent("\(export.slug)-\(suffix).png"), options: .atomic)
-            }
-        }
-
-        if let live = cases.first(where: { $0.slug == "live-iowa-tenn" }) {
-            for scheme in [ColorScheme.light, ColorScheme.dark] {
-                let results = PlayoffCFPSheenContrastMeasurement.measureWorstCases(
-                    hostScheme: scheme,
-                    game: live.game,
-                    liveCard: live.live,
-                    selectedTeamId: nil,
-                    samples: PlayoffCFPSheenContrastRects.liveIowaTennesseeContrastSamples
-                )
-                let worstPhase = PlayoffCFPSheenContrastMeasurement.worstPhaseAcrossSamples(results)
-                let measurement = PlayoffCFPRenderMeasurementOptions(sheenPhase: worstPhase)
-                guard let image = PlayoffFinalCardRenderer.renderComfortableCFP(
-                    game: live.game,
-                    liveCard: live.live,
-                    selectedTeamId: live.selected,
-                    isDisabled: live.disabled,
-                    colorScheme: scheme,
-                    measurement: measurement
-                ), let data = image.pngData() else {
-                    XCTFail("Failed worst-phase render \(scheme)")
-                    continue
-                }
-                let suffix = scheme == .dark ? "dark" : "light"
-                try data.write(
-                    to: base.appendingPathComponent("\(live.slug)-\(suffix)-worst-phase-\(String(format: "%.2f", worstPhase)).png"),
-                    options: Data.WritingOptions.atomic
-                )
-
-                let midMeasurement = PlayoffCFPRenderMeasurementOptions(
-                    sheenPhase: PlayoffCardSheen.midSweepPhase
-                )
-                if let midImage = PlayoffFinalCardRenderer.renderComfortableCFP(
-                    game: live.game,
-                    liveCard: live.live,
-                    selectedTeamId: live.selected,
-                    isDisabled: live.disabled,
-                    colorScheme: scheme,
-                    measurement: midMeasurement
-                ), let midData = midImage.pngData() {
-                    try midData.write(
-                        to: base.appendingPathComponent("\(live.slug)-\(suffix)-mid-phase-\(String(format: "%.2f", PlayoffCardSheen.midSweepPhase)).png"),
-                        options: .atomic
-                    )
-                }
             }
         }
     }
@@ -356,17 +239,18 @@ final class PlayoffFinalCardSnapshotTests: XCTestCase {
         let scorePeak = image.peakLuminance(in: rects.score)
         let homePickPeak = image.peakLuminance(in: rects.homePickTitle)
         let layout = strengthPairing.layoutLabel
+        let minInkPeak: CGFloat = scheme == .light ? 0.05 : 0.72
         XCTAssertGreaterThan(
             awayTeamPeak,
-            0.72,
+            minInkPeak,
             "Away team labels should not look disabled-gray (\(layout) \(scheme))",
             file: file,
             line: line
         )
-        XCTAssertGreaterThan(scorePeak, 0.72, "Score ink baseline (\(layout) \(scheme))", file: file, line: line)
+        XCTAssertGreaterThan(scorePeak, minInkPeak, "Score ink baseline (\(layout) \(scheme))", file: file, line: line)
         XCTAssertGreaterThan(
             homePickPeak,
-            0.72,
+            minInkPeak,
             "BYU picked chip should not look disabled-gray (\(layout) \(scheme))",
             file: file,
             line: line

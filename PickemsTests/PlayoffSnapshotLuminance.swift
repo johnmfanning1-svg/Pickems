@@ -53,7 +53,7 @@ extension UIImage {
     /// Diagnostic: luminance-filtered peak (not used for pass/fail — avoids circular band exclusion).
     func peakBackgroundLuminanceFiltered(
         in normalizedRect: CGRect,
-        surfaceLuminanceCap: CGFloat = PlayoffCardSheen.maxBackgroundLuminanceForWhiteText + 0.02
+        surfaceLuminanceCap: CGFloat = 0.96
     ) -> CGFloat {
         let surface = rasterSnapshot(in: normalizedRect).luminances.filter { $0 <= surfaceLuminanceCap }
         return surface.max() ?? 1
@@ -95,7 +95,7 @@ extension UIImage {
     /// Largest absolute luminance delta between adjacent glass pixels (ignores text / pick edges).
     func maxAdjacentLuminanceStep(
         in normalizedRect: CGRect,
-        surfaceRange: ClosedRange<CGFloat> = PlayoffCFPSheenContrastRects.maskEdgeSurfaceLuminanceRange
+        surfaceRange: ClosedRange<CGFloat> = 0.015...0.38
     ) -> CGFloat {
         let snapshot = rasterSnapshot(in: normalizedRect)
         let width = snapshot.sampleWidth
