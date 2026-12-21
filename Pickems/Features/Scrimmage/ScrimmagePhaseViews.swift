@@ -441,6 +441,7 @@ struct ScrimmageScoreCard: View {
     let pickedTeamId: String?
     var showsResult: Bool
     @Environment(\.themePalette) private var theme
+    @Environment(\.colorScheme) private var hostAppearance
 
     var body: some View {
         PickemsCard {
@@ -504,6 +505,15 @@ struct ScrimmageScoreCard: View {
             Text("Final")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(PickemsColors.textSecondary)
+        case .voided:
+            Text(SlateGame.GameStatus.voidedDisplayTitle)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(
+                    GamePickRowPresentation.voidedStatusLabelColor(
+                        hostAppearance: hostAppearance,
+                        onPlayoffGlass: false
+                    )
+                )
         }
     }
 

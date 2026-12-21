@@ -127,6 +127,7 @@ struct LiveGameRow: View {
                 case .win: parts.append("pick won")
                 case .loss: parts.append("pick lost")
                 case .push: parts.append("push")
+                case .voided: parts.append(SlateGame.GameStatus.voidedDisplayTitle.lowercased())
                 case .pending: parts.append("result pending")
                 }
             }
@@ -140,6 +141,7 @@ struct LiveGameRow: View {
         case .win: Image(systemName: "checkmark.circle.fill")
         case .loss: Image(systemName: "xmark.circle.fill")
         case .push: Image(systemName: "minus.circle.fill")
+        case .voided: Image(systemName: "slash.circle")
         case .pending, .none: EmptyView()
         }
     }
@@ -149,6 +151,7 @@ struct LiveGameRow: View {
         case .win: return PickemsColors.success
         case .loss: return GamePickRowPresentation.pickResultTone(.loss).color
         case .push: return PickemsColors.textSecondary
+        case .voided: return GamePickRowPresentation.pickResultTone(.voided).color
         case .pending, .none: return PickemsColors.warning
         }
     }

@@ -81,6 +81,7 @@ struct StandingsSnapshot: Codable, Equatable {
         case loss
         case push
         case pending
+        case voided
     }
 
     struct SnapshotEntry: Codable, Equatable, Identifiable {

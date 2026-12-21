@@ -96,6 +96,19 @@ struct LiveActivityContentTests {
         #expect(state.picks[1].opponentScore == 20)
     }
 
+    @Test func voidedPickShowsVoidedNotFinal() {
+        let state = LiveActivityContent.build(
+            games: [game("voided", status: .voided, kickoff: 2)],
+            picks: ["voided": "HOME"],
+            pickMode: .ats
+        )
+        #expect(state.picks.count == 1)
+        #expect(state.picks[0].phase == "voided")
+        #expect(state.picks[0].result == "voided")
+        #expect(state.picks[0].resultLabel == SlateGame.GameStatus.voidedDisplayTitle)
+        #expect(state.picks[0].pickedScore == nil)
+    }
+
     @Test func atsFinalWonLostAndPush() {
         let state = LiveActivityContent.build(
             games: [

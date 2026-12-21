@@ -46,6 +46,14 @@ struct PlayoffCardContrastTests {
         )
     }
 
+    @Test @MainActor func voidedBoiseTexasCaptionMeetsContrastLightHost() {
+        assertVoidedPlayoffCaptionMeetsContrast(hostScheme: .light)
+    }
+
+    @Test @MainActor func voidedBoiseTexasCaptionMeetsContrastDarkHost() {
+        assertVoidedPlayoffCaptionMeetsContrast(hostScheme: .dark)
+    }
+
     @Test @MainActor func finalMiamiUtahLabelsMeetContrastDarkMode() {
         assertAllSamplesMeetContrast(
             hostScheme: .dark,
@@ -129,6 +137,28 @@ struct PlayoffCardContrastTests {
 
     @Test @MainActor func contrastLabelRectsOverlapVisibleInkDarkHost() {
         assertLabelRectsOverlapInk(hostScheme: .dark)
+    }
+
+    @MainActor
+    private func assertVoidedPlayoffCaptionMeetsContrast(hostScheme: ColorScheme) {
+        let game = PlayoffCFPCardSamples.voidedBoiseTexas
+        let sample = PlayoffCFPContrastSample(
+            slug: "voidedCaption",
+            rect: PlayoffCFPContrastRects.liveQuarterCaption,
+            foreground: GamePickRowPresentation.voidedStatusLabelRGB(
+                hostAppearance: hostScheme,
+                onPlayoffGlass: true
+            )
+        )
+        let results = PlayoffCFPContrastMeasurement.measureContrast(
+            hostScheme: hostScheme,
+            game: game,
+            liveCard: nil,
+            selectedTeamId: game.awayTeamId,
+            samples: [sample]
+        )
+        #expect(results.count == 1)
+        #expect(results[0].ratio >= CGFloat(ColorContrast.minimumAccentContrast))
     }
 
     @MainActor

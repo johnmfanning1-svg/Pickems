@@ -215,7 +215,7 @@ struct ESPNLiveGameCard: Identifiable, Equatable {
     var statusLabel: String? = nil
 
     enum PickResult: Equatable {
-        case win, loss, push, pending
+        case win, loss, push, pending, voided
     }
 
     var hasUserPick: Bool { userPickTeamAbbreviation != nil || pickResult != nil }

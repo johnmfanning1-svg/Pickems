@@ -1,8 +1,39 @@
 import Foundation
+import SwiftUI
 
 /// Shared pick-row rules for Comfortable and Dense. Views render these values; they do not
 /// reimplement selection, rank, spread, status, or VoiceOver copy.
 enum GamePickRowPresentation {
+    /// Terminal voided copy uses primary ink (same weight as Final) so it stays ≥4.5:1 on card and playoff glass.
+    static func voidedStatusLabelColor(hostAppearance: ColorScheme, onPlayoffGlass: Bool) -> Color {
+        if onPlayoffGlass {
+            return PlayoffChrome.ink(hostAppearance: hostAppearance).textPrimary.color
+        }
+        return PickemsColors.textPrimary
+    }
+
+    static func voidedStatusLabelRGB(hostAppearance: ColorScheme, onPlayoffGlass: Bool) -> ColorContrast.RGB {
+        if onPlayoffGlass {
+            return PlayoffChrome.ink(hostAppearance: hostAppearance).textPrimary
+        }
+        return PickemsSurfaces.palette(for: hostAppearance).textPrimary
+    }
+
+    static let comfortableDisabledRowOpacity = 0.55
+    static let denseDisabledRowOpacity = 0.5
+
+    /// Playoff and voided rows keep full foreground opacity when the pick controls are locked.
+    static func rowOpacity(
+        isDisabled: Bool,
+        isPlayoffGame: Bool,
+        status: SlateGame.GameStatus,
+        dense: Bool
+    ) -> Double {
+        if isPlayoffGame || status == .voided { return 1 }
+        guard isDisabled else { return 1 }
+        return dense ? denseDisabledRowOpacity : comfortableDisabledRowOpacity
+    }
+
     static func resolvedSelectedTeamId(_ selectedTeamId: String?) -> String? {
         guard let selectedTeamId, !selectedTeamId.isEmpty else { return nil }
         return selectedTeamId
@@ -46,6 +77,7 @@ enum GamePickRowPresentation {
         case live(score: String, period: String)
         case final(label: String, result: ESPNLiveGameCard.PickResult?)
         case locked(time: String)
+        case voided
     }
 
     static func statusColumn(
@@ -81,6 +113,8 @@ enum GamePickRowPresentation {
                 return .locked(time: time)
             }
             return .scheduled(time: time)
+        case .voided:
+            return .voided
         }
     }
 
@@ -112,6 +146,9 @@ enum GamePickRowPresentation {
         case .locked:
             parts.append(lockedCaption ?? "Locked at kickoff")
             parts.append(kickoffMetaLine)
+        case .voided:
+            parts.append(SlateGame.GameStatus.voidedDisplayTitle)
+            parts.append(SlateGame.GameStatus.voidedSpokenDetail)
         }
         return parts.joined(separator: ". ")
     }
@@ -122,6 +159,7 @@ enum GamePickRowPresentation {
         case .loss: return "Loss"
         case .push: return "Push"
         case .pending: return "Pending"
+        case .voided: return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 
@@ -139,6 +177,7 @@ enum GamePickRowPresentation {
         case .loss: return .lost
         case .push: return .secondary
         case .pending: return .warning
+        case .voided: return .secondary
         }
     }
 
@@ -148,6 +187,7 @@ enum GamePickRowPresentation {
         case .loss: return "Loss"
         case .push: return "Push"
         case .pending: return "Pending"
+        case .voided: return SlateGame.GameStatus.voidedDisplayTitle
         }
     }
 
@@ -161,12 +201,20 @@ enum GamePickRowPresentation {
         var score: String
         var caption: String
         var captionIsLive: Bool
+        var captionIsVoided: Bool = false
     }
 
     static func comfortableScoreColumn(from column: StatusColumn) -> ComfortableScoreColumn? {
         switch column {
         case .scheduled, .locked:
             return nil
+        case .voided:
+            return ComfortableScoreColumn(
+                score: "",
+                caption: SlateGame.GameStatus.voidedDisplayTitle,
+                captionIsLive: false,
+                captionIsVoided: true
+            )
         case .live(let score, let period):
             return ComfortableScoreColumn(
                 score: score,

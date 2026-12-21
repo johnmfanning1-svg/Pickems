@@ -740,6 +740,14 @@ struct ESPNServiceTests {
         )
     }
 
+    @Test func slateLiveCardVoidedPickResultIsVoidedNotPending() {
+        var slate = makeSlate(id: "voided-1", espnEventId: "401999")
+        slate.status = .voided
+        let card = ESPNService.card(from: slate, userPicks: ["voided-1": "home"])
+        #expect(card.pickResult == .voided)
+        #expect(card.statusDetail == SlateGame.GameStatus.voidedDisplayTitle)
+    }
+
     @Test func cardFromSlateMarksGroupAndMyPicks() {
         let slate = makeSlate(id: "firestore-1", espnEventId: "401856766")
         let card = ESPNService.card(from: slate, userPicks: ["firestore-1": "home"])

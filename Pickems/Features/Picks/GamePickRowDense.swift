@@ -162,7 +162,7 @@ struct GamePickRowDense: View {
         from _: GamePickRowPresentation.PickWatch,
         to new: GamePickRowPresentation.PickWatch
     ) {
-        if new.status != .final {
+        if new.status != .final, new.status != .voided {
             watching = true
             return
         }
@@ -399,7 +399,14 @@ struct GamePickRowDense: View {
             }
         }
         .disabled(isDisabled)
-        .opacity(isPlayoffGame ? 1 : (isDisabled ? 0.5 : 1))
+        .opacity(
+            GamePickRowPresentation.rowOpacity(
+                isDisabled: isDisabled,
+                isPlayoffGame: isPlayoffGame,
+                status: displayedStatus,
+                dense: true
+            )
+        )
         .accessibilityLabel(pillLabel)
         .accessibilityAddTraits(access.isSelected ? [.isSelected] : [])
         .accessibilityHint(access.hint)
@@ -436,6 +443,15 @@ struct GamePickRowDense: View {
                 if let result {
                     resultIcon(result)
                 }
+            case .voided:
+                Text(SlateGame.GameStatus.voidedDisplayTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(
+                        GamePickRowPresentation.voidedStatusLabelColor(
+                            hostAppearance: hostAppearance,
+                            onPlayoffGlass: isPlayoffGame
+                        )
+                    )
             }
         }
         .lineLimit(1)
@@ -480,6 +496,10 @@ struct GamePickRowDense: View {
             Image(systemName: "clock.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(PickemsColors.warning)
+        case .voided:
+            Image(systemName: "slash.circle")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(GamePickRowPresentation.pickResultTone(result).color)
         }
     }
 

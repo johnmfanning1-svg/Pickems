@@ -108,6 +108,16 @@ struct WidgetStalenessTests {
         #expect(WidgetScoreboard.pickStatus(finalWin, now: now) == .finalWin)
         #expect(WidgetScoreboard.pickStatus(finalLoss, now: now) == .finalLoss)
         #expect(WidgetScoreboard.pickStatus(push, now: now) == .push)
+        let voided = game(
+            id: "voided",
+            kickoff: now.addingTimeInterval(-120),
+            away: nil,
+            home: nil,
+            pick: "OSU",
+            final: false,
+            result: .voided
+        )
+        #expect(WidgetScoreboard.pickStatus(voided, now: now) == .voided)
         #expect(WidgetPickStatus.finalWin.glyph == "✓")
         #expect(WidgetPickStatus.finalLoss.glyph == "✗")
         #expect(WidgetPickStatus.tied.glyph == "–")

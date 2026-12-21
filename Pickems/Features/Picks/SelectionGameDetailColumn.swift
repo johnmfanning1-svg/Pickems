@@ -3,6 +3,7 @@ import SwiftUI
 /// Compact trailing column on a Selections card. Kickoff (or live/final) sits on top.
 struct SelectionGameDetailColumn: View {
     let detail: SelectionGameDetail
+    @Environment(\.colorScheme) private var hostAppearance
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
@@ -39,6 +40,11 @@ struct SelectionGameDetailColumn: View {
             PickemsColors.warning
         case .scheduled, .final:
             PickemsColors.textPrimary
+        case .voided:
+            GamePickRowPresentation.voidedStatusLabelColor(
+                hostAppearance: hostAppearance,
+                onPlayoffGlass: false
+            )
         }
     }
 }

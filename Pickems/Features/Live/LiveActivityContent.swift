@@ -20,7 +20,7 @@ struct LiveActivityPick: Codable, Hashable {
     var opponent: String
     var pickedScore: Int?
     var opponentScore: Int?
-    /// `live`, `upcoming`, or `final`.
+    /// `live`, `upcoming`, `final`, or `voided`.
     var phase: String
     /// `pending`, `covering`, `trailing`, `won`, `lost`, or `push`.
     var result: String
@@ -265,6 +265,7 @@ enum LiveActivityContent {
         guard limit > 0 else { return [] }
         let live = all.filter { $0.game.status == .inProgress }.sorted(by: earlierKickoff)
         let upcoming = all.filter { $0.game.status == .scheduled }.sorted(by: earlierKickoff)
+        let voided = all.filter { $0.game.status == .voided }.sorted(by: laterKickoff)
         let finals = all.filter { $0.game.status == .final }.sorted(by: laterKickoff)
         var chosen: [Candidate] = []
         for item in live {
@@ -273,6 +274,10 @@ enum LiveActivityContent {
         }
         if chosen.count < limit, let next = upcoming.first {
             chosen.append(next)
+        }
+        for item in voided {
+            guard chosen.count < limit else { break }
+            chosen.append(item)
         }
         for item in finals {
             guard chosen.count < limit else { break }
@@ -295,7 +300,10 @@ enum LiveActivityContent {
         let game = candidate.game
         let pickedIsHome = candidate.pickedTeamId == game.homeTeamId
         let graded = grade(game: game, pickedTeamId: candidate.pickedTeamId, pickMode: pickMode)
-        let ready = game.status != .scheduled && game.homeScore != nil && game.awayScore != nil
+        let ready = game.status != .scheduled
+            && game.status != .voided
+            && game.homeScore != nil
+            && game.awayScore != nil
         return LiveActivityPick(
             gameId: game.id,
             picked: tag(
@@ -320,6 +328,9 @@ enum LiveActivityContent {
         pickedTeamId: String,
         pickMode: PickMode
     ) -> (result: String, label: String) {
+        if game.status == .voided {
+            return ("voided", SlateGame.GameStatus.voidedDisplayTitle)
+        }
         if game.status == .inProgress, game.homeScore == nil || game.awayScore == nil {
             return ("pending", "Live")
         }
@@ -348,6 +359,7 @@ enum LiveActivityContent {
         case .inProgress: return "live"
         case .final: return "final"
         case .scheduled: return "upcoming"
+        case .voided: return "voided"
         }
     }
 
