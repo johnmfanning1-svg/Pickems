@@ -5,6 +5,8 @@ import {
   isStaleLiveActivityTokenError,
   LIVE_ACTIVITY_FIELDS,
   liveActivityKey,
+  messagingErrorFields,
+  normalizeLiveActivityPushToken,
   planLiveActivityPushes,
   type LiveActivityPickSource,
 } from "./liveActivityContent";
@@ -35,8 +37,19 @@ export async function pushLiveActivityUpdates(input: {
   const subscriptions = subsSnap.docs.flatMap((doc) => {
     const data = doc.data();
     const fcmToken = text(data.fcmToken);
-    const liveActivityToken = text(data[LIVE_ACTIVITY_FIELDS.token]);
-    if (!fcmToken || !liveActivityToken) return [];
+    const rawActivityToken = text(data[LIVE_ACTIVITY_FIELDS.token]);
+    const liveActivityToken = normalizeLiveActivityPushToken(rawActivityToken);
+    if (!fcmToken) {
+      logger.warn("live activity subscription skipped", { userId: doc.id, reason: "missing_fcm_token" });
+      return [];
+    }
+    if (!liveActivityToken) {
+      logger.warn("live activity subscription skipped", {
+        userId: doc.id,
+        reason: rawActivityToken ? "invalid_live_activity_token" : "missing_live_activity_token",
+      });
+      return [];
+    }
     return [{ userId: doc.id, fcmToken, liveActivityToken }];
   });
   if (subscriptions.length === 0) return;
@@ -86,12 +99,14 @@ export async function pushLiveActivityUpdates(input: {
         picks: plan.pickCount,
       });
     } catch (err) {
+      const { code, message } = messagingErrorFields(err);
       logger.error("live activity push failed", {
         groupId: input.groupId,
         weekId: input.weekId,
         userId: plan.userId,
         event: plan.event,
-        code: codeOf(err),
+        code,
+        message,
       });
       if (!isStaleLiveActivityTokenError(err)) continue;
       try {
@@ -119,9 +134,5 @@ function text(value: unknown): string {
 }
 
 function codeOf(err: unknown): string {
-  if (!err || typeof err !== "object") return "";
-  const record = err as { code?: unknown; errorInfo?: { code?: unknown } };
-  if (typeof record.code === "string") return record.code;
-  if (typeof record.errorInfo?.code === "string") return record.errorInfo.code;
-  return "";
+  return messagingErrorFields(err).code;
 }
