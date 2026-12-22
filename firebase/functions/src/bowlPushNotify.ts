@@ -1,4 +1,4 @@
-import { FieldValue, Timestamp, type DocumentReference, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, type DocumentReference, type Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import {
   buildPlayoffMatchupPlans,
@@ -24,12 +24,7 @@ import { leagueDisplayName } from "./pushAlert";
 import { sendToUser, shouldSendDeadlinePush } from "./notifications";
 import { isBowlFullSlateWeek } from "./bowlWeek";
 import type { MemberPushPrefFields } from "./deadlinePushPrefs";
-import {
-  claimPushDedupe,
-  completePushAfterClaim,
-  pushDedupeExpireAt,
-  releasePushDedupe,
-} from "./pushDedupe";
+import { claimPushDedupe, completePushAfterClaim, releasePushDedupe } from "./pushDedupe";
 import { clipPushText, uniqueLeagueNames } from "./pushLeagueList";
 import { MAX_PUSH_BODY_LENGTH, MAX_PUSH_TITLE_LENGTH } from "./pushCopy";
 
@@ -86,11 +81,6 @@ export async function loadBowlWeeksForPush(
   return out;
 }
 
-/** @deprecated Use loadPickingBowlWeeksForPush */
-export async function loadActiveBowlWeeksForPush(db: Firestore): Promise<ActiveBowlWeek[]> {
-  return loadBowlWeeksForPush(db, ["picking", "locked"]);
-}
-
 export function collectPendingPlayoffGameIds(weeks: readonly ActiveBowlWeek[]): string[] {
   const ids = new Set<string>();
   for (const week of weeks) {
@@ -101,19 +91,40 @@ export function collectPendingPlayoffGameIds(weeks: readonly ActiveBowlWeek[]): 
   return [...ids];
 }
 
+export function hasPickablePlayoffCopy(
+  gameId: string,
+  weeks: readonly ActiveBowlWeek[],
+  nowMs: number
+): boolean {
+  for (const week of weeks) {
+    const game = week.games.find((g) => g.id === gameId);
+    if (game && gamePickableForPlayoffPush(game, week.week, nowMs)) return true;
+  }
+  return false;
+}
+
+export function shouldClearPlayoffPickablePending(
+  allRecipientsSettled: boolean,
+  stillPickable: boolean
+): boolean {
+  return allRecipientsSettled || !stillPickable;
+}
+
 export async function processPlayoffPickablePendingNotifications(
   db: Firestore,
   nowMs: number,
   extraGameIds: readonly string[] = []
 ): Promise<void> {
-  const weeks = await loadPickingBowlWeeksForPush(db);
-  const gameIds = new Set([...collectPendingPlayoffGameIds(weeks), ...extraGameIds]);
+  const pickingWeeks = await loadPickingBowlWeeksForPush(db);
+  const markerWeeks = await loadBowlWeeksForPush(db, ["picking", "locked"]);
+  const gameIds = new Set([...collectPendingPlayoffGameIds(markerWeeks), ...extraGameIds]);
   if (gameIds.size === 0) return;
 
   for (const gameId of gameIds) {
-    const allClear = await notifyOnePlayoffGamePickable(db, gameId, weeks, nowMs);
-    if (allClear) {
-      await clearPlayoffPickablePending(db, weeks, gameId);
+    const allClear = await notifyOnePlayoffGamePickable(db, gameId, pickingWeeks, nowMs);
+    const stillPickable = hasPickablePlayoffCopy(gameId, pickingWeeks, nowMs);
+    if (shouldClearPlayoffPickablePending(allClear, stillPickable)) {
+      await clearPlayoffPickablePending(db, markerWeeks, gameId);
     }
   }
 }
@@ -131,7 +142,6 @@ async function clearPlayoffPickablePending(
       week.weekRef.collection("games").doc(gameId).update({
         playoffPickableNotifyPending: FieldValue.delete(),
         playoffPickableNotifyPendingAt: FieldValue.delete(),
-        playoffPickableNotifyExpireAt: FieldValue.delete(),
       })
     );
   }
@@ -414,10 +424,9 @@ export async function loadPicksByUser(
   return picksByUserId;
 }
 
-export function playoffNotifyPendingPatch(now: Date = new Date()): Record<string, unknown> {
+export function playoffNotifyPendingPatch(): Record<string, unknown> {
   return {
     playoffPickableNotifyPending: true,
     playoffPickableNotifyPendingAt: FieldValue.serverTimestamp(),
-    playoffPickableNotifyExpireAt: Timestamp.fromDate(pushDedupeExpireAt(now)),
   };
 }

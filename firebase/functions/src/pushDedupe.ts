@@ -28,6 +28,7 @@ export function shouldClaimPushDedupe(
   if (existing == null) return true;
   if (existing.status === "sent") return false;
   const claimedAt = toMillis(existing.claimedAt);
+  // Legacy or partially written docs without claimedAt are safe to reclaim.
   if (claimedAt == null) return true;
   if (nowMs - claimedAt >= PUSH_DEDUPE_RETRY_MS) return true;
   return false;

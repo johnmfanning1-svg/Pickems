@@ -426,7 +426,7 @@ async function applyCatalogGameSyncTransaction(
     const data = snap.data() ?? {};
     const next = buildCatalogGameSyncPatch(weekData, data, payload, gameId, txnNow);
     if (next.playoffBecamePickable) {
-      Object.assign(next.patch, playoffNotifyPendingPatch(new Date(txnNow)));
+      Object.assign(next.patch, playoffNotifyPendingPatch());
     }
     if (Object.keys(next.patch).length === 0) return;
     txn.update(gameRef, next.patch);

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { shouldSendDeadlinePush } from "./deadlinePushPrefs";
-import { collectPendingPlayoffGameIds, filterLeaguesByPushPref } from "./bowlPushNotify";
+import {
+  collectPendingPlayoffGameIds,
+  filterLeaguesByPushPref,
+  shouldClearPlayoffPickablePending,
+} from "./bowlPushNotify";
 import { dedupeDocIdBowlDayBefore } from "./bowlDayBeforeReminder";
 import { gamePickableForPlayoffPush } from "./playoffMatchupPickable";
 import { Timestamp } from "firebase-admin/firestore";
@@ -20,7 +24,30 @@ describe("bowl push pref gates", () => {
   });
 });
 
+describe("shouldClearPlayoffPickablePending", () => {
+  it("clears when delivery settled or the game is no longer pickable", () => {
+    expect(shouldClearPlayoffPickablePending(true, true)).toBe(true);
+    expect(shouldClearPlayoffPickablePending(false, false)).toBe(true);
+    expect(shouldClearPlayoffPickablePending(false, true)).toBe(false);
+  });
+});
+
 describe("collectPendingPlayoffGameIds", () => {
+  it("finds markers on locked weeks", () => {
+    const ids = collectPendingPlayoffGameIds([
+      {
+        groupId: "g1",
+        weekId: "w1",
+        weekRef: {} as never,
+        week: { status: "locked" },
+        leagueName: "A",
+        memberIds: [],
+        games: [{ id: "espn-9", playoffPickableNotifyPending: true }],
+        picksByUserId: new Map(),
+      },
+    ]);
+    expect(ids).toEqual(["espn-9"]);
+  });
   it("reads durable pending markers on slate games", () => {
     const ids = collectPendingPlayoffGameIds([
       {
