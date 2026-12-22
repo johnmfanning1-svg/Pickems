@@ -135,11 +135,7 @@ import {
   tookTheLeadRecipients,
   userIdsWithPicks,
 } from "./leadAlert";
-import {
-  loadActiveBowlWeeksForPush,
-  notifyPlayoffMatchupsBecamePickable,
-  runBowlDayBeforeReminders,
-} from "./bowlPushNotify";
+import { processPlayoffPickablePendingNotifications, runBowlDayBeforeReminders } from "./bowlPushNotify";
 
 initializeApp();
 const db = getFirestore();
@@ -618,9 +614,12 @@ async function membersMissingSelections(
 }
 
 /** Bowl season: 24h before the first kickoff on each Eastern game day. */
-export const bowlDayBeforeReminders = onSchedule("every 15 minutes", async () => {
-  await runBowlDayBeforeReminders(db, Date.now());
-});
+export const bowlDayBeforeReminders = onSchedule(
+  { schedule: "every 15 minutes", timeoutSeconds: 120 },
+  async () => {
+    await runBowlDayBeforeReminders(db, Date.now());
+  }
+);
 
 /** Reminders 24h and 1h before pickDeadline for weeks still in picking. */
 export const deadlineReminders = onSchedule("every 15 minutes", async () => {
@@ -1196,9 +1195,10 @@ export const lockAndScoreWeeks = onSchedule(
     }
   }
 
-  if (playoffPickableGameIds.size > 0) {
-    const bowlWeeks = await loadActiveBowlWeeksForPush(db);
-    await notifyPlayoffMatchupsBecamePickable(db, [...playoffPickableGameIds], bowlWeeks);
+  try {
+    await processPlayoffPickablePendingNotifications(db, now, [...playoffPickableGameIds]);
+  } catch (err) {
+    logger.error("playoff pickable notify failed", { error: String(err) });
   }
 });
 

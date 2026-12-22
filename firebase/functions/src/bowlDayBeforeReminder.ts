@@ -6,7 +6,7 @@ import { clipPushText, formatLeagueNames } from "./pushLeagueList";
 export const MS_PER_MINUTE = 60 * 1000;
 export const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 
-export const BOWL_DAY_BEFORE_TITLE = "Picks due tomorrow";
+export const BOWL_DAY_BEFORE_TITLE = "Picks due soon";
 
 export type BowlDayGame = {
   id: string;
@@ -14,6 +14,7 @@ export type BowlDayGame = {
   teamsPending?: unknown;
   voided?: boolean;
   status?: string;
+  playoffPickableNotifyPending?: boolean;
 };
 
 export type BowlDayWeekContext = {
@@ -123,6 +124,21 @@ export type BowlDayBeforePlan = {
   leagues: Array<{ groupId: string; weekId: string; leagueName: string }>;
 };
 
+export function easternDayLabel(dayKey: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey.trim());
+  if (!match) return dayKey;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const noonUtc = Date.UTC(year, month - 1, day, 17, 0, 0);
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(noonUtc));
+}
+
 export function buildBowlDayBeforePlans(input: {
   dayKey: string;
   /** Users mapped to league slices they still owe picks in. */
@@ -132,7 +148,7 @@ export function buildBowlDayBeforePlans(input: {
   for (const [userId, leagues] of input.byUser) {
     if (!userId || leagues.length === 0) continue;
     const names = leagues.map((l) => l.leagueName);
-    const body = clipPushText(bowlDayBeforePushBody(names), MAX_PUSH_BODY_LENGTH);
+    const body = clipPushText(bowlDayBeforePushBody(names, input.dayKey), MAX_PUSH_BODY_LENGTH);
     plans.push({
       userId,
       dayKey: input.dayKey,
@@ -145,20 +161,21 @@ export function buildBowlDayBeforePlans(input: {
   return plans;
 }
 
-export function bowlDayBeforePushBody(leagueNames: string[]): string {
+export function bowlDayBeforePushBody(leagueNames: string[], dayKey: string): string {
+  const dayLabel = easternDayLabel(dayKey);
   const leagues = formatLeagueNames(leagueNames);
   if (!leagues) {
-    return "You have no picks yet for tomorrow's games. Submit before kickoff.";
+    return `You have no picks yet for ${dayLabel}'s games. Submit before kickoff.`;
   }
-  return `You have no picks yet for tomorrow's games in ${leagues}. Submit before kickoff.`;
+  return `You have no picks yet for ${dayLabel}'s games in ${leagues}. Submit before kickoff.`;
 }
 
 export function dedupeDocIdPlayoffPickable(gameId: string): string {
   return `playoffPickable_${sanitizeDocPart(gameId)}`;
 }
 
-export function dedupeDocIdBowlDayBefore(dayKey: string): string {
-  return `bowlDayBefore_${sanitizeDocPart(dayKey)}`;
+export function dedupeDocIdBowlDayBefore(dayKey: string, groupId: string): string {
+  return `bowlDayBefore_${sanitizeDocPart(dayKey)}_${sanitizeDocPart(groupId)}`;
 }
 
 function sanitizeDocPart(value: string): string {

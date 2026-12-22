@@ -334,6 +334,26 @@ describe("alert center", () => {
     );
   });
 
+  it("denies client access to push dedupe markers", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users", MEMBER, "pushDedupe", "playoffPickable_g1"), {
+        kind: "playoffPickable",
+        status: "sent",
+        expireAt: new Date("2026-06-01T12:00:00.000Z"),
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext(MEMBER).firestore();
+    await assertFails(getDoc(doc(ownerDb, "users", MEMBER, "pushDedupe", "playoffPickable_g1")));
+    await assertFails(
+      setDoc(doc(ownerDb, "users", MEMBER, "pushDedupe", "forged"), {
+        kind: "playoffPickable",
+        status: "pending",
+      })
+    );
+    await assertFails(deleteDoc(doc(ownerDb, "users", MEMBER, "pushDedupe", "playoffPickable_g1")));
+  });
+
   it("keeps notification history server-written and limits client updates to read state", async () => {
     const createdAt = new Date("2026-03-01T12:00:00.000Z");
     await testEnv.withSecurityRulesDisabled(async (ctx) => {

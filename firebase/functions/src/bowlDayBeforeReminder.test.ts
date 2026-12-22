@@ -14,6 +14,8 @@ describe("bowl day-before window", () => {
   const kickoff = Date.UTC(2026, 0, 1, 0, 30, 0); // Jan 1 2026 00:30 UTC
 
   it("groups games by Eastern calendar day", () => {
+    const kickoffEasternEvening = Date.UTC(2026, 0, 1, 3, 30, 0);
+    expect(gameDayKeyEastern(kickoffEasternEvening)).toBe("2025-12-31");
     const key = gameDayKeyEastern(kickoff);
     expect(key).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
@@ -53,6 +55,17 @@ describe("pickable games for day-before reminders", () => {
         now
       )
     ).toBe(false);
+    const lockedWeek = {
+      pickLockMode: "firstKickoff",
+      pickDeadline: Timestamp.fromMillis(now - 60_000),
+    };
+    expect(
+      gamePickableForDayBefore(
+        { id: "g4", kickoff: futureKick, teamsPending: false, status: "scheduled" },
+        lockedWeek,
+        now
+      )
+    ).toBe(false);
   });
 
   it("skips members who already picked any game that day in the league", () => {
@@ -75,6 +88,7 @@ describe("pickable games for day-before reminders", () => {
     expect(plans).toHaveLength(1);
     expect(plans[0]?.body).toContain("Alpha");
     expect(plans[0]?.body).toContain("Beta");
+    expect(plans[0]?.body).not.toMatch(/tomorrow/i);
   });
 });
 

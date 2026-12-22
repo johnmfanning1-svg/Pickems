@@ -1,11 +1,12 @@
-import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type DocumentReference, type Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import {
   buildPlayoffMatchupPlans,
-  isPlayoffSlateGame,
-  isVoidedGame,
+  gamePickableForPlayoffPush,
   leagueTargetsWithoutPick,
   matchupLabelFromGame,
+  playoffMatchupPushBody,
+  PLAYOFF_MATCHUP_PICKABLE_TITLE,
   type PlayoffLeagueTarget,
 } from "./playoffMatchupPickable";
 import {
@@ -20,13 +21,22 @@ import {
   type BowlDayWeekContext,
 } from "./bowlDayBeforeReminder";
 import { leagueDisplayName } from "./pushAlert";
-import { sendToUser } from "./notifications";
+import { sendToUser, shouldSendDeadlinePush } from "./notifications";
 import { isBowlFullSlateWeek } from "./bowlWeek";
-import { pickedTeamId } from "./scoring";
+import type { MemberPushPrefFields } from "./deadlinePushPrefs";
+import {
+  claimPushDedupe,
+  completePushAfterClaim,
+  pushDedupeExpireAt,
+  releasePushDedupe,
+} from "./pushDedupe";
+import { clipPushText, uniqueLeagueNames } from "./pushLeagueList";
+import { MAX_PUSH_BODY_LENGTH, MAX_PUSH_TITLE_LENGTH } from "./pushCopy";
 
 export type ActiveBowlWeek = {
   groupId: string;
   weekId: string;
+  weekRef: DocumentReference;
   week: Record<string, unknown>;
   leagueName: string;
   memberIds: string[];
@@ -34,16 +44,22 @@ export type ActiveBowlWeek = {
   picksByUserId: Map<string, Record<string, string>>;
 };
 
-export async function loadActiveBowlWeeksForPush(db: Firestore): Promise<ActiveBowlWeek[]> {
+const DEDUPE_COLLECTION = "pushDedupe";
+
+export async function loadPickingBowlWeeksForPush(db: Firestore): Promise<ActiveBowlWeek[]> {
+  return loadBowlWeeksForPush(db, ["picking"]);
+}
+
+export async function loadBowlWeeksForPush(
+  db: Firestore,
+  statuses: readonly string[]
+): Promise<ActiveBowlWeek[]> {
   const groups = await db.collection("groups").get();
   const out: ActiveBowlWeek[] = [];
   for (const groupDoc of groups.docs) {
     const memberIds = (groupDoc.data().memberIds as string[]) ?? [];
     const leagueName = leagueDisplayName(groupDoc.data().name);
-    const weeks = await groupDoc.ref
-      .collection("weeks")
-      .where("status", "in", ["picking", "locked"])
-      .get();
+    const weeks = await groupDoc.ref.collection("weeks").where("status", "in", [...statuses]).get();
     for (const weekDoc of weeks.docs) {
       const week = weekDoc.data();
       const weekId = weekDoc.id;
@@ -58,6 +74,7 @@ export async function loadActiveBowlWeeksForPush(db: Firestore): Promise<ActiveB
       out.push({
         groupId: groupDoc.id,
         weekId,
+        weekRef: weekDoc.ref,
         week,
         leagueName,
         memberIds,
@@ -69,26 +86,73 @@ export async function loadActiveBowlWeeksForPush(db: Firestore): Promise<ActiveB
   return out;
 }
 
-const DEDUPE_COLLECTION = "pushDedupe";
+/** @deprecated Use loadPickingBowlWeeksForPush */
+export async function loadActiveBowlWeeksForPush(db: Firestore): Promise<ActiveBowlWeek[]> {
+  return loadBowlWeeksForPush(db, ["picking", "locked"]);
+}
+
+export function collectPendingPlayoffGameIds(weeks: readonly ActiveBowlWeek[]): string[] {
+  const ids = new Set<string>();
+  for (const week of weeks) {
+    for (const game of week.games) {
+      if (game.playoffPickableNotifyPending === true) ids.add(game.id);
+    }
+  }
+  return [...ids];
+}
+
+export async function processPlayoffPickablePendingNotifications(
+  db: Firestore,
+  nowMs: number,
+  extraGameIds: readonly string[] = []
+): Promise<void> {
+  const weeks = await loadPickingBowlWeeksForPush(db);
+  const gameIds = new Set([...collectPendingPlayoffGameIds(weeks), ...extraGameIds]);
+  if (gameIds.size === 0) return;
+
+  for (const gameId of gameIds) {
+    const allClear = await notifyOnePlayoffGamePickable(db, gameId, weeks, nowMs);
+    if (allClear) {
+      await clearPlayoffPickablePending(db, weeks, gameId);
+    }
+  }
+}
+
+async function clearPlayoffPickablePending(
+  db: Firestore,
+  weeks: readonly ActiveBowlWeek[],
+  gameId: string
+): Promise<void> {
+  const writes: Promise<unknown>[] = [];
+  for (const week of weeks) {
+    const game = week.games.find((g) => g.id === gameId);
+    if (game?.playoffPickableNotifyPending !== true) continue;
+    writes.push(
+      week.weekRef.collection("games").doc(gameId).update({
+        playoffPickableNotifyPending: FieldValue.delete(),
+        playoffPickableNotifyPendingAt: FieldValue.delete(),
+        playoffPickableNotifyExpireAt: FieldValue.delete(),
+      })
+    );
+  }
+  await Promise.all(writes);
+}
 
 export async function notifyPlayoffMatchupsBecamePickable(
   db: Firestore,
   gameIds: readonly string[],
-  weeks: readonly ActiveBowlWeek[]
+  weeks: readonly ActiveBowlWeek[],
+  nowMs: number = Date.now()
 ): Promise<void> {
-  const uniqueIds = [...new Set(gameIds.filter((id) => typeof id === "string" && id.length > 0))];
-  if (uniqueIds.length === 0 || weeks.length === 0) return;
-
-  for (const gameId of uniqueIds) {
-    await notifyOnePlayoffGamePickable(db, gameId, weeks);
-  }
+  await processPlayoffPickablePendingNotifications(db, nowMs, gameIds);
 }
 
 async function notifyOnePlayoffGamePickable(
   db: Firestore,
   gameId: string,
-  weeks: readonly ActiveBowlWeek[]
-): Promise<void> {
+  weeks: readonly ActiveBowlWeek[],
+  nowMs: number
+): Promise<boolean> {
   const leagues: Array<
     PlayoffLeagueTarget & {
       memberIds: readonly string[];
@@ -98,12 +162,9 @@ async function notifyOnePlayoffGamePickable(
   let sampleGame: Record<string, unknown> | null = null;
 
   for (const week of weeks) {
-    const weekStatus = week.week.status;
-    if (weekStatus !== "picking" && weekStatus !== "locked") continue;
     const game = week.games.find((g) => g.id === gameId);
     if (!game) continue;
-    if (!isPlayoffSlateGame(game)) continue;
-    if (isVoidedGame(game) || game.teamsPending === true) continue;
+    if (!gamePickableForPlayoffPush(game, week.week, nowMs)) continue;
     sampleGame = game as Record<string, unknown>;
     leagues.push({
       groupId: week.groupId,
@@ -114,7 +175,7 @@ async function notifyOnePlayoffGamePickable(
     });
   }
 
-  if (!sampleGame || leagues.length === 0) return;
+  if (!sampleGame || leagues.length === 0) return true;
 
   const memberSet = new Set<string>();
   for (const league of leagues) {
@@ -130,192 +191,212 @@ async function notifyOnePlayoffGamePickable(
   const matchupLabel = matchupLabelFromGame(sampleGame);
   const plans = buildPlayoffMatchupPlans({ gameId, matchupLabel, byUser });
 
+  let allClear = true;
   for (const plan of plans) {
-    const dedupeRef = db
-      .collection("users")
-      .doc(plan.userId)
-      .collection(DEDUPE_COLLECTION)
-      .doc(dedupeDocIdPlayoffPickable(gameId));
-
-    const claimed = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(dedupeRef);
-      if (snap.exists) return false;
-      tx.set(dedupeRef, {
-        kind: "playoffPickable",
-        gameId,
-        sentAt: FieldValue.serverTimestamp(),
-      });
-      return true;
-    });
-
-    if (!claimed) continue;
-
-    const primary = plan.leagues[0];
-    const extra: Record<string, string> = {
-      groupId: primary.groupId,
-      weekId: primary.weekId,
-      gameId,
-    };
-    try {
-      await sendToUser(plan.userId, plan.title, plan.body, "pickems_open", extra);
-    } catch (err) {
-      logger.error("playoff_pickable push failed", {
-        userId: plan.userId,
-        gameId,
-        error: String(err),
-      });
-    }
+    const delivered = await deliverPlayoffPickablePlan(db, plan, gameId, nowMs);
+    if (!delivered) allClear = false;
   }
+  return allClear;
+}
+
+async function deliverPlayoffPickablePlan(
+  db: Firestore,
+  plan: ReturnType<typeof buildPlayoffMatchupPlans>[number],
+  gameId: string,
+  nowMs: number
+): Promise<boolean> {
+  const userSnap = await db.collection("users").doc(plan.userId).get();
+  const userData = userSnap.data();
+  const eligible = await filterLeaguesByPushPref(db, plan.userId, plan.leagues, userData, "pickems_open");
+  if (eligible.length === 0) return true;
+
+  const names = uniqueLeagueNames(eligible.map((l) => l.leagueName));
+  const title = clipPushText(PLAYOFF_MATCHUP_PICKABLE_TITLE, MAX_PUSH_TITLE_LENGTH);
+  const body = clipPushText(playoffMatchupPushBody(plan.matchupLabel, names), MAX_PUSH_BODY_LENGTH);
+
+  const dedupeRef = db
+    .collection("users")
+    .doc(plan.userId)
+    .collection(DEDUPE_COLLECTION)
+    .doc(dedupeDocIdPlayoffPickable(gameId));
+
+  const claim = await claimPushDedupe(
+    db,
+    dedupeRef,
+    { kind: "playoffPickable", gameId },
+    nowMs
+  );
+  if (claim !== "claimed") return claim === "sent";
+
+  const primary = eligible[0];
+  const extra: Record<string, string> = {
+    groupId: primary.groupId,
+    weekId: primary.weekId,
+    gameId,
+  };
+  const memberSnap = await db
+    .collection("groups")
+    .doc(primary.groupId)
+    .collection("members")
+    .doc(plan.userId)
+    .get();
+  const ok = await sendToUser(
+    plan.userId,
+    title,
+    body,
+    "pickems_open",
+    extra,
+    memberSnap.data() as MemberPushPrefFields | undefined
+  );
+  const delivered = await completePushAfterClaim(dedupeRef, ok);
+  if (!delivered) {
+    logger.warn("playoff_pickable push retryable failure", { userId: plan.userId, gameId });
+  }
+  return delivered;
 }
 
 export async function runBowlDayBeforeReminders(db: Firestore, nowMs: number): Promise<void> {
-  const groups = await db.collection("groups").get();
-  const slicesByDay = new Map<
-    string,
-    Array<{
-      groupId: string;
-      weekId: string;
-      leagueName: string;
-      gameIds: string[];
-      memberIds: string[];
-      picksByUserId: Map<string, Record<string, string>>;
-    }>
-  >();
-
-  for (const groupDoc of groups.docs) {
-    const groupId = groupDoc.id;
-    const memberIds = (groupDoc.data().memberIds as string[]) ?? [];
-    const leagueName = leagueDisplayName(groupDoc.data().name);
-    const weeks = await groupDoc.ref
-      .collection("weeks")
-      .where("status", "==", "picking")
-      .get();
-
-    for (const weekDoc of weeks.docs) {
-      const week = weekDoc.data();
-      const weekId = weekDoc.id;
-      if (!isBowlFullSlateWeek(week, weekId)) continue;
-
-      const gamesSnap = await weekDoc.ref.collection("games").get();
-      if (gamesSnap.empty) continue;
-
-      const games: BowlDayGame[] = gamesSnap.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as BowlDayGame[];
-
-      const weekCtx: BowlDayWeekContext = {
-        pickLockMode: week.pickLockMode,
-        remainingLockAt: week.remainingLockAt,
-        pickDeadline: week.pickDeadline,
-        gameKickoffs: week.gameKickoffs as Record<string, unknown> | undefined,
-      };
-
-      const byDay = groupGamesByEasternDay(games, weekCtx, nowMs);
-      const picksByUserId = await loadPicksByUser(weekDoc.ref);
-
-      for (const [dayKey, dayGames] of byDay) {
-        const first = firstKickoffMillis(dayGames);
-        if (first == null) continue;
-        if (!in24hWindowBeforeFirstKickoff(first, nowMs)) continue;
-
-        const gameIds = dayGames.map((g) => g.id).sort();
-        const bucket = slicesByDay.get(dayKey) ?? [];
-        bucket.push({
-          groupId,
-          weekId,
-          leagueName,
-          gameIds,
-          memberIds,
-          picksByUserId,
-        });
-        slicesByDay.set(dayKey, bucket);
-      }
-    }
-  }
-
-  for (const [dayKey, slices] of slicesByDay) {
-    await notifyBowlDayBeforeForDay(db, dayKey, slices, nowMs);
-  }
-}
-
-async function notifyBowlDayBeforeForDay(
-  db: Firestore,
-  dayKey: string,
-  slices: Array<{
+  const weeks = await loadPickingBowlWeeksForPush(db);
+  type Slice = {
     groupId: string;
     weekId: string;
     leagueName: string;
+    dayKey: string;
     gameIds: string[];
     memberIds: string[];
     picksByUserId: Map<string, Record<string, string>>;
-  }>,
-  _nowMs: number
-): Promise<void> {
-  const memberSet = new Set<string>();
-  for (const slice of slices) {
-    for (const id of slice.memberIds) memberSet.add(id);
+  };
+  const slices: Slice[] = [];
+
+  for (const week of weeks) {
+    const weekCtx: BowlDayWeekContext = {
+      pickLockMode: week.week.pickLockMode,
+      remainingLockAt: week.week.remainingLockAt,
+      pickDeadline: week.week.pickDeadline,
+      gameKickoffs: week.week.gameKickoffs as Record<string, unknown> | undefined,
+    };
+    const byDay = groupGamesByEasternDay(week.games, weekCtx, nowMs);
+    for (const [dayKey, dayGames] of byDay) {
+      const first = firstKickoffMillis(dayGames);
+      if (first == null || !in24hWindowBeforeFirstKickoff(first, nowMs)) continue;
+      slices.push({
+        groupId: week.groupId,
+        weekId: week.weekId,
+        leagueName: week.leagueName,
+        dayKey,
+        gameIds: dayGames.map((g) => g.id).sort(),
+        memberIds: week.memberIds,
+        picksByUserId: week.picksByUserId,
+      });
+    }
   }
 
-  const byUser = new Map<
+  const claimedByUserDay = new Map<
     string,
-    Array<{ groupId: string; weekId: string; leagueName: string }>
+  { dayKey: string; leagues: Array<{ groupId: string; weekId: string; leagueName: string }>; dedupeRefs: DocumentReference[] }
   >();
 
-  for (const userId of memberSet) {
-    const leagues: Array<{ groupId: string; weekId: string; leagueName: string }> = [];
-    for (const slice of slices) {
-      if (!slice.memberIds.includes(userId)) continue;
-      if (!memberNeedsDayBeforeReminder(userId, slice.gameIds, slice.picksByUserId)) {
-        continue;
-      }
-      leagues.push({
+  for (const slice of slices) {
+    for (const userId of slice.memberIds) {
+      if (!memberNeedsDayBeforeReminder(userId, slice.gameIds, slice.picksByUserId)) continue;
+
+      const userSnap = await db.collection("users").doc(userId).get();
+      const userData = userSnap.data();
+      const memberSnap = await db
+        .collection("groups")
+        .doc(slice.groupId)
+        .collection("members")
+        .doc(userId)
+        .get();
+      if (!shouldSendDeadlinePush(userData, "deadline_reminder", memberSnap.data())) continue;
+
+      const dedupeRef = db
+        .collection("users")
+        .doc(userId)
+        .collection(DEDUPE_COLLECTION)
+        .doc(dedupeDocIdBowlDayBefore(slice.dayKey, slice.groupId));
+
+      const claim = await claimPushDedupe(
+        db,
+        dedupeRef,
+        { kind: "bowlDayBefore", dayKey: slice.dayKey, groupId: slice.groupId },
+        nowMs
+      );
+      if (claim !== "claimed") continue;
+
+      const key = `${userId}\0${slice.dayKey}`;
+      const bucket = claimedByUserDay.get(key) ?? {
+        dayKey: slice.dayKey,
+        leagues: [],
+        dedupeRefs: [],
+      };
+      bucket.leagues.push({
         groupId: slice.groupId,
         weekId: slice.weekId,
         leagueName: slice.leagueName,
       });
+      bucket.dedupeRefs.push(dedupeRef);
+      claimedByUserDay.set(key, bucket);
     }
-    if (leagues.length > 0) byUser.set(userId, leagues);
   }
 
-  const plans = buildBowlDayBeforePlans({ dayKey, byUser });
-
-  for (const plan of plans) {
-    const dedupeRef = db
-      .collection("users")
-      .doc(plan.userId)
-      .collection(DEDUPE_COLLECTION)
-      .doc(dedupeDocIdBowlDayBefore(dayKey));
-
-    const claimed = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(dedupeRef);
-      if (snap.exists) return false;
-      tx.set(dedupeRef, {
-        kind: "bowlDayBefore",
-        dayKey,
-        sentAt: FieldValue.serverTimestamp(),
-      });
-      return true;
+  for (const [key, batch] of claimedByUserDay) {
+    const userId = key.split("\0")[0] ?? "";
+    const plans = buildBowlDayBeforePlans({
+      dayKey: batch.dayKey,
+      byUser: new Map([[userId, batch.leagues]]),
     });
-
-    if (!claimed) continue;
-
+    const plan = plans[0];
+    if (!plan) continue;
     const primary = plan.leagues[0];
     const extra: Record<string, string> = {
       groupId: primary.groupId,
       weekId: primary.weekId,
-      gameDay: dayKey,
+      gameDay: batch.dayKey,
     };
-    try {
-      await sendToUser(plan.userId, plan.title, plan.body, "deadline_reminder", extra);
-    } catch (err) {
-      logger.error("bowl_day_before push failed", {
-        userId: plan.userId,
-        dayKey,
-        error: String(err),
-      });
+    const memberSnap = await db
+      .collection("groups")
+      .doc(primary.groupId)
+      .collection("members")
+      .doc(userId)
+      .get();
+    const ok = await sendToUser(
+      userId,
+      plan.title,
+      plan.body,
+      "deadline_reminder",
+      extra,
+      memberSnap.data() as MemberPushPrefFields | undefined
+    );
+    if (!ok) {
+      await Promise.all(batch.dedupeRefs.map((ref) => releasePushDedupe(ref)));
+      logger.warn("bowl_day_before push retryable failure", { userId, dayKey: batch.dayKey });
+      continue;
+    }
+    await Promise.all(batch.dedupeRefs.map((ref) => completePushAfterClaim(ref, true)));
+  }
+}
+
+export async function filterLeaguesByPushPref(
+  db: Firestore,
+  userId: string,
+  leagues: PlayoffLeagueTarget[],
+  userData: FirebaseFirestore.DocumentData | undefined,
+  prefType: string
+): Promise<PlayoffLeagueTarget[]> {
+  const out: PlayoffLeagueTarget[] = [];
+  for (const league of leagues) {
+    const memberSnap = await db
+      .collection("groups")
+      .doc(league.groupId)
+      .collection("members")
+      .doc(userId)
+      .get();
+    if (shouldSendDeadlinePush(userData, prefType, memberSnap.data())) {
+      out.push(league);
     }
   }
+  return out;
 }
 
 export async function loadPicksByUser(
@@ -333,15 +414,10 @@ export async function loadPicksByUser(
   return picksByUserId;
 }
 
-/** Exported for tests — whether user already picked any game on the day in a league. */
-export function userPickedAnyGameOnDay(
-  userId: string,
-  gameIds: readonly string[],
-  picksByUserId: ReadonlyMap<string, Record<string, string>>
-): boolean {
-  const picks = picksByUserId.get(userId) ?? {};
-  for (const gameId of gameIds) {
-    if (pickedTeamId(picks, gameId)) return true;
-  }
-  return false;
+export function playoffNotifyPendingPatch(now: Date = new Date()): Record<string, unknown> {
+  return {
+    playoffPickableNotifyPending: true,
+    playoffPickableNotifyPendingAt: FieldValue.serverTimestamp(),
+    playoffPickableNotifyExpireAt: Timestamp.fromDate(pushDedupeExpireAt(now)),
+  };
 }

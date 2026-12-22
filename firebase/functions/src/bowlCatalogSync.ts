@@ -23,6 +23,7 @@ import {
 } from "./bowlWeek";
 import { kickoffMillis, lockSnapshotFromGames } from "./pickLock";
 import { isPlayoffSlateGame, playoffMatchupBecamePickableFromStored } from "./playoffMatchupPickable";
+import { playoffNotifyPendingPatch } from "./bowlPushNotify";
 import { kickoffsMillisByEspnEventId } from "./selectionCatalog";
 import { gameEffectivelyLocked, isPregameStatus, spreadTeamMatchesSlate, weekLevelLocked } from "./spreadLock";
 
@@ -424,6 +425,9 @@ async function applyCatalogGameSyncTransaction(
     if (!snap.exists) return;
     const data = snap.data() ?? {};
     const next = buildCatalogGameSyncPatch(weekData, data, payload, gameId, txnNow);
+    if (next.playoffBecamePickable) {
+      Object.assign(next.patch, playoffNotifyPendingPatch(new Date(txnNow)));
+    }
     if (Object.keys(next.patch).length === 0) return;
     txn.update(gameRef, next.patch);
     plan = next;

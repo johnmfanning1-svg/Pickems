@@ -1,5 +1,7 @@
 import { clipPushText, formatLeagueNames, uniqueLeagueNames } from "./pushLeagueList";
 import { MAX_PUSH_BODY_LENGTH, MAX_PUSH_TITLE_LENGTH } from "./pushCopy";
+import { gameIsLocked } from "./pickLock";
+import { kickoffMillisFromUnknown } from "./bowlDayBeforeReminder";
 
 export const PLAYOFF_MATCHUP_PICKABLE_TITLE = "Playoff pick ready";
 
@@ -20,6 +22,28 @@ export function isPlayoffSlateGame(game: PlayoffGameSnapshot): boolean {
 
 export function isVoidedGame(game: { voided?: unknown; status?: unknown }): boolean {
   return game.voided === true || game.status === "voided";
+}
+
+export type PlayoffPushWeekContext = {
+  status?: unknown;
+  pickLockMode?: unknown;
+  remainingLockAt?: unknown;
+  pickDeadline?: unknown;
+  gameKickoffs?: Record<string, unknown>;
+};
+
+export function gamePickableForPlayoffPush(
+  game: PlayoffGameSnapshot & { id: string; kickoff?: unknown },
+  week: PlayoffPushWeekContext,
+  nowMs: number
+): boolean {
+  if (week.status !== "picking") return false;
+  if (!isPlayoffSlateGame(game)) return false;
+  if (isVoidedGame(game) || game.teamsPending === true) return false;
+  const kickoffMs = kickoffMillisFromUnknown(game.kickoff);
+  if (kickoffMs == null || kickoffMs <= nowMs) return false;
+  if (gameIsLocked(week, game.id, game.kickoff, nowMs)) return false;
+  return true;
 }
 
 /** True when both teams just became set on a playoff game. */
