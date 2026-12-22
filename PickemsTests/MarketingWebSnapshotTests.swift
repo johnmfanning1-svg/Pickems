@@ -27,7 +27,7 @@ final class MarketingWebSnapshotTests: XCTestCase {
                     colorScheme: scheme,
                     isDense: false,
                     playoffScope: .all,
-                    games: MarketingWebSnapshotFixtures.mixedBowlAndPlayoffSlate
+                    games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
                 ),
                 width: phoneWidth,
                 scheme: scheme,
@@ -39,7 +39,7 @@ final class MarketingWebSnapshotTests: XCTestCase {
                     colorScheme: scheme,
                     isDense: true,
                     playoffScope: .playoffs,
-                    games: MarketingWebSnapshotFixtures.playoffOnlySlate
+                    games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
                 ),
                 width: phoneWidth,
                 scheme: scheme,
@@ -243,41 +243,45 @@ private enum MarketingWebSnapshotFixtures {
         games: [SlateGame],
         weekTitle: String = "Week 15"
     ) -> some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    PickemsSectionHeader(
-                        title: weekTitle,
-                        subtitle: "Demo league · ATS"
-                    )
-                    PickemsCardsAccessoryRow(
-                        playoffScope: .constant(playoffScope),
-                        isDense: .constant(isDense),
-                        densityAccessibilityLabel: "Pickems density",
-                        densityHint: "Dense shows more games on screen."
-                    )
-                    BowlKickoffDayHeader(
-                        title: "Saturday, Dec 28",
-                        gameCount: games.count,
-                        pickedCount: 1,
-                        isExpanded: true,
-                        onToggle: {}
-                    )
-                    pickRows(games: games, isDense: isDense)
-                }
-                .padding(.horizontal, PickemsSpacing.md)
-                .padding(.bottom, 24)
-            }
-            .pickemsScreenBackground()
-            .navigationTitle("Pickems")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                AlertCenterToolbarItem(unreadCount: 2, present: {})
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            marketingToolbar(title: "Pickems")
+            PickemsSectionHeader(
+                title: weekTitle,
+                subtitle: "Demo league · ATS"
+            )
+            PickemsCardsAccessoryRow(
+                playoffScope: .constant(playoffScope),
+                isDense: .constant(isDense),
+                densityAccessibilityLabel: "Pickems density",
+                densityHint: "Dense shows more games on screen."
+            )
+            BowlKickoffDayHeader(
+                title: "Saturday, Dec 28",
+                gameCount: games.count,
+                pickedCount: 1,
+                isExpanded: true,
+                onToggle: {}
+            )
+            pickRows(games: games, isDense: isDense)
         }
+        .padding(.horizontal, PickemsSpacing.md)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pickemsScreenBackground()
         .environment(\.colorScheme, colorScheme)
         .environment(\.themePalette, .pickemsDefault)
         .preferredColorScheme(colorScheme)
+    }
+
+    static func marketingToolbar(title: String) -> some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(PickemsColors.textPrimary)
+            Spacer(minLength: 8)
+            AlertCenterToolbarButton(unreadCount: 2, present: {})
+        }
+        .padding(.top, 4)
     }
 
     @ViewBuilder
@@ -310,40 +314,31 @@ private enum MarketingWebSnapshotFixtures {
     }
 
     static func pickRemindersPromo(colorScheme: ColorScheme) -> some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Alerts")
-                    .font(.headline)
-                    .foregroundStyle(PickemsColors.textPrimary)
-                VStack(spacing: 0) {
-                    notificationRow(
-                        title: "New matchup ready",
-                        body: "Coral at Summit is open for picks in Demo Bowl league.",
-                        time: "2m ago"
-                    )
-                    Divider().overlay(PickemsColors.hairlineSubtle)
-                    notificationRow(
-                        title: "Picks due tomorrow",
-                        body: "You have 3 games Saturday you have not picked yet.",
-                        time: "1h ago"
-                    )
-                }
-                .background(PickemsColors.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(PickemsColors.hairlineSubtle, lineWidth: 1)
+        VStack(alignment: .leading, spacing: 16) {
+            marketingToolbar(title: "Alert Center")
+            VStack(spacing: 0) {
+                notificationRow(
+                    title: "New matchup ready",
+                    body: "Coral at Summit is open for picks in Demo Bowl league.",
+                    time: "2m ago"
                 )
-                Spacer(minLength: 0)
+                Divider().overlay(PickemsColors.hairlineSubtle)
+                notificationRow(
+                    title: "Picks due tomorrow",
+                    body: "You have 3 games Saturday you have not picked yet.",
+                    time: "1h ago"
+                )
             }
-            .padding(PickemsSpacing.md)
-            .pickemsScreenBackground()
-            .navigationTitle("Alert Center")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                AlertCenterToolbarItem(unreadCount: 2, present: {})
-            }
+            .background(PickemsColors.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(PickemsColors.hairlineSubtle, lineWidth: 1)
+            )
         }
+        .padding(PickemsSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pickemsScreenBackground()
         .environment(\.colorScheme, colorScheme)
         .environment(\.themePalette, .pickemsDefault)
         .preferredColorScheme(colorScheme)
