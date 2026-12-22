@@ -864,6 +864,11 @@ service cloud.firestore {
               || request.resource.data.expireAt == resource.data.expireAt);
       }
 
+      // Push send dedupe markers (Cloud Functions only).
+      match /pushDedupe/{dedupeId} {
+        allow read, write: if false;
+      }
+
       match /appMessageReads/{messageId} {
         allow read: if isSignedIn() && request.auth.uid == userId;
         allow create, update: if isSignedIn()

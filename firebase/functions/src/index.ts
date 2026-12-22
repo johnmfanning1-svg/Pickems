@@ -135,6 +135,7 @@ import {
   tookTheLeadRecipients,
   userIdsWithPicks,
 } from "./leadAlert";
+import { processPlayoffPickablePendingNotifications, runBowlDayBeforeReminders } from "./bowlPushNotify";
 
 initializeApp();
 const db = getFirestore();
@@ -612,6 +613,14 @@ async function membersMissingSelections(
   return memberIds.filter((id) => (byUser[id] ?? 0) < perMember);
 }
 
+/** Bowl season: 24h before the first kickoff on each Eastern game day. */
+export const bowlDayBeforeReminders = onSchedule(
+  { schedule: "every 15 minutes", timeoutSeconds: 120 },
+  async () => {
+    await runBowlDayBeforeReminders(db, Date.now());
+  }
+);
+
 /** Reminders 24h and 1h before pickDeadline for weeks still in picking. */
 export const deadlineReminders = onSchedule("every 15 minutes", async () => {
   const nowMs = Date.now();
@@ -738,7 +747,8 @@ async function publishSelectionKickoffCatalog(
   weekDoc: QueryDocumentSnapshot,
   eventsByScoreboardWeek: Map<number, EspnEvent[]>,
   postseasonByEspnWeek: Map<number, EspnEvent[]>,
-  syncOptions?: BowlCatalogSyncOptions
+  syncOptions?: BowlCatalogSyncOptions,
+  playoffPickableOut?: Set<string>
 ): Promise<void> {
   const weekNumber = weekDoc.data().weekNumber;
   if (typeof weekNumber !== "number") return;
@@ -751,7 +761,10 @@ async function publishSelectionKickoffCatalog(
     : eventsByScoreboardWeek.get(espnScoreboardWeek(weekNumber)) ?? [];
   if (!events || events.length === 0) return;
   if (isBowlFullSlateWeek(data, weekDoc.id)) {
-    await syncBowlCatalogSlate(weekDoc.ref, weekDoc.id, data, events, syncOptions);
+    const syncResult = await syncBowlCatalogSlate(weekDoc.ref, weekDoc.id, data, events, syncOptions);
+    if (syncResult && playoffPickableOut) {
+      for (const id of syncResult.playoffPickableGameIds) playoffPickableOut.add(id);
+    }
     return;
   }
   const millisById = kickoffsMillisByEspnEventId(events);
@@ -779,6 +792,7 @@ export const lockAndScoreWeeks = onSchedule(
   { schedule: "every 5 minutes", timeoutSeconds: 300, memory: "512MiB" },
   async () => {
   const now = Date.now();
+  const playoffPickableGameIds = new Set<string>();
   const groups = await db.collection("groups").get();
   const activeWeeksByGroup: Array<{
     groupDoc: QueryDocumentSnapshot;
@@ -824,7 +838,13 @@ export const lockAndScoreWeeks = onSchedule(
   for (const { selectionWeeks, groupDoc } of activeWeeksByGroup) {
     const syncOptions = bowlCatalogSyncOptions(groupDoc.data()?.rules, postseasonByEspnWeek);
     for (const weekDoc of selectionWeeks) {
-      await publishSelectionKickoffCatalog(weekDoc, byWeek, postseasonByEspnWeek, syncOptions);
+      await publishSelectionKickoffCatalog(
+        weekDoc,
+        byWeek,
+        postseasonByEspnWeek,
+        syncOptions,
+        playoffPickableGameIds
+      );
     }
   }
 
@@ -847,10 +867,13 @@ export const lockAndScoreWeeks = onSchedule(
         const catalogEvents = bowlWeekCatalogEvents(weekId, week, postseasonByEspnWeek);
         if (catalogEvents.length > 0) {
           // Catalog sync (slate + pick cleanup) must run before ESPN scoring reads games below.
-          await syncBowlCatalogSlate(weekDoc.ref, weekId, week, catalogEvents, {
+          const syncResult = await syncBowlCatalogSlate(weekDoc.ref, weekId, week, catalogEvents, {
             groupRules: groupDoc.data()?.rules as { bowlSeason?: BowlSeasonRules | null },
             playoffEventIds: playoffIdsForSync,
           });
+          if (syncResult) {
+            for (const id of syncResult.playoffPickableGameIds) playoffPickableGameIds.add(id);
+          }
         }
       }
 
@@ -1170,6 +1193,12 @@ export const lockAndScoreWeeks = onSchedule(
         }
       }
     }
+  }
+
+  try {
+    await processPlayoffPickablePendingNotifications(db, now, [...playoffPickableGameIds]);
+  } catch (err) {
+    logger.error("playoff pickable notify failed", { error: String(err) });
   }
 });
 
