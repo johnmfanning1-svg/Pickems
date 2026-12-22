@@ -22,6 +22,7 @@ import {
   type PlayoffInfo,
 } from "./bowlWeek";
 import { kickoffMillis, lockSnapshotFromGames } from "./pickLock";
+import { isPlayoffSlateGame, playoffMatchupBecamePickableFromStored } from "./playoffMatchupPickable";
 import { kickoffsMillisByEspnEventId } from "./selectionCatalog";
 import { gameEffectivelyLocked, isPregameStatus, spreadTeamMatchesSlate, weekLevelLocked } from "./spreadLock";
 
@@ -191,6 +192,7 @@ export type BowlCatalogSyncResult = {
   updated: number;
   pruned: number;
   placeholderRefresh: number;
+  playoffPickableGameIds: string[];
   slateSize: number;
 };
 
@@ -326,6 +328,7 @@ export function catalogSpreadSyncPatch(
 export type CatalogGameSyncPlan = {
   patch: Record<string, unknown>;
   placeholderRefresh: boolean;
+  playoffBecamePickable: boolean;
   /** Real-team swap pick clears are skipped on locked weeks (picks are frozen at lock). */
   pickClearRemovedTeamIds: Set<string>;
 };
@@ -359,6 +362,7 @@ export function buildCatalogGameSyncPatch(
   const openForTeamUpdate = openForCatalogTeamRefresh(weekData, data, gameId, now);
   const weekLocked = weekLevelLocked(weekData, now);
   let placeholderRefresh = false;
+  let playoffBecamePickable = false;
   const pickClearRemovedTeamIds = new Set<string>();
   const removedReal = removedRealTeamIds(data, payload);
   if (weekLocked && removedReal.size > 0) {
@@ -375,7 +379,16 @@ export function buildCatalogGameSyncPatch(
     Object.assign(patch, teamPatch);
     const wasPending = data.teamsPending === true;
     const nowPending = teamPatch.teamsPending === true;
-    if (wasPending && !nowPending) placeholderRefresh = true;
+    if (wasPending && !nowPending) {
+      placeholderRefresh = true;
+      const merged = { ...data, ...teamPatch };
+      if (
+        isPlayoffSlateGame(merged) &&
+        playoffMatchupBecamePickableFromStored(data, teamPatch)
+      ) {
+        playoffBecamePickable = true;
+      }
+    }
     if (removedReal.size > 0 && !weekLocked) {
       for (const teamId of removedReal) pickClearRemovedTeamIds.add(teamId);
     }
@@ -394,7 +407,7 @@ export function buildCatalogGameSyncPatch(
       patch.liveSpreadTeamId = payload.liveSpreadTeamId;
     }
   }
-  return { patch, placeholderRefresh, pickClearRemovedTeamIds };
+  return { patch, placeholderRefresh, playoffBecamePickable, pickClearRemovedTeamIds };
 }
 
 async function applyCatalogGameSyncTransaction(
@@ -556,6 +569,7 @@ export async function syncBowlCatalogSlate(
   let created = 0;
   let updated = 0;
   let placeholderRefresh = 0;
+  const playoffPickableGameIds: string[] = [];
   const pickClears: Array<{ gameId: string; removedTeamIds: Set<string> }> = [];
 
   for (const event of filtered) {
@@ -592,6 +606,7 @@ export async function syncBowlCatalogSlate(
     if (!applied) continue;
     updated += 1;
     if (applied.placeholderRefresh) placeholderRefresh += 1;
+    if (applied.playoffBecamePickable) playoffPickableGameIds.push(item.id);
     if (applied.pickClearRemovedTeamIds.size > 0) {
       pickClears.push({ gameId: item.id, removedTeamIds: applied.pickClearRemovedTeamIds });
     }
@@ -656,5 +671,5 @@ export async function syncBowlCatalogSlate(
 
   await weekRef.set(weekPatch, { merge: true });
 
-  return { created, updated, pruned, placeholderRefresh, slateSize };
+  return { created, updated, pruned, placeholderRefresh, playoffPickableGameIds, slateSize };
 }

@@ -321,6 +321,43 @@ describe("bowlCatalogSync guards", () => {
     expect(plan.pickClearRemovedTeamIds.size).toBe(0);
   });
 
+  it("buildCatalogGameSyncPatch tags playoff pickable when teams become set", () => {
+    const future = Date.now() + 86_400_000;
+    const week = { status: "picking", pickLockMode: "rolling" };
+    const stored = {
+      homeTeamId: "-1",
+      homeTeamName: "TBD",
+      awayTeamId: "-2",
+      awayTeamName: "TBD",
+      kickoff: { toMillis: () => future },
+      status: "scheduled",
+      teamsPending: true,
+      isPlayoff: true,
+      playoffRound: "semifinal",
+    };
+    const payload = {
+      ...ESPN_LINE,
+      homeTeamId: "194",
+      homeTeamName: "Ohio State",
+      awayTeamId: "251",
+      awayTeamName: "Texas",
+      teamsPending: false,
+      isPlayoff: true,
+      playoffRound: "semifinal",
+      kickoff: { toMillis: () => future },
+    };
+    const plan = buildCatalogGameSyncPatch(week, stored, payload, "g1", Date.now());
+    expect(plan.playoffBecamePickable).toBe(true);
+    const noop = buildCatalogGameSyncPatch(
+      week,
+      { ...stored, teamsPending: false, homeTeamId: "194", awayTeamId: "251" },
+      payload,
+      "g1",
+      Date.now()
+    );
+    expect(noop.playoffBecamePickable).toBe(false);
+  });
+
   it("buildCatalogGameSyncPatch skips pick clears on locked weeks", () => {
     const future = Date.now() + 86_400_000;
     const week = { status: "locked" };
