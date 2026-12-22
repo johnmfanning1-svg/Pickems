@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+(function(){var k='pickems-site-theme';var s;try{s=localStorage.getItem(k);}catch(e){}var t=s==='light'||s==='dark'?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();
+  </script>
   <title>CFB Pickems — College football picks with your crew</title>
   <meta name="description" content="Private college football pick’em leagues. ATS or Straight Up. Selections, then Pickems. Live ESPN scores, league chat, and invites. One-time purchase — always ad-free, no subscriptions." />
   <link rel="canonical" href="https://pickems-fb.web.app/" />
@@ -28,7 +31,9 @@
   <!-- Smart App Banner -->
   <meta name="apple-itunes-app" content="app-id=6785697079" />
 
-  <meta name="theme-color" content="#14141A" />
+  <meta name="theme-color" content="#F7F7F9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#14141A" media="(prefers-color-scheme: dark)" />
+  <link rel="stylesheet" href="assets/site-theme.css" />
 
   <script type="application/ld+json">
   {
@@ -64,33 +69,9 @@
   </script>
 
   <style>
-    :root {
-      --bg: #14141A;
-      --bg-mid: #1C1C24;
-      --ink: #F5F5F7;
-      --muted: #9A9AA3;
-      --accent: #DC2626;
-      --accent-deep: #A61B1B;
-      --line: rgba(255, 255, 255, 0.08);
-      --card: rgba(255, 255, 255, 0.04);
-      --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-      --font-body: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html { scroll-behavior: smooth; }
-
-    body {
-      min-height: 100vh;
-      font-family: var(--font-body);
-      color: var(--ink);
-      background:
-        radial-gradient(ellipse 90% 60% at 80% -10%, rgba(220, 38, 38, 0.22), transparent 55%),
-        radial-gradient(ellipse 70% 50% at 10% 100%, rgba(220, 38, 38, 0.08), transparent 50%),
-        linear-gradient(165deg, #0E0E12 0%, var(--bg) 45%, var(--bg-mid) 100%);
-      line-height: 1.5;
-    }
 
     a { color: inherit; }
 
@@ -136,7 +117,7 @@
       width: 2.4rem;
       height: 2.4rem;
       border-radius: 0.62rem;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 6px 18px var(--shadow-soft);
     }
 
     .brand-name {
@@ -230,14 +211,14 @@
       font-weight: 600;
       font-size: 1rem;
       border-radius: 8px;
-      box-shadow: 0 10px 28px rgba(220, 38, 38, 0.28);
+      box-shadow: 0 10px 28px var(--shadow-accent);
       transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
     .cta:hover, .cta:focus-visible {
       background: var(--accent-deep);
       transform: translateY(-2px);
-      box-shadow: 0 14px 32px rgba(220, 38, 38, 0.35);
+      box-shadow: 0 14px 32px var(--shadow-accent);
     }
 
     .cta:active { transform: translateY(0); }
@@ -269,18 +250,18 @@
       max-height: 70vh;
       margin-inline: auto;
       border-radius: 1.35rem;
-      background: #0a0a0e;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+      background: var(--phone-bg);
+      box-shadow: 0 28px 64px var(--shadow-soft);
       object-fit: contain;
     }
 
     .phone {
       width: min(270px, 78vw);
       padding: 0.62rem;
-      background: #0a0a0e;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: var(--phone-bg);
+      border: 1px solid var(--phone-border);
       border-radius: 2rem;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+      box-shadow: 0 28px 64px var(--shadow-soft);
     }
 
     .phone img {
@@ -382,8 +363,8 @@
 
     .pricing {
       padding: 1.4rem 1.3rem;
-      background: linear-gradient(180deg, rgba(220, 38, 38, 0.16), rgba(255, 255, 255, 0.03));
-      border: 1px solid rgba(220, 38, 38, 0.28);
+      background: linear-gradient(180deg, var(--pricing-tint-top), var(--pricing-tint-bottom));
+      border: 1px solid var(--pricing-border);
       border-radius: 14px;
     }
 
@@ -415,7 +396,20 @@
     }
 
     .hero-art { margin: 0.5rem 0 2.5rem; }
-    .hero-art img { display: block; width: 100%; border-radius: 1.1rem; box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45); }
+    .hero-art img { display: block; width: 100%; border-radius: 1.1rem; box-shadow: 0 24px 56px var(--shadow-soft); }
+    .bowl-season {
+      display: grid;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+    @media (min-width: 820px) {
+      .bowl-season {
+        grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+        align-items: start;
+      }
+    }
+    .bowl-season .phone { justify-self: center; width: min(270px, 100%); }
+    .theme-shot { display: block; width: 100%; border-radius: 1.4rem; }
     .fcards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 2.5rem; }
     .fcard { background: var(--card); border: 1px solid var(--line); border-radius: 0.9rem; overflow: hidden; }
     .fcard img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -473,18 +467,22 @@ twq('config','rfm1d');
 </script>
 <!-- End X conversion tracking base code -->
 </head>
-<body>
+<body class="site-body">
   <a class="skip" href="#main">Skip to content</a>
   <div class="wrap">
-    <header class="top">
+    <header class="top site-header-bar">
       <a class="brand" href="/">
         <img src="assets/logo.png" width="48" height="48" alt="" />
         <span class="brand-name">Pickems<span>.</span></span>
       </a>
-      <nav aria-label="Primary">
+      <div class="site-theme-toggle" role="group" aria-label="Site color theme">
+        <button type="button" data-theme-toggle="light">Light</button>
+        <button type="button" data-theme-toggle="dark">Dark</button>
+      </div>
+      <nav class="site-nav" aria-label="Primary">
         <a href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">App Store</a>
         <a href="/support">Support</a>
-        <a href="https://raw.githubusercontent.com/johnmfanning1-svg/Pickems/main/docs/privacy-policy.html">Privacy</a>
+        <a href="/privacy/">Privacy</a>
         <a class="x-link" href="https://x.com/CFB_PICKEMS" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.727-8.835L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -499,7 +497,7 @@ twq('config','rfm1d');
         <div class="hero-copy">
           <h1 id="hero-title">College football picks with your crew</h1>
           <p class="lede">
-            Pickems is the private CFB pick’em app. Start a league, build the weekly slate, pick ATS or Straight Up, and follow live ESPN scores every Saturday.
+            Pickems is the college football pick’em app for private crews and public leagues. Build the slate, pick ATS or Straight Up, follow live scores every game day, and get nudges from the Alert Center when picks are due.
           </p>
           <div class="cta-row">
             <a class="cta" href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">
@@ -511,9 +509,9 @@ twq('config','rfm1d');
             <p class="cta-note">iPhone. One-time purchase. Always ad-free.</p>
           </div>
           <ul class="pills" aria-label="Highlights">
-            <li class="pill">Private leagues</li>
+            <li class="pill">Private &amp; public leagues</li>
             <li class="pill">ATS or Straight Up</li>
-            <li class="pill">Live ESPN scores</li>
+            <li class="pill">Live Activities</li>
             <li class="pill">No subscriptions</li>
           </ul>
         </div>
@@ -565,7 +563,21 @@ twq('config','rfm1d');
               <source srcset="assets/promo/card-03-dense-grid.webp" type="image/webp" />
               <img src="assets/promo/card-03-dense-grid.png" width="1200" height="900" loading="lazy" decoding="async" alt="Dense grid: Comfortable or Dense cards, your choice." />
             </picture>
-            <figcaption><strong>Dense grid</strong> Comfortable or Dense cards, your choice.</figcaption>
+            <figcaption><strong>Dense grid</strong> Comfortable or Dense cards. Filter to Playoffs to see only playoff games.</figcaption>
+          </figure>
+          <figure class="fcard">
+            <div class="theme-visual">
+              <img class="theme-visual__img theme-visual__img--light" src="assets/promo/card-15-playoff-cards-light.png" width="1200" height="900" loading="lazy" decoding="async" alt="Playoff cards: team-color matchup rows in light mode." />
+              <img class="theme-visual__img theme-visual__img--dark" src="assets/promo/card-15-playoff-cards-dark.png" width="1200" height="900" loading="lazy" decoding="async" alt="Playoff cards: team-color matchup rows in dark mode." />
+            </div>
+            <figcaption><strong>Playoff cards</strong> Team-color rows for postseason matchups—readable in Comfortable or Dense.</figcaption>
+          </figure>
+          <figure class="fcard">
+            <picture>
+              <source srcset="assets/promo/card-16-pick-reminders.webp" type="image/webp" />
+              <img src="assets/promo/card-16-pick-reminders.png" width="1200" height="900" loading="lazy" decoding="async" alt="Pick reminders: notification when a playoff matchup opens and a day-before nudge." />
+            </picture>
+            <figcaption><strong>Pick reminders</strong> Push when a new playoff matchup opens to picks, plus a nudge 24 hours before game day if you have not picked yet.</figcaption>
           </figure>
           <figure class="fcard">
             <picture>
@@ -579,7 +591,7 @@ twq('config','rfm1d');
               <source srcset="assets/promo/card-05-live-scores.webp" type="image/webp" />
               <img src="assets/promo/card-05-live-scores.png" width="1200" height="900" loading="lazy" decoding="async" alt="Live scores: ESPN scores update as Saturday unfolds." />
             </picture>
-            <figcaption><strong>Live scores</strong> ESPN scores update as Saturday unfolds.</figcaption>
+            <figcaption><strong>Live scores</strong> Live scores update as game day unfolds.</figcaption>
           </figure>
           <figure class="fcard">
             <picture>
@@ -628,7 +640,7 @@ twq('config','rfm1d');
               <source srcset="assets/promo/card-12-spicy-alerts.webp" type="image/webp" />
               <img src="assets/promo/card-12-spicy-alerts.png" width="1200" height="900" loading="lazy" decoding="async" alt="Alerts: Know when picks are owed and games kick off." />
             </picture>
-            <figcaption><strong>Alerts</strong> Know when picks are owed and games kick off.</figcaption>
+            <figcaption><strong>Alerts</strong> The bell in the toolbar opens Alert Center—pick reminders, deadlines, and kickoffs in one place.</figcaption>
           </figure>
           <figure class="fcard">
             <picture>
@@ -647,8 +659,32 @@ twq('config','rfm1d');
         </div>
       </section>
 
+      <section class="bowl-season" aria-labelledby="bowl-title">
+        <div>
+          <h2 id="bowl-title">Bowl season</h2>
+          <p class="section-lede">Run a Bowl Bonanza for every bowl game, spin up Bowl Season–only leagues with the full playoff included, and pick ATS or Straight Up with the same Pickems flow you use all season.</p>
+          <ul class="pills" aria-label="Bowl season highlights">
+            <li class="pill">Bowl Bonanza slate</li>
+            <li class="pill">Bowl-only leagues</li>
+            <li class="pill">Postseason picks</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <div class="phone">
+            <div class="theme-visual">
+              <img class="theme-visual__img theme-visual__img--light" src="assets/bowl-bonanza-pick-list-light.jpg" width="1170" height="2532" loading="lazy" decoding="async" alt="Bowl Bonanza pick list with demo bowl games and kickoff day headers." />
+              <img class="theme-visual__img theme-visual__img--dark" src="assets/bowl-bonanza-pick-list-dark.jpg" width="1170" height="2532" loading="lazy" decoding="async" alt="Bowl Bonanza pick list with demo bowl games and kickoff day headers." />
+            </div>
+          </div>
+          <figcaption>
+            <strong>Bowl Bonanza</strong>
+            Pick every game on the bowl slate—grouped by kickoff day, with spreads on the card.
+          </figcaption>
+        </figure>
+      </section>
+
       <section aria-labelledby="shots-title">
-        <h2 id="shots-title">See the Saturday loop</h2>
+        <h2 id="shots-title">See the game-day loop</h2>
         <p class="section-lede">From invite to Selections to Pickems — the same charcoal and red you use in the app.</p>
         <div class="shots">
           <figure class="shot">
@@ -712,11 +748,11 @@ twq('config','rfm1d');
 
       <section aria-labelledby="how-title">
         <h2 id="how-title">How a week works</h2>
-        <p class="section-lede">Same rhythm every Saturday. Commissioners set the rules; everyone plays the same slate.</p>
+        <p class="section-lede">Same rhythm every game day. Commissioners set the rules; everyone plays the same slate.</p>
         <div class="features">
           <article class="feature">
-            <h3>Private leagues</h3>
-            <p>Create a crew or join with an invite. Chat, rivalry, members, and standings stay in the league — not a public board.</p>
+            <h3>Private &amp; public leagues</h3>
+            <p>Create a crew or join with an invite. Chat, rivalry, and standings stay in your league. Commissioners can also open public leagues when they want a wider crew.</p>
           </article>
           <article class="feature">
             <h3>ATS or Straight Up</h3>
@@ -727,8 +763,8 @@ twq('config','rfm1d');
             <p>First you build the slate. Then you pick every game. That’s the loop — nominate, pick, lock, score.</p>
           </article>
           <article class="feature">
-            <h3>Live ESPN scores</h3>
-            <p>Home follows Top 25 and conference games with headlines and scores from ESPN as Saturday unfolds.</p>
+            <h3>Live scores &amp; Live Activities</h3>
+            <p>Home follows Top 25 and conference games with live updates on game day. Live Activities keep your lock screen in the loop when you enable them.</p>
           </article>
         </div>
       </section>
@@ -747,14 +783,15 @@ twq('config','rfm1d');
       </section>
     </main>
 
-    <footer>
+    <footer class="site-footer" style="padding-top: 1.25rem;">
       <a href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">App Store</a>
       <a href="/support">Support</a>
-      <a href="https://raw.githubusercontent.com/johnmfanning1-svg/Pickems/main/docs/privacy-policy.html">Privacy Policy</a>
-      <a href="https://raw.githubusercontent.com/johnmfanning1-svg/Pickems/main/docs/terms.html">Terms of Use</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/terms/">Terms of Use</a>
       <span>© Fannypack Inc.</span>
     </footer>
   </div>
+  <script src="assets/site-theme.js" defer></script>
   <script>
     document.addEventListener("click", function (event) {
       var node = event.target;
