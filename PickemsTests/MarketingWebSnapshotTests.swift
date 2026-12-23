@@ -35,7 +35,7 @@ final class MarketingWebSnapshotTests: XCTestCase {
                 colorScheme: scheme,
                 isDense: true,
                 playoffScope: .playoffs,
-                games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
+                games: MarketingWebSnapshotFixtures.playoffOnlySlate
             )
         }
     }

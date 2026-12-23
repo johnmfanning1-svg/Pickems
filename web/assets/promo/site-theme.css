@@ -42,8 +42,8 @@ html[data-theme="dark"] {
   --bg-deep: #0E0E12;
   --ink: #F5F5F7;
   --muted: #9A9AA3;
-  --accent: #DC2626;
-  --accent-deep: #A61B1B;
+  --accent: #EF4444;
+  --accent-deep: #DC2626;
   --on-accent: #FFFFFF;
   --line: rgba(255, 255, 255, 0.08);
   --card: rgba(255, 255, 255, 0.04);
@@ -73,8 +73,8 @@ html[data-theme="dark"] {
     --bg-deep: #0E0E12;
     --ink: #F5F5F7;
     --muted: #9A9AA3;
-    --accent: #DC2626;
-    --accent-deep: #A61B1B;
+    --accent: #EF4444;
+    --accent-deep: #DC2626;
     --on-accent: #FFFFFF;
     --line: rgba(255, 255, 255, 0.08);
     --card: rgba(255, 255, 255, 0.04);

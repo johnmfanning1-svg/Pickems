@@ -15,16 +15,11 @@ cp ../../web/index.html dist/index.html
 cp ../../web/join.html dist/join.html
 cp ../../web/league.html dist/league.html
 cp ../../web/support.html dist/support.html
-mkdir -p dist/privacy dist/terms
-cp ../../web/privacy/index.html dist/privacy/index.html
-cp ../../web/terms/index.html dist/terms/index.html
 cp ../../web/robots.txt dist/robots.txt
 cp ../../web/sitemap.xml dist/sitemap.xml
 cp ../../web/.well-known/apple-app-site-association dist/.well-known/apple-app-site-association
 cp ../../web/apple-app-site-association dist/apple-app-site-association
 cp ../../web/assets/logo.png dist/assets/logo.png
-cp ../../web/assets/site-theme.css dist/assets/site-theme.css
-cp ../../web/assets/site-theme.js dist/assets/site-theme.js
 cp ../../web/assets/promo.mp4 dist/assets/promo.mp4
 cp ../../web/assets/promo-poster.jpg dist/assets/promo-poster.jpg
 cp ../../web/assets/home.jpg dist/assets/home.jpg
