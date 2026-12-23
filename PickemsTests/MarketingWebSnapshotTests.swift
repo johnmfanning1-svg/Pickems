@@ -8,49 +8,58 @@ import XCTest
 final class MarketingWebSnapshotTests: XCTestCase {
     private let phoneWidth: CGFloat = 393
 
-    func testExportsMarketingWebSnapshotsWhenOnRunner() throws {
+    private let exportHeight: CGFloat = 1500
+
+    func testExportsBowlBonanzaMarketingSnapshots() throws {
+        try exportPair(
+            namePrefix: "bowl-bonanza-pick-list"
+        ) { scheme in
+            MarketingWebSnapshotFixtures.bowlBonanzaPickList(colorScheme: scheme)
+        }
+    }
+
+    func testExportsPickemsComfortableMarketingSnapshots() throws {
+        try exportPair(namePrefix: "pickems-comfortable") { scheme in
+            MarketingWebSnapshotFixtures.pickemsChrome(
+                colorScheme: scheme,
+                isDense: false,
+                playoffScope: .all,
+                games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
+            )
+        }
+    }
+
+    func testExportsPickemsDenseMarketingSnapshots() throws {
+        try exportPair(namePrefix: "pickems-dense-playoffs") { scheme in
+            MarketingWebSnapshotFixtures.pickemsChrome(
+                colorScheme: scheme,
+                isDense: true,
+                playoffScope: .playoffs,
+                games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
+            )
+        }
+    }
+
+    func testExportsPickRemindersMarketingSnapshots() throws {
+        try exportPair(namePrefix: "pick-reminders-promo") { scheme in
+            MarketingWebSnapshotFixtures.pickRemindersPromo(colorScheme: scheme)
+        }
+    }
+
+    private func exportPair(
+        namePrefix: String,
+        view: (ColorScheme) -> some View
+    ) throws {
         let base = try marketingOutputDirectory()
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-
         for scheme in [ColorScheme.light, ColorScheme.dark] {
             let suffix = scheme == .dark ? "dark" : "light"
-
             try writePNG(
-                MarketingWebSnapshotFixtures.bowlBonanzaPickList(colorScheme: scheme),
+                view(scheme),
                 width: phoneWidth,
+                height: exportHeight,
                 scheme: scheme,
-                to: base.appendingPathComponent("bowl-bonanza-pick-list-\(suffix).png")
-            )
-
-            try writePNG(
-                MarketingWebSnapshotFixtures.pickemsChrome(
-                    colorScheme: scheme,
-                    isDense: false,
-                    playoffScope: .all,
-                    games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
-                ),
-                width: phoneWidth,
-                scheme: scheme,
-                to: base.appendingPathComponent("pickems-comfortable-\(suffix).png")
-            )
-
-            try writePNG(
-                MarketingWebSnapshotFixtures.pickemsChrome(
-                    colorScheme: scheme,
-                    isDense: true,
-                    playoffScope: .playoffs,
-                    games: MarketingWebSnapshotFixtures.bowlBonanzaSlate
-                ),
-                width: phoneWidth,
-                scheme: scheme,
-                to: base.appendingPathComponent("pickems-dense-playoffs-\(suffix).png")
-            )
-
-            try writePNG(
-                MarketingWebSnapshotFixtures.pickRemindersPromo(colorScheme: scheme),
-                width: phoneWidth,
-                scheme: scheme,
-                to: base.appendingPathComponent("pick-reminders-promo-\(suffix).png")
+                to: base.appendingPathComponent("\(namePrefix)-\(suffix).png")
             )
         }
     }
@@ -58,12 +67,14 @@ final class MarketingWebSnapshotTests: XCTestCase {
     private func writePNG(
         _ content: some View,
         width: CGFloat,
+        height: CGFloat,
         scheme: ColorScheme,
         to url: URL
     ) throws {
         guard let image = ShareCardRenderer.render(
-            content.frame(width: width),
-            proposedSize: ProposedViewSize(width: width, height: nil),
+            content
+                .frame(width: width, height: height, alignment: .topLeading),
+            proposedSize: ProposedViewSize(width: width, height: height),
             scale: 3,
             colorScheme: scheme
         ) else {
