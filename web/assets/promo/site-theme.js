@@ -24,12 +24,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  function clearStored() {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch (e) { /* ignore */ }
-  }
-
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     var buttons = document.querySelectorAll("[data-theme-toggle]");
@@ -37,10 +31,38 @@
       var mode = btn.getAttribute("data-theme-toggle");
       btn.setAttribute("aria-pressed", mode === theme ? "true" : "false");
     });
+    applyPromoVideo(theme);
   }
 
   function effectiveTheme() {
     return readStored() || systemTheme();
+  }
+
+  function reduceMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function applyPromoVideo(theme) {
+    var video = document.querySelector("video.promo");
+    if (!video) return;
+    var src = video.getAttribute(theme === "dark" ? "data-src-dark" : "data-src-light");
+    var poster = video.getAttribute(theme === "dark" ? "data-poster-dark" : "data-poster-light");
+    if (!src) return;
+    if (poster) video.setAttribute("poster", poster);
+    if (video.getAttribute("src") !== src) {
+      video.setAttribute("src", src);
+      video.load();
+    }
+    if (reduceMotion()) {
+      video.removeAttribute("autoplay");
+      video.pause();
+      return;
+    }
+    video.setAttribute("autoplay", "");
+    var playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(function () { /* poster stays visible */ });
+    }
   }
 
   function bindToggle(root) {
@@ -72,6 +94,5 @@
 
   window.PickemsSiteTheme = {
     applyTheme: applyTheme,
-    clearStored: clearStored,
   };
 })();
