@@ -3,91 +3,166 @@ import SwiftUI
 struct LiveGameRow: View {
     let card: ESPNLiveGameCard
     @Environment(\.themePalette) private var theme
+    @Environment(\.colorScheme) private var hostAppearance
+    @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
+
+    private var playoffInfo: CFBBowlPlayoff.Info {
+        card.playoffInfo()
+    }
+
+    private var isPlayoffCompleted: Bool {
+        playoffInfo.isPlayoff && card.status == .final
+    }
+
+    private var playoffInk: PlayoffChrome.PlayoffInkTokens {
+        PlayoffChrome.ink(hostAppearance: hostAppearance)
+    }
+
+    private var awayTeamId: String {
+        card.awayTeamId ?? ""
+    }
+
+    private var homeTeamId: String {
+        card.homeTeamId ?? ""
+    }
 
     var body: some View {
-        // `.contain` so VoiceOver can reach LockedSpreadLabel's "Line info" button.
-        // Away column carries the row summary; the spread chip keeps its own children.
-        PickemsCard {
-            VStack(spacing: PickemsSpacing.sm) {
-                HStack(spacing: PickemsSpacing.sm) {
+        Group {
+            if playoffInfo.isPlayoff {
+                PlayoffCardChrome(
+                    eventNote: playoffInfo.eventNote ?? card.competitionEventNote,
+                    isCompleted: isPlayoffCompleted,
+                    awayTeamId: awayTeamId,
+                    homeTeamId: homeTeamId,
+                    winnerTeamId: card.inferredWinnerTeamId
+                ) {
+                    rowContent
+                }
+            } else {
+                PickemsCard {
+                    rowContent
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var rowContent: some View {
+        VStack(spacing: PickemsSpacing.sm) {
+            HStack(spacing: PickemsSpacing.sm) {
                     teamColumn(
+                        teamId: awayTeamId,
                         name: card.awayTeamAbbreviation,
                         logo: card.awayTeamLogoURL,
                         rank: card.awayCuratedRank,
                         score: card.awayScore,
                         caption: "Away"
                     )
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(accessibilityLabel)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityLabel)
 
-                    VStack(spacing: PickemsSpacing.xxs) {
-                        if card.status == .scheduled {
-                            Text(
-                                GameKickoffLine.make(
-                                    kickoff: card.kickoff,
-                                    broadcastLabel: nil,
-                                    dateStyle: .compactMonthDay,
-                                    includeBroadcast: false
-                                )
+                VStack(spacing: PickemsSpacing.xxs) {
+                    if card.status == .scheduled {
+                        Text(
+                            GameKickoffLine.make(
+                                kickoff: card.kickoff,
+                                broadcastLabel: nil,
+                                dateStyle: .compactMonthDay,
+                                includeBroadcast: false
                             )
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(PickemsColors.textSecondary)
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(scheduledKickoffColor)
+                        .multilineTextAlignment(.center)
+                        .accessibilityHidden(true)
+                    } else {
+                        Text(card.homeClockLine)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(liveClockColor)
                             .multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.8)
+                            .lineLimit(2)
                             .accessibilityHidden(true)
+                    }
+                    Text(GameKickoffLine.networkLabel(card.broadcastLabel))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(secondaryLabelColor)
+                        .multilineTextAlignment(.center)
+                        .accessibilityHidden(true)
+                    if let spread = card.spreadLabel {
+                        if card.isSlateGame {
+                            LockedSpreadLabel(
+                                lockedText: spread,
+                                liveText: card.liveSpreadLabel,
+                                isLocked: true,
+                                isFinal: card.status == .final,
+                                lockedColor: playoffInfo.isPlayoff ? playoffInk.textPrimary.color : PickemsColors.textSecondary,
+                                lockedPillColor: playoffInfo.isPlayoff ? playoffInk.pillText.color : nil,
+                                pillStrokeOpacity: playoffInfo.isPlayoff ? playoffInk.pillStrokeOpacity : 0.55,
+                                keepsSpreadOnOneLine: true
+                            )
+                            .multilineTextAlignment(.center)
                         } else {
-                            Text(card.homeClockLine)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(card.status == .inProgress ? PickemsColors.warning : PickemsColors.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .minimumScaleFactor(0.8)
-                                .lineLimit(2)
+                            Text(spread)
+                                .font(.caption2)
+                                .foregroundStyle(secondaryLabelColor)
                                 .accessibilityHidden(true)
                         }
-                        Text(GameKickoffLine.networkLabel(card.broadcastLabel))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(PickemsColors.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .accessibilityHidden(true)
-                        if let spread = card.spreadLabel {
-                            if card.isSlateGame {
-                                LockedSpreadLabel(
-                                    lockedText: spread,
-                                    liveText: card.liveSpreadLabel,
-                                    isLocked: true,
-                                    isFinal: card.status == .final
-                                )
-                                .multilineTextAlignment(.center)
-                            } else {
-                                Text(spread)
-                                    .font(.caption2)
-                                    .foregroundStyle(PickemsColors.textSecondary)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        if card.isSlateGame, let pick = card.userPickTeamAbbreviation {
-                            HStack(spacing: PickemsSpacing.xxs) {
-                                Text("Pick: \(pick)")
-                                    .font(.caption2)
-                                pickResultIcon
-                            }
-                            .foregroundStyle(pickResultColor)
-                            .accessibilityHidden(true)
-                        }
                     }
-                    .frame(minWidth: 80)
+                    if card.isSlateGame, let pick = card.userPickTeamAbbreviation {
+                        HStack(spacing: PickemsSpacing.xxs) {
+                            Text("Pick: \(pick)")
+                                .font(.caption2)
+                            pickResultIcon
+                        }
+                        .foregroundStyle(pickResultColor)
+                        .accessibilityHidden(true)
+                    }
+                }
+                .frame(minWidth: 80)
 
                     teamColumn(
+                        teamId: homeTeamId,
                         name: card.homeTeamAbbreviation,
                         logo: card.homeTeamLogoURL,
                         rank: card.homeCuratedRank,
                         score: card.homeScore,
                         caption: "Home"
                     )
-                    .accessibilityHidden(true)
-                }
+                .accessibilityHidden(true)
             }
         }
-        .accessibilityElement(children: .contain)
+    }
+
+    private var scheduledKickoffColor: Color {
+        if hidesLabelTextForContrast { return .clear }
+        return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+    }
+
+    private var secondaryLabelColor: Color {
+        if hidesLabelTextForContrast { return .clear }
+        return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+    }
+
+    private var liveClockColor: Color {
+        if hidesLabelTextForContrast { return .clear }
+        if card.status == .inProgress {
+            if playoffInfo.isPlayoff {
+                return PlayoffChrome.liveQuarterCaptionColor(
+                    awayTeamId: awayTeamId,
+                    homeTeamId: homeTeamId,
+                    winnerTeamId: card.inferredWinnerTeamId,
+                    isFinal: isPlayoffCompleted,
+                    hostAppearance: hostAppearance,
+                    glassCompleted: isPlayoffCompleted
+                )
+            }
+            return PickemsColors.warning
+        }
+        if playoffInfo.isPlayoff, isPlayoffCompleted {
+            return playoffInk.textPrimary.color
+        }
+        return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
     }
 
     private var accessibilityLabel: String {
@@ -147,25 +222,82 @@ struct LiveGameRow: View {
     }
 
     private var pickResultColor: Color {
+        if hidesLabelTextForContrast { return .clear }
         switch card.pickResult {
-        case .win: return PickemsColors.success
-        case .loss: return GamePickRowPresentation.pickResultTone(.loss).color
-        case .push: return PickemsColors.textSecondary
-        case .voided: return GamePickRowPresentation.pickResultTone(.voided).color
-        case .pending, .none: return PickemsColors.warning
+        case .win:
+            guard playoffInfo.isPlayoff else { return PickemsColors.success }
+            return PlayoffChrome.pickWinRGB(
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: card.inferredWinnerTeamId,
+                isFinal: isPlayoffCompleted,
+                hostAppearance: hostAppearance,
+                glassCompleted: isPlayoffCompleted
+            ).color
+        case .loss:
+            guard playoffInfo.isPlayoff else {
+                return GamePickRowPresentation.pickResultTone(.loss).color
+            }
+            return PlayoffChrome.pickLossRGB(
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: card.inferredWinnerTeamId,
+                isFinal: isPlayoffCompleted,
+                hostAppearance: hostAppearance,
+                glassCompleted: isPlayoffCompleted
+            ).color
+        case .push:
+            return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+        case .voided:
+            guard playoffInfo.isPlayoff else {
+                return GamePickRowPresentation.pickResultTone(.voided).color
+            }
+            return GamePickRowPresentation.voidedStatusLabelColor(
+                hostAppearance: hostAppearance,
+                onPlayoffGlass: true
+            )
+        case .pending, .none:
+            return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.warning
         }
     }
 
-    private func teamColumn(name: String, logo: String?, rank: Int?, score: Int?, caption: String) -> some View {
-        VStack(spacing: 2) {
+    private func teamColumn(
+        teamId: String,
+        name: String,
+        logo: String?,
+        rank: Int?,
+        score: Int?,
+        caption: String
+    ) -> some View {
+        let inkHidden = hidesLabelTextForContrast
+        let captionColor: Color = {
+            guard playoffInfo.isPlayoff, !teamId.isEmpty else { return secondaryLabelColor }
+            return PlayoffChrome.sideColumnCaptionRGB(
+                teamId: teamId,
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: card.inferredWinnerTeamId,
+                isFinal: isPlayoffCompleted,
+                hostAppearance: hostAppearance,
+                glassCompleted: isPlayoffCompleted
+            ).color
+        }()
+        return VStack(spacing: 2) {
             TeamMark(logoURL: logo, abbreviation: name, rank: rank, size: 32)
+                .opacity(inkHidden ? 0.001 : 1)
             Text(caption)
                 .font(.caption2)
-                .foregroundStyle(PickemsColors.textSecondary)
+                .foregroundStyle(inkHidden ? .clear : captionColor)
             if let score {
                 Text("\(score)")
                     .font(.title3.bold())
-                    .foregroundStyle(PickemsColors.textPrimary)
+                    .foregroundStyle(
+                        inkHidden
+                            ? .clear
+                            : (playoffInfo.isPlayoff
+                                ? PlayoffChrome.teamNameInk(hostAppearance: hostAppearance)
+                                : PickemsColors.textPrimary)
+                    )
             }
         }
         .frame(maxWidth: .infinity)
@@ -345,3 +477,64 @@ struct LiveScoreboardSection: View {
         }
     }
 }
+
+#if DEBUG
+enum LiveGameRowSnapshotRenderer {
+    static let contentWidth: CGFloat = 361
+    static let rowPairHeight: CGFloat = 420
+
+    @MainActor
+    static func renderPlayoffAndRegularPair(
+        playoffCard: ESPNLiveGameCard,
+        regularCard: ESPNLiveGameCard,
+        colorScheme: ColorScheme
+    ) -> UIImage? {
+        let content = VStack(alignment: .leading, spacing: PickemsSpacing.md) {
+            LiveGameRow(card: playoffCard)
+            LiveGameRow(card: regularCard)
+        }
+        .padding(.horizontal, PickemsSpacing.md)
+        .frame(width: contentWidth + PickemsSpacing.md * 2, alignment: .leading)
+        .pickemsScreenBackground()
+        .environment(\.themePalette, .pickemsDefault)
+        .environment(\.colorScheme, colorScheme)
+        .preferredColorScheme(colorScheme)
+
+        return ShareCardRenderer.render(
+            content,
+            proposedSize: ProposedViewSize(
+                width: contentWidth + PickemsSpacing.md * 2,
+                height: rowPairHeight
+            ),
+            scale: 3,
+            colorScheme: colorScheme
+        )
+    }
+
+    static let singleRowHeight: CGFloat = 220
+
+    @MainActor
+    static func renderRow(
+        card: ESPNLiveGameCard,
+        colorScheme: ColorScheme
+    ) -> UIImage? {
+        let content = LiveGameRow(card: card)
+            .padding(.horizontal, PickemsSpacing.md)
+            .frame(width: contentWidth + PickemsSpacing.md * 2, alignment: .leading)
+            .pickemsScreenBackground()
+            .environment(\.themePalette, .pickemsDefault)
+            .environment(\.colorScheme, colorScheme)
+            .preferredColorScheme(colorScheme)
+
+        return ShareCardRenderer.render(
+            content,
+            proposedSize: ProposedViewSize(
+                width: contentWidth + PickemsSpacing.md * 2,
+                height: singleRowHeight
+            ),
+            scale: 3,
+            colorScheme: colorScheme
+        )
+    }
+}
+#endif

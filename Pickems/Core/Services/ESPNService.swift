@@ -342,7 +342,9 @@ actor ESPNService {
                 liveSpreadLabel: hideSpread ? nil : Self.liveSpreadLabel(espnGame: game, isSlateGame: isSlate),
                 awayRecord: game.awayRecord,
                 homeRecord: game.homeRecord,
-                statusLabel: game.statusLabel
+                statusLabel: game.statusLabel,
+                competitionEventNote: game.competitionEventNote
+                    ?? slateGame?.eventNote
             )
         }
 
@@ -474,7 +476,8 @@ actor ESPNService {
             broadcastLabel: slate.broadcastLabel,
             isNeutralSite: slate.isNeutralSite,
             userPickTeamAbbreviation: pickAbbr,
-            pickResult: pickResult
+            pickResult: pickResult,
+            competitionEventNote: slate.eventNote
         )
     }
 
