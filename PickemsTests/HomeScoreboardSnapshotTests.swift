@@ -66,10 +66,33 @@ private enum HomeScoreboardSnapshotFixtures {
     static let kickoff = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 2, hour: 19, minute: 30))!
 
     static var livePlayoffCard: ESPNLiveGameCard {
-        var card = PlayoffCFPCardSamples.liveIowaTennesseeCard
-        card.competitionEventNote = "College Football Playoff First Round"
-        card.broadcastLabel = "ESPN"
-        return card
+        ESPNLiveGameCard(
+            id: PlayoffCFPCardSamples.liveIowaTennessee.id,
+            espnEventId: PlayoffCFPCardSamples.liveIowaTennessee.espnEventId,
+            awayTeamId: "2294",
+            awayTeamName: "Iowa",
+            awayTeamAbbreviation: "IOWA",
+            awayTeamLogoURL: nil,
+            homeTeamId: "2633",
+            homeTeamName: "Tennessee",
+            homeTeamAbbreviation: "TENN",
+            homeTeamLogoURL: nil,
+            awayScore: 14,
+            homeScore: 17,
+            spreadLabel: PlayoffCFPCardSamples.liveIowaTennessee.favoriteSpreadDisplay,
+            status: .inProgress,
+            statusDetail: "Q3 8:42",
+            kickoff: PlayoffCFPCardSamples.kickoff,
+            isSlateGame: true,
+            homeCuratedRank: nil,
+            awayCuratedRank: nil,
+            homeConferenceId: nil,
+            awayConferenceId: nil,
+            broadcastLabel: "ESPN",
+            userPickTeamAbbreviation: "IOWA",
+            pickResult: .loss,
+            competitionEventNote: "College Football Playoff First Round"
+        )
     }
 
     static var finalPlayoffCard: ESPNLiveGameCard {

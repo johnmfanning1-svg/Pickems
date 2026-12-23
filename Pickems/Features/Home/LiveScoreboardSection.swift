@@ -10,12 +10,8 @@ struct LiveGameRow: View {
         card.playoffInfo()
     }
 
-    private var isPlayoffGame: Bool {
-        playoffInfo.isPlayoff
-    }
-
     private var isPlayoffCompleted: Bool {
-        isPlayoffGame && card.status == .final
+        playoffInfo.isPlayoff && card.status == .final
     }
 
     private var playoffInk: PlayoffChrome.PlayoffInkTokens {
@@ -32,7 +28,7 @@ struct LiveGameRow: View {
 
     var body: some View {
         Group {
-            if isPlayoffGame {
+            if playoffInfo.isPlayoff {
                 PlayoffCardChrome(
                     eventNote: playoffInfo.eventNote ?? card.competitionEventNote,
                     isCompleted: isPlayoffCompleted,
@@ -54,13 +50,14 @@ struct LiveGameRow: View {
     private var rowContent: some View {
         VStack(spacing: PickemsSpacing.sm) {
             HStack(spacing: PickemsSpacing.sm) {
-                teamColumn(
-                    name: card.awayTeamAbbreviation,
-                    logo: card.awayTeamLogoURL,
-                    rank: card.awayCuratedRank,
-                    score: card.awayScore,
-                    caption: "Away"
-                )
+                    teamColumn(
+                        teamId: awayTeamId,
+                        name: card.awayTeamAbbreviation,
+                        logo: card.awayTeamLogoURL,
+                        rank: card.awayCuratedRank,
+                        score: card.awayScore,
+                        caption: "Away"
+                    )
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(accessibilityLabel)
 
@@ -99,10 +96,10 @@ struct LiveGameRow: View {
                                 liveText: card.liveSpreadLabel,
                                 isLocked: true,
                                 isFinal: card.status == .final,
-                                lockedColor: isPlayoffGame ? playoffInk.textPrimary.color : PickemsColors.textSecondary,
+                                lockedColor: playoffInfo.isPlayoff ? playoffInk.textPrimary.color : PickemsColors.textSecondary,
                                 lockedPillTitle: "Line locked",
-                                lockedPillColor: isPlayoffGame ? playoffInk.pillText.color : nil,
-                                pillStrokeOpacity: isPlayoffGame ? playoffInk.pillStrokeOpacity : 0.55
+                                lockedPillColor: playoffInfo.isPlayoff ? playoffInk.pillText.color : nil,
+                                pillStrokeOpacity: playoffInfo.isPlayoff ? playoffInk.pillStrokeOpacity : 0.55
                             )
                             .multilineTextAlignment(.center)
                         } else {
@@ -124,13 +121,14 @@ struct LiveGameRow: View {
                 }
                 .frame(minWidth: 80)
 
-                teamColumn(
-                    name: card.homeTeamAbbreviation,
-                    logo: card.homeTeamLogoURL,
-                    rank: card.homeCuratedRank,
-                    score: card.homeScore,
-                    caption: "Home"
-                )
+                    teamColumn(
+                        teamId: homeTeamId,
+                        name: card.homeTeamAbbreviation,
+                        logo: card.homeTeamLogoURL,
+                        rank: card.homeCuratedRank,
+                        score: card.homeScore,
+                        caption: "Home"
+                    )
                 .accessibilityHidden(true)
             }
         }
@@ -138,18 +136,18 @@ struct LiveGameRow: View {
 
     private var scheduledKickoffColor: Color {
         if hidesLabelTextForContrast { return .clear }
-        return isPlayoffGame ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+        return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
     }
 
     private var secondaryLabelColor: Color {
         if hidesLabelTextForContrast { return .clear }
-        return isPlayoffGame ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+        return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
     }
 
     private var liveClockColor: Color {
         if hidesLabelTextForContrast { return .clear }
         if card.status == .inProgress {
-            if isPlayoffGame {
+            if playoffInfo.isPlayoff {
                 return PlayoffChrome.liveQuarterCaptionColor(
                     awayTeamId: awayTeamId,
                     homeTeamId: homeTeamId,
@@ -161,10 +159,10 @@ struct LiveGameRow: View {
             }
             return PickemsColors.warning
         }
-        if isPlayoffGame, isPlayoffCompleted {
+        if playoffInfo.isPlayoff, isPlayoffCompleted {
             return playoffInk.textPrimary.color
         }
-        return isPlayoffGame ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+        return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
     }
 
     private var accessibilityLabel: String {
@@ -227,29 +225,73 @@ struct LiveGameRow: View {
         if hidesLabelTextForContrast { return .clear }
         switch card.pickResult {
         case .win:
-            return isPlayoffGame ? playoffInk.covered.color : PickemsColors.success
-        case .loss: return GamePickRowPresentation.pickResultTone(.loss).color
-        case .push: return isPlayoffGame ? playoffInk.textSecondary.color : PickemsColors.textSecondary
-        case .voided: return GamePickRowPresentation.pickResultTone(.voided).color
-        case .pending, .none: return isPlayoffGame ? playoffInk.textSecondary.color : PickemsColors.warning
+            guard playoffInfo.isPlayoff else { return PickemsColors.success }
+            return PlayoffChrome.pickWinRGB(
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: card.inferredWinnerTeamId,
+                isFinal: isPlayoffCompleted,
+                hostAppearance: hostAppearance,
+                glassCompleted: isPlayoffCompleted
+            ).color
+        case .loss:
+            guard playoffInfo.isPlayoff else {
+                return GamePickRowPresentation.pickResultTone(.loss).color
+            }
+            return PlayoffChrome.pickLossRGB(
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: card.inferredWinnerTeamId,
+                isFinal: isPlayoffCompleted,
+                hostAppearance: hostAppearance,
+                glassCompleted: isPlayoffCompleted
+            ).color
+        case .push:
+            return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
+        case .voided:
+            return GamePickRowPresentation.voidedStatusLabelColor(
+                hostAppearance: hostAppearance,
+                onPlayoffGlass: playoffInfo.isPlayoff
+            )
+        case .pending, .none:
+            return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.warning
         }
     }
 
-    private func teamColumn(name: String, logo: String?, rank: Int?, score: Int?, caption: String) -> some View {
+    private func teamColumn(
+        teamId: String,
+        name: String,
+        logo: String?,
+        rank: Int?,
+        score: Int?,
+        caption: String
+    ) -> some View {
         let inkHidden = hidesLabelTextForContrast
+        let captionColor: Color = {
+            guard playoffInfo.isPlayoff, !teamId.isEmpty else { return secondaryLabelColor }
+            return PlayoffChrome.sideColumnCaptionRGB(
+                teamId: teamId,
+                awayTeamId: awayTeamId,
+                homeTeamId: homeTeamId,
+                winnerTeamId: card.inferredWinnerTeamId,
+                isFinal: isPlayoffCompleted,
+                hostAppearance: hostAppearance,
+                glassCompleted: isPlayoffCompleted
+            ).color
+        }()
         return VStack(spacing: 2) {
             TeamMark(logoURL: logo, abbreviation: name, rank: rank, size: 32)
                 .opacity(inkHidden ? 0.001 : 1)
             Text(caption)
                 .font(.caption2)
-                .foregroundStyle(inkHidden ? .clear : secondaryLabelColor)
+                .foregroundStyle(inkHidden ? .clear : captionColor)
             if let score {
                 Text("\(score)")
                     .font(.title3.bold())
                     .foregroundStyle(
                         inkHidden
                             ? .clear
-                            : (isPlayoffGame
+                            : (playoffInfo.isPlayoff
                                 ? PlayoffChrome.teamNameInk(hostAppearance: hostAppearance)
                                 : PickemsColors.textPrimary)
                     )

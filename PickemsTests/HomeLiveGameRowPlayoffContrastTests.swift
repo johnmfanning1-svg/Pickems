@@ -59,6 +59,67 @@ struct HomeLiveGameRowPlayoffContrastTests {
         let card = HomeScoreboardSnapshotContrastFixtures.liveRegularCard
         #expect(!card.playoffInfo().isPlayoff)
     }
+
+    @Test func playoffPickLossMeetsContrastOnWorstGlass() {
+        let background = PlayoffTeamColorSplitDeco.worstGlassRGBUnderTint(
+            awayTeamId: "2294",
+            homeTeamId: "2633",
+            winnerTeamId: nil,
+            isFinal: false,
+            hostAppearance: .dark,
+            glassCompleted: false
+        )
+        let ink = PlayoffChrome.pickLossRGB(
+            awayTeamId: "2294",
+            homeTeamId: "2633",
+            winnerTeamId: nil,
+            isFinal: false,
+            hostAppearance: .dark,
+            glassCompleted: false
+        )
+        #expect(ColorContrast.contrastRatio(ink, background) >= minimumText)
+    }
+
+    @Test func playoffPickWinMeetsContrastOnWorstGlass() {
+        let background = PlayoffTeamColorSplitDeco.worstGlassRGBUnderTint(
+            awayTeamId: "2294",
+            homeTeamId: "2633",
+            winnerTeamId: nil,
+            isFinal: false,
+            hostAppearance: .light,
+            glassCompleted: false
+        )
+        let ink = PlayoffChrome.pickWinRGB(
+            awayTeamId: "2294",
+            homeTeamId: "2633",
+            winnerTeamId: nil,
+            isFinal: false,
+            hostAppearance: .light,
+            glassCompleted: false
+        )
+        #expect(ColorContrast.contrastRatio(ink, background) >= minimumText)
+    }
+
+    @Test func playoffSideCaptionMeetsContrastOverTeamTint() {
+        let ink = PlayoffChrome.sideColumnCaptionRGB(
+            teamId: "2294",
+            awayTeamId: "2294",
+            homeTeamId: "2633",
+            winnerTeamId: nil,
+            isFinal: false,
+            hostAppearance: .dark,
+            glassCompleted: false
+        )
+        let glass = PlayoffChrome.glassLightestInk(completed: false, hostAppearance: .dark)
+        let tint = PlayoffTeamColorSplitDeco.tintSourceRGB(forTeamId: "2294")
+        let alphas = PlayoffTeamColorSplitDeco.radialAlphas(
+            hostAppearance: .dark,
+            isWinner: false,
+            isFinal: false
+        )
+        let background = glass.mixed(toward: tint, amount: Double(alphas.peak))
+        #expect(ColorContrast.contrastRatio(ink, background) >= minimumText)
+    }
 }
 
 private enum HomeScoreboardSnapshotContrastFixtures {
