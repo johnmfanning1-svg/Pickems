@@ -97,9 +97,9 @@ struct LiveGameRow: View {
                                 isLocked: true,
                                 isFinal: card.status == .final,
                                 lockedColor: playoffInfo.isPlayoff ? playoffInk.textPrimary.color : PickemsColors.textSecondary,
-                                lockedPillTitle: "Line locked",
                                 lockedPillColor: playoffInfo.isPlayoff ? playoffInk.pillText.color : nil,
-                                pillStrokeOpacity: playoffInfo.isPlayoff ? playoffInk.pillStrokeOpacity : 0.55
+                                pillStrokeOpacity: playoffInfo.isPlayoff ? playoffInk.pillStrokeOpacity : 0.55,
+                                keepsSpreadOnOneLine: true
                             )
                             .multilineTextAlignment(.center)
                         } else {
@@ -505,6 +505,32 @@ enum LiveGameRowSnapshotRenderer {
             proposedSize: ProposedViewSize(
                 width: contentWidth + PickemsSpacing.md * 2,
                 height: rowPairHeight
+            ),
+            scale: 3,
+            colorScheme: colorScheme
+        )
+    }
+
+    static let singleRowHeight: CGFloat = 220
+
+    @MainActor
+    static func renderRow(
+        card: ESPNLiveGameCard,
+        colorScheme: ColorScheme
+    ) -> UIImage? {
+        let content = LiveGameRow(card: card)
+            .padding(.horizontal, PickemsSpacing.md)
+            .frame(width: contentWidth + PickemsSpacing.md * 2, alignment: .leading)
+            .pickemsScreenBackground()
+            .environment(\.themePalette, .pickemsDefault)
+            .environment(\.colorScheme, colorScheme)
+            .preferredColorScheme(colorScheme)
+
+        return ShareCardRenderer.render(
+            content,
+            proposedSize: ProposedViewSize(
+                width: contentWidth + PickemsSpacing.md * 2,
+                height: singleRowHeight
             ),
             scale: 3,
             colorScheme: colorScheme

@@ -33,6 +33,28 @@ final class HomeScoreboardSnapshotTests: XCTestCase {
     }
 
     @MainActor
+    func testExportsRegularSlateLockedSpreadScoreboardSnapshots() throws {
+        let base = try outputDirectory()
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let card = HomeScoreboardSnapshotFixtures.regularSlateLockedSpreadCard
+        for scheme in [ColorScheme.light, ColorScheme.dark] {
+            let suffix = scheme == .dark ? "dark" : "light"
+            guard let image = LiveGameRowSnapshotRenderer.renderRow(card: card, colorScheme: scheme) else {
+                XCTFail("Failed to render home-scoreboard-slate-regular-\(suffix)")
+                continue
+            }
+            guard let data = image.pngData() else {
+                XCTFail("Missing PNG for home-scoreboard-slate-regular-\(suffix)")
+                continue
+            }
+            try data.write(
+                to: base.appendingPathComponent("home-scoreboard-slate-regular-\(suffix).png"),
+                options: .atomic
+            )
+        }
+    }
+
+    @MainActor
     private func exportPair(
         namePrefix: String,
         playoff: ESPNLiveGameCard,
@@ -125,6 +147,37 @@ private enum HomeScoreboardSnapshotFixtures {
             homeConferenceId: "8",
             awayConferenceId: "5",
             broadcastLabel: "FOX",
+            competitionEventNote: "ReliaQuest Bowl"
+        )
+    }
+
+    static var regularSlateLockedSpreadCard: ESPNLiveGameCard {
+        ESPNLiveGameCard(
+            id: "regular-slate-live",
+            espnEventId: "regular-slate-live",
+            awayTeamId: "201",
+            awayTeamName: "Harbor Hawks",
+            awayTeamAbbreviation: "HRBR",
+            awayTeamLogoURL: nil,
+            homeTeamId: "202",
+            homeTeamName: "Ridge Rams",
+            homeTeamAbbreviation: "RIDGE",
+            homeTeamLogoURL: nil,
+            awayScore: 10,
+            homeScore: 14,
+            spreadLabel: "RIDGE -3.5",
+            status: .inProgress,
+            statusDetail: "Q2 5:12 · 10-14",
+            kickoff: kickoff,
+            isSlateGame: true,
+            homeCuratedRank: nil,
+            awayCuratedRank: nil,
+            homeConferenceId: "8",
+            awayConferenceId: "5",
+            broadcastLabel: "FOX",
+            userPickTeamAbbreviation: "HRBR",
+            pickResult: .pending,
+            liveSpreadLabel: "RIDGE -2.5",
             competitionEventNote: "ReliaQuest Bowl"
         )
     }
