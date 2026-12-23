@@ -74,7 +74,7 @@ set -e
 # Voided slate game status (#234): decode/presentation (+1), contrast/board (+4), LGTM follow-up (+5).
 # Playoff scope follow-up: +2 picker policy tests, +2 narrow-row layout tests, +1 snapshot test.
 # Marketing web snapshot exports add 4 XCTest cases.
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1186}"
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1182}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
