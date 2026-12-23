@@ -264,6 +264,27 @@ html:not([data-theme]) .theme-visual__img--dark {
 
 .site-cta:active { transform: translateY(0); }
 
+/* Dark primary CTAs: #EF4444 + white is ~3.76:1; darker fill keeps links at --accent. */
+html[data-theme="dark"] .site-cta:not(.site-cta-secondary) {
+  background: #B91C1C;
+}
+
+html[data-theme="dark"] .site-cta:not(.site-cta-secondary):hover,
+html[data-theme="dark"] .site-cta:not(.site-cta-secondary):focus-visible {
+  background: #991B1B;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .site-cta:not(.site-cta-secondary) {
+    background: #B91C1C;
+  }
+
+  html:not([data-theme]) .site-cta:not(.site-cta-secondary):hover,
+  html:not([data-theme]) .site-cta:not(.site-cta-secondary):focus-visible {
+    background: #991B1B;
+  }
+}
+
 .site-cta-block { display: block; width: 100%; }
 
 .site-cta-secondary {

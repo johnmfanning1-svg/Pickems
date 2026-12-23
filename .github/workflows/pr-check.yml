@@ -25,6 +25,12 @@ jobs:
       - name: Presentation rules
         run: python3 scripts/check-presentations.py Pickems
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: firebase/admin/package.json
+          cache: npm
+          cache-dependency-path: firebase/admin/package-lock.json
+
       - name: Verify staged marketing assets
         run: bash scripts/verify-staged-marketing-assets.sh
 

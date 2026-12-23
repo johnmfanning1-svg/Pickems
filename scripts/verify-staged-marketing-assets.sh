@@ -1,82 +1,162 @@
 #!/usr/bin/env bash
-# Mirror firebase/scripts/stage-hosting.sh static copies (origin/main) and verify asset refs resolve.
+# Stage Firebase Hosting dist via firebase/scripts/stage-hosting.sh, then verify marketing HTML asset refs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIST="$(mktemp -d)"
-trap 'rm -rf "$DIST"' EXIT
+ADMIN="$ROOT/firebase/admin"
+DIST="$ADMIN/dist"
+PROMO="$ROOT/web/assets/promo"
 
-mkdir -p "$DIST"/{.well-known,assets/promo}
-cp "$ROOT/web/index.html" "$DIST/index.html"
-cp "$ROOT/web/join.html" "$DIST/join.html"
-cp "$ROOT/web/league.html" "$DIST/league.html"
-cp "$ROOT/web/support.html" "$DIST/support.html"
-cp "$ROOT/web/robots.txt" "$DIST/robots.txt"
-cp "$ROOT/web/sitemap.xml" "$DIST/sitemap.xml"
-cp "$ROOT/web/.well-known/apple-app-site-association" "$DIST/.well-known/apple-app-site-association"
-cp "$ROOT/web/apple-app-site-association" "$DIST/apple-app-site-association"
-cp "$ROOT/web/assets/logo.png" "$DIST/assets/logo.png"
-cp "$ROOT/web/assets/promo.mp4" "$DIST/assets/promo.mp4"
-cp "$ROOT/web/assets/promo-poster.jpg" "$DIST/assets/promo-poster.jpg"
-cp "$ROOT/web/assets/home.jpg" "$DIST/assets/home.jpg"
-cp "$ROOT/web/assets/select-games.jpg" "$DIST/assets/select-games.jpg"
-cp "$ROOT/web/assets/spread-pickems.jpg" "$DIST/assets/spread-pickems.jpg"
-cp "$ROOT/web/assets/leagues.jpg" "$DIST/assets/leagues.jpg"
-cp "$ROOT/web/assets/signin.jpg" "$DIST/assets/signin.jpg"
-cp -a "$ROOT/web/assets/promo/." "$DIST/assets/promo/"
+echo "verify-staged-marketing-assets: installing admin deps and running stage-hosting.sh"
+if [ ! -d "$ADMIN/node_modules" ]; then
+  npm ci --prefix "$ADMIN"
+fi
+bash "$ROOT/firebase/scripts/stage-hosting.sh"
 
-STAGED=(
-  "$DIST/index.html"
-  "$DIST/join.html"
-  "$DIST/league.html"
-  "$DIST/support.html"
+# --- Staging coverage for pages that should ship (do not edit firebase/** here) ---
+declare -A EXPECTED_DIST
+EXPECTED_DIST[index.html]=1
+EXPECTED_DIST[join.html]=1
+EXPECTED_DIST[league.html]=1
+EXPECTED_DIST[support.html]=1
+EXPECTED_DIST[privacy/index.html]=1
+EXPECTED_DIST[terms/index.html]=1
+EXPECTED_DIST[assets/promo/site-theme.css]=1
+EXPECTED_DIST[assets/promo/site-theme.js]=1
+
+staging_gaps=0
+for rel in "${!EXPECTED_DIST[@]}"; do
+  if [ ! -e "$DIST/$rel" ]; then
+    echo "::error::stage-hosting.sh did not produce dist/$rel (John: add copy step in firebase/scripts/stage-hosting.sh)" >&2
+    staging_gaps=$((staging_gaps + 1))
+  fi
+done
+if [ "$staging_gaps" -ne 0 ]; then
+  echo "::error::$staging_gaps expected dist path(s) missing after stage-hosting.sh — see errors above" >&2
+  exit 1
+fi
+
+# --- Byte-identical promo images (placeholder guard) ---
+if [ -d "$PROMO" ]; then
+  python3 - "$PROMO" <<'PY'
+import hashlib, sys
+from pathlib import Path
+
+promo = Path(sys.argv[1])
+images = sorted(
+    p for p in promo.iterdir()
+    if p.is_file() and p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+)
+by_hash: dict[str, list[str]] = {}
+for p in images:
+    h = hashlib.sha256(p.read_bytes()).hexdigest()
+    by_hash.setdefault(h, []).append(p.name)
+dups = [names for names in by_hash.values() if len(names) > 1]
+if dups:
+    for names in dups:
+        print(f"::error::Duplicate promo image bytes: {', '.join(names)}", file=sys.stderr)
+    sys.exit(1)
+print(f"promo image uniqueness: OK ({len(images)} files)")
+PY
+fi
+
+# --- Resolve asset refs in shipped HTML as deployed on Hosting ---
+WEB_PAGES=(
+  "$ROOT/web/index.html:/index.html"
+  "$ROOT/web/join.html:/join.html"
+  "$ROOT/web/league.html:/league.html"
+  "$ROOT/web/support.html:/support.html"
+  "$ROOT/web/privacy/index.html:/privacy/index.html"
+  "$ROOT/web/terms/index.html:/terms/index.html"
 )
 
 missing=0
-check_path() {
-  local ref="$1"
-  local base
-  if [[ "$ref" == /* ]]; then
-    base="$DIST$ref"
-  else
-    base="$DIST/$ref"
-  fi
+while IFS= read -r line; do
+  [ -z "$line" ] && continue
+  ref="${line%%	*}"
+  base="${line#*	}"
   if [ ! -e "$base" ]; then
     echo "::error::Missing staged asset: $ref (expected $base)" >&2
     missing=$((missing + 1))
   fi
-}
-
-for html in "${STAGED[@]}"; do
-  while IFS= read -r ref; do
-    [ -z "$ref" ] && continue
-  check_path "$ref"
-  done < <(python3 - "$html" <<'PY'
+done < <(
+  python3 - "$DIST" "${WEB_PAGES[@]}" <<'PY'
 import re, sys
-text = open(sys.argv[1], encoding="utf-8").read()
-refs = []
-for attr in ("src", "href"):
-    for m in re.finditer(rf'{attr}="([^"]+)"', text):
-        u = m.group(1)
-        if u.startswith(("http://", "https://", "//", "mailto:", "tel:", "#", "pickems:")):
+from pathlib import Path
+from urllib.parse import urljoin
+
+dist = Path(sys.argv[1])
+pages = sys.argv[2:]
+asset_re = re.compile(r"\.(css|js|png|jpe?g|webp|svg|gif|mp4|webm|woff2?|txt|xml)(\?|#|$)", re.I)
+
+def skip_url(u: str) -> bool:
+    return u.startswith(("http://", "https://", "//", "mailto:", "tel:", "#", "pickems:"))
+
+def refs_from_html(text: str):
+    out = []
+    for m in re.finditer(r"<img\b[^>]*>", text, re.I):
+        tag = m.group(0)
+        for attr in ("src",):
+            sm = re.search(rf'\b{attr}="([^"]+)"', tag, re.I)
+            if sm:
+                out.append(sm.group(1))
+    for m in re.finditer(r"<source\b[^>]*>", text, re.I):
+        tag = m.group(0)
+        for attr in ("src", "srcset"):
+            sm = re.search(rf'\b{attr}="([^"]+)"', tag, re.I)
+            if not sm:
+                continue
+            val = sm.group(1)
+            if attr == "srcset":
+                for part in val.split(","):
+                    tok = part.strip().split()
+                    if tok:
+                        out.append(tok[0])
+            else:
+                out.append(val)
+    for attr in ("src", "href"):
+        for m in re.finditer(rf'\b{attr}="([^"]+)"', text):
+            u = m.group(1)
+            if skip_url(u):
+                continue
+            if attr == "href" and u.startswith("/") and not asset_re.search(u):
+                continue
+            if attr == "href" and not asset_re.search(u) and not u.startswith(("../", "/")):
+                continue
+            out.append(u)
+    for m in re.finditer(r'srcset="([^"]+)"', text):
+        for part in m.group(1).split(","):
+            tok = part.strip().split()
+            if tok and not skip_url(tok[0]):
+                out.append(tok[0])
+    return out
+
+seen = set()
+for entry in pages:
+    src_s, url_path = entry.split(":", 1)
+    text = Path(src_s).read_text(encoding="utf-8")
+    base_url = "https://pickems-fb.web.app" + url_path.rsplit("/", 1)[0] + "/"
+    if url_path.count("/") <= 1:
+        base_url = "https://pickems-fb.web.app/"
+    for ref in refs_from_html(text):
+        if skip_url(ref):
             continue
-        if attr == "href" and u.startswith("/") and not re.search(r"\.(css|js|png|jpe?g|webp|svg|mp4|xml|txt)(\?|$)", u, re.I):
+        abs_url = urljoin(base_url, ref)
+        path = abs_url.split("?", 1)[0].split("#", 1)[0]
+        if not path.startswith("https://pickems-fb.web.app/"):
             continue
-        refs.append(u)
-for m in re.finditer(r'srcset="([^"]+)"', text):
-    for part in m.group(1).split(","):
-        tok = part.strip().split()[0]
-        if tok.startswith("http"):
+        rel = path[len("https://pickems-fb.web.app/") :]
+        key = (rel, ref)
+        if key in seen:
             continue
-        refs.append(tok)
-for r in refs:
-    print(r)
+        seen.add(key)
+        target = dist / rel
+        print(f"{ref}\t{target}")
 PY
 )
-done
 
 if [ "$missing" -ne 0 ]; then
   echo "::error::$missing missing asset(s) under $DIST" >&2
   exit 1
 fi
 
-echo "verify-staged-marketing-assets: all references resolve in staged dist ($DIST)"
+echo "verify-staged-marketing-assets: stage-hosting dist OK; ${#WEB_PAGES[@]} HTML pages; all asset refs resolve under $DIST"
