@@ -192,6 +192,26 @@
       opacity: 0.72;
     }
 
+    html[data-theme="dark"] button:not(:disabled) {
+      background: #B91C1C;
+    }
+
+    html[data-theme="dark"] button:hover:not(:disabled),
+    html[data-theme="dark"] button:focus-visible:not(:disabled) {
+      background: #991B1B;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme]) button:not(:disabled) {
+        background: #B91C1C;
+      }
+
+      html:not([data-theme]) button:hover:not(:disabled),
+      html:not([data-theme]) button:focus-visible:not(:disabled) {
+        background: #991B1B;
+      }
+    }
+
     .status {
       min-height: 1.35rem;
       font-size: 0.9rem;

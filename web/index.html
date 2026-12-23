@@ -223,6 +223,36 @@
 
     .cta:active { transform: translateY(0); }
 
+    html[data-theme="dark"] .cta {
+      background: #B91C1C;
+    }
+
+    html[data-theme="dark"] .cta:hover,
+    html[data-theme="dark"] .cta:focus-visible {
+      background: #991B1B;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme]) .cta {
+        background: #B91C1C;
+      }
+
+      html:not([data-theme]) .cta:hover,
+      html:not([data-theme]) .cta:focus-visible {
+        background: #991B1B;
+      }
+    }
+
+    html[data-theme="dark"] .skip {
+      background: #B91C1C;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme]) .skip {
+        background: #B91C1C;
+      }
+    }
+
     .cta svg {
       width: 1.15rem;
       height: 1.15rem;

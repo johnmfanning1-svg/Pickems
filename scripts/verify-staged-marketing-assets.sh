@@ -35,29 +35,35 @@ if [ "$staging_gaps" -ne 0 ]; then
   exit 1
 fi
 
-# --- Byte-identical promo images (placeholder guard) ---
-if [ -d "$PROMO" ]; then
-  python3 - "$PROMO" <<'PY'
+# --- Byte-identical images under web/assets (placeholder guard) ---
+ASSETS="$ROOT/web/assets"
+python3 - "$ASSETS" "$PROMO" <<'PY'
 import hashlib, sys
 from pathlib import Path
 
-promo = Path(sys.argv[1])
-images = sorted(
-    p for p in promo.iterdir()
-    if p.is_file() and p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-)
+assets = Path(sys.argv[1])
+promo = Path(sys.argv[2])
+suffixes = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+images: list[Path] = []
+for p in sorted(assets.iterdir()) if assets.is_dir() else []:
+    if p.is_file() and p.suffix.lower() in {".png", ".jpg", ".jpeg"}:
+        images.append(p)
+if promo.is_dir():
+    for p in sorted(promo.iterdir()):
+        if p.is_file() and p.suffix.lower() in suffixes:
+            images.append(p)
 by_hash: dict[str, list[str]] = {}
 for p in images:
+    label = p.relative_to(assets).as_posix()
     h = hashlib.sha256(p.read_bytes()).hexdigest()
-    by_hash.setdefault(h, []).append(p.name)
+    by_hash.setdefault(h, []).append(label)
 dups = [names for names in by_hash.values() if len(names) > 1]
 if dups:
     for names in dups:
-        print(f"::error::Duplicate promo image bytes: {', '.join(names)}", file=sys.stderr)
+        print(f"::error::Duplicate image bytes: {', '.join(names)}", file=sys.stderr)
     sys.exit(1)
-print(f"promo image uniqueness: OK ({len(images)} files)")
+print(f"marketing image uniqueness: OK ({len(images)} files)")
 PY
-fi
 
 # --- Resolve asset refs in shipped HTML as deployed on Hosting ---
 WEB_PAGES=(
