@@ -249,9 +249,12 @@ struct LiveGameRow: View {
         case .push:
             return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.textSecondary
         case .voided:
+            guard playoffInfo.isPlayoff else {
+                return GamePickRowPresentation.pickResultTone(.voided).color
+            }
             return GamePickRowPresentation.voidedStatusLabelColor(
                 hostAppearance: hostAppearance,
-                onPlayoffGlass: playoffInfo.isPlayoff
+                onPlayoffGlass: true
             )
         case .pending, .none:
             return playoffInfo.isPlayoff ? playoffInk.textSecondary.color : PickemsColors.warning
