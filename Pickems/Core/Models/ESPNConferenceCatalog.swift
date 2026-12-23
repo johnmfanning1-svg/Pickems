@@ -49,6 +49,8 @@ enum GameSlateFilter: Hashable {
 enum HomeScoreboardFilter: Hashable {
     case power4
     case top25
+    case playoff
+    case bowls
     case all
     case myPicks
     case groupSlate
@@ -58,13 +60,33 @@ enum HomeScoreboardFilter: Hashable {
 
     /// Leading chips, left to right. Individual conferences follow from the FBS catalog.
     static let primaryChips: [HomeScoreboardFilter] = [
-        .top25, .myPicks, .groupSlate, .all, .power4
+        .top25, .playoff, .bowls, .myPicks, .groupSlate, .all, .power4
     ]
+
+    private static let postseasonConditionalChips: Set<HomeScoreboardFilter> = [.playoff, .bowls]
+
+    /// Primary chips shown for the current slate (Playoff / Bowls omitted when empty).
+    static func visiblePrimaryChips(for games: [ESPNLiveGameCard]) -> [HomeScoreboardFilter] {
+        primaryChips.filter { $0.isVisible(for: games) }
+    }
+
+    func isVisible(for games: [ESPNLiveGameCard]) -> Bool {
+        if !Self.postseasonConditionalChips.contains(self) { return true }
+        return games.contains { $0.matches(self) }
+    }
+
+    /// When a postseason chip disappears after reload, fall back to the default filter.
+    static func reconciled(_ filter: HomeScoreboardFilter, for games: [ESPNLiveGameCard]) -> HomeScoreboardFilter {
+        guard postseasonConditionalChips.contains(filter) else { return filter }
+        return filter.isVisible(for: games) ? filter : `default`
+    }
 
     var title: String {
         switch self {
         case .power4: return "Power 4"
         case .top25: return "Top 25"
+        case .playoff: return "Playoff"
+        case .bowls: return "Bowls"
         case .all: return "All"
         case .myPicks: return "My Picks"
         case .groupSlate: return "Group"

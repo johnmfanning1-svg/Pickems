@@ -250,6 +250,10 @@ struct ESPNLiveGameCard: Identifiable, Equatable {
                 || ESPNConferenceCatalog.isPower4(awayConferenceId)
         case .top25:
             return isTop25
+        case .playoff:
+            return playoffInfo().isPlayoff
+        case .bowls:
+            return isHomeScoreboardBowlsGame
         case .all:
             return true
         case .myPicks:
@@ -259,6 +263,16 @@ struct ESPNLiveGameCard: Identifiable, Equatable {
         case .conference(let id):
             return homeConferenceId == id || awayConferenceId == id
         }
+    }
+
+    /// Non-CFP postseason bowls on the ESPN scoreboard (disjoint from `playoffInfo().isPlayoff`).
+    var isHomeScoreboardBowlsGame: Bool {
+        let info = playoffInfo()
+        guard !info.isPlayoff else { return false }
+        guard let note = info.eventNote?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty else {
+            return false
+        }
+        return note.lowercased().contains("bowl")
     }
 
     func playoffInfo(playoffEventIds: Set<String> = []) -> CFBBowlPlayoff.Info {

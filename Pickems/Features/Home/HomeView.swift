@@ -556,6 +556,8 @@ struct HomeView: View {
         switch scoreboardFilter {
         case .power4: return "Power 4 — live scores from ESPN"
         case .top25: return "Top 25 matchups"
+        case .playoff: return "Playoff games this week"
+        case .bowls: return "Bowl games this week"
         case .myPicks: return "Your Pickems this week"
         case .groupSlate: return "Your league's slate"
         case .all: return "All FBS games this week"
