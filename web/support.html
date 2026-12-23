@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+(function(){var k='pickems-site-theme';var s;try{s=localStorage.getItem(k);}catch(e){}var t=s==='light'||s==='dark'?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();
+  </script>
   <title>Support — CFB Pickems</title>
   <meta name="description" content="Contact CFB Pickems support. Send a message and we’ll get back to you by email." />
   <link rel="canonical" href="https://pickems-fb.web.app/support" />
@@ -19,36 +22,14 @@
   <meta name="twitter:description" content="Contact CFB Pickems support. Send a message and we’ll get back to you by email." />
 
   <meta name="apple-itunes-app" content="app-id=6785697079" />
-  <meta name="theme-color" content="#14141A" />
+  <meta name="theme-color" content="#F7F7F9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#14141A" media="(prefers-color-scheme: dark)" />
+  <link rel="stylesheet" href="/assets/promo/site-theme.css" />
 
   <style>
-    :root {
-      --bg: #14141A;
-      --bg-mid: #1C1C24;
-      --ink: #F5F5F7;
-      --muted: #9A9AA3;
-      --accent: #DC2626;
-      --accent-deep: #A61B1B;
-      --line: rgba(255, 255, 255, 0.08);
-      --field: rgba(255, 255, 255, 0.04);
-      --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-      --font-body: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html { scroll-behavior: smooth; }
-
-    body {
-      min-height: 100vh;
-      font-family: var(--font-body);
-      color: var(--ink);
-      background:
-        radial-gradient(ellipse 90% 60% at 80% -10%, rgba(220, 38, 38, 0.22), transparent 55%),
-        radial-gradient(ellipse 70% 50% at 10% 100%, rgba(220, 38, 38, 0.08), transparent 50%),
-        linear-gradient(165deg, #0E0E12 0%, var(--bg) 45%, var(--bg-mid) 100%);
-      line-height: 1.5;
-    }
 
     a { color: inherit; }
 
@@ -144,7 +125,7 @@
       padding: 0.8rem 0.9rem;
       border: 1px solid var(--line);
       border-radius: 6px;
-      background: rgba(8, 8, 10, 0.55);
+      background: var(--field-inset);
       color: var(--ink);
       font-family: inherit;
       font-size: 1rem;
@@ -209,6 +190,26 @@
     button:disabled {
       cursor: wait;
       opacity: 0.72;
+    }
+
+    html[data-theme="dark"] button[type="submit"]:not(:disabled) {
+      background: #B91C1C;
+    }
+
+    html[data-theme="dark"] button[type="submit"]:hover:not(:disabled),
+    html[data-theme="dark"] button[type="submit"]:focus-visible:not(:disabled) {
+      background: #991B1B;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme]) button[type="submit"]:not(:disabled) {
+        background: #B91C1C;
+      }
+
+      html:not([data-theme]) button[type="submit"]:hover:not(:disabled),
+      html:not([data-theme]) button[type="submit"]:focus-visible:not(:disabled) {
+        background: #991B1B;
+      }
     }
 
     .status {
@@ -281,11 +282,15 @@ twq('config','rfm1d');
 </script>
 <!-- End X conversion tracking base code -->
 </head>
-<body>
+<body class="site-body">
   <div class="wrap">
-    <header>
-      <a class="brand" href="/">Pickems<span>.</span></a>
-      <nav>
+    <header class="site-header-bar">
+      <a class="site-brand brand" href="/">Pickems<span>.</span></a>
+      <div class="site-theme-toggle" role="group" aria-label="Site color theme">
+        <button type="button" data-theme-toggle="light">Light</button>
+        <button type="button" data-theme-toggle="dark">Dark</button>
+      </div>
+      <nav class="site-nav">
         <a href="/">Home</a>
         <a href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">App Store</a>
         <a href="/support" aria-current="page">Support</a>
@@ -333,10 +338,10 @@ twq('config','rfm1d');
       </div>
     </main>
 
-    <footer>
+    <footer class="site-footer" style="margin-top: 2.5rem; padding-top: 1.25rem;">
       <a href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">App Store</a>
-      <a href="https://raw.githubusercontent.com/johnmfanning1-svg/Pickems/main/docs/privacy-policy.html">Privacy Policy</a>
-      <a href="https://raw.githubusercontent.com/johnmfanning1-svg/Pickems/main/docs/terms.html">Terms of Use</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/terms/">Terms of Use</a>
       <span>© Fannypack Inc.</span>
     </footer>
   </div>
@@ -432,5 +437,6 @@ twq('config','rfm1d');
       });
     })();
   </script>
+  <script src="/assets/promo/site-theme.js" defer></script>
 </body>
 </html>

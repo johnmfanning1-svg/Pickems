@@ -3,33 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+(function(){var k='pickems-site-theme';var s;try{s=localStorage.getItem(k);}catch(e){}var t=s==='light'||s==='dark'?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);})();
+  </script>
   <title>Join a league — CFB Pickems</title>
   <meta name="description" content="Open this invite in the Pickems iOS app to join a private college football pick'em league." />
   <meta name="apple-itunes-app" content="app-id=6785697079" />
-  <meta name="theme-color" content="#14141A" />
+  <meta name="theme-color" content="#F7F7F9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#14141A" media="(prefers-color-scheme: dark)" />
+  <link rel="stylesheet" href="/assets/promo/site-theme.css" />
   <style>
-    :root {
-      --bg: #14141A;
-      --ink: #F5F5F7;
-      --muted: #9A9AA3;
-      --accent: #DC2626;
-      --accent-deep: #A61B1B;
-      --font-display: "Iowan Old Style", Palatino, Georgia, serif;
-      --font-body: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      font-family: var(--font-body);
-      color: var(--ink);
-      background:
-        radial-gradient(ellipse 90% 60% at 80% -10%, rgba(220, 38, 38, 0.22), transparent 55%),
-        linear-gradient(165deg, #0E0E12 0%, var(--bg) 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem 1.25rem;
-    }
     .card { width: min(26rem, 100%); text-align: center; }
     h1 {
       font-family: var(--font-display);
@@ -42,25 +25,8 @@
       letter-spacing: 0.28em;
       font-weight: 700;
       margin: 0 0 1.5rem;
-    }
-    .cta {
-      display: block;
-      width: 100%;
-      padding: 0.9rem 1.2rem;
-      margin-bottom: 0.75rem;
-      background: var(--accent);
-      color: #fff;
-      text-decoration: none;
-      font-weight: 600;
-      border-radius: 8px;
-    }
-    .cta.secondary {
-      background: transparent;
-      border: 1px solid rgba(255,255,255,0.16);
       color: var(--ink);
     }
-    .cta:hover { background: var(--accent-deep); }
-    .cta.secondary:hover { background: rgba(255,255,255,0.06); }
     .help { margin-top: 1.25rem; font-size: 0.85rem; }
     .help a { color: var(--ink); }
   </style>
@@ -73,13 +39,19 @@ twq('config','rfm1d');
 </script>
 <!-- End X conversion tracking base code -->
 </head>
-<body>
+<body class="site-body site-body-centered">
+  <div class="site-join-header">
+    <div class="site-theme-toggle" role="group" aria-label="Site color theme">
+      <button type="button" data-theme-toggle="light">Light</button>
+      <button type="button" data-theme-toggle="dark">Dark</button>
+    </div>
+  </div>
   <div class="card">
     <h1>Join this league</h1>
     <p id="copy">Open Pickems to accept the invite. If you don’t have the app yet, get it on the App Store, then enter this code.</p>
     <p class="code" id="code">————</p>
-    <a class="cta" id="open" href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">Open in Pickems</a>
-    <a class="cta secondary" href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">Download on the App Store</a>
+    <a class="site-cta site-cta-block" id="open" href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">Open in Pickems</a>
+    <a class="site-cta site-cta-block site-cta-secondary" href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">Download on the App Store</a>
     <p class="help"><a href="/support">Need help?</a></p>
   </div>
   <script>
@@ -96,5 +68,6 @@ twq('config','rfm1d');
       open.href = "pickems://join?code=" + encodeURIComponent(code);
     })();
   </script>
+  <script src="/assets/promo/site-theme.js" defer></script>
 </body>
 </html>
