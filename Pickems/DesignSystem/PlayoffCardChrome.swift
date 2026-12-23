@@ -279,30 +279,13 @@ enum PlayoffChrome {
             hostAppearance: hostAppearance,
             glassCompleted: glassCompleted
         )
-        let target = ColorContrast.minimumAccentContrast
         let tokens = ink(hostAppearance: hostAppearance)
         let base = hostAppearance == .light ? tokens.quarterCaption : PickemsSurfaces.dark.warning
-        func ratio(foreground: ColorContrast.RGB) -> Double {
-            ColorContrast.contrastRatio(foreground, background)
-        }
-        if ratio(foreground: base) >= target {
-            return base
-        }
-        let white = tokens.textPrimary
-        var low = 0.0
-        var high = 1.0
-        var best = base
-        for _ in 0..<12 {
-            let mid = (low + high) / 2
-            let candidate = base.mixed(toward: white, amount: mid)
-            if ratio(foreground: candidate) >= target {
-                best = candidate
-                high = mid
-            } else {
-                low = mid
-            }
-        }
-        return best
+        return contrastAdjustedForeground(
+            base: base,
+            background: background,
+            toward: tokens.textPrimary
+        )
     }
 
     static func liveQuarterCaptionColor(
@@ -321,6 +304,114 @@ enum PlayoffChrome {
             hostAppearance: hostAppearance,
             glassCompleted: glassCompleted
         ).color
+    }
+
+    static func pickWinRGB(
+        awayTeamId: String,
+        homeTeamId: String,
+        winnerTeamId: String?,
+        isFinal: Bool,
+        hostAppearance: ColorScheme,
+        glassCompleted: Bool
+    ) -> ColorContrast.RGB {
+        let background = PlayoffTeamColorSplitDeco.worstGlassRGBUnderTint(
+            awayTeamId: awayTeamId,
+            homeTeamId: homeTeamId,
+            winnerTeamId: winnerTeamId,
+            isFinal: isFinal,
+            hostAppearance: hostAppearance,
+            glassCompleted: glassCompleted
+        )
+        let base = ink(hostAppearance: hostAppearance).covered
+        return contrastAdjustedForeground(
+            base: base,
+            background: background,
+            toward: ink(hostAppearance: hostAppearance).textPrimary
+        )
+    }
+
+    static func pickLossRGB(
+        awayTeamId: String,
+        homeTeamId: String,
+        winnerTeamId: String?,
+        isFinal: Bool,
+        hostAppearance: ColorScheme,
+        glassCompleted: Bool
+    ) -> ColorContrast.RGB {
+        let background = PlayoffTeamColorSplitDeco.worstGlassRGBUnderTint(
+            awayTeamId: awayTeamId,
+            homeTeamId: homeTeamId,
+            winnerTeamId: winnerTeamId,
+            isFinal: isFinal,
+            hostAppearance: hostAppearance,
+            glassCompleted: glassCompleted
+        )
+        let base = PickemsSurfaces.palette(for: hostAppearance).lost
+        return contrastAdjustedForeground(
+            base: base,
+            background: background,
+            toward: ink(hostAppearance: hostAppearance).textPrimary
+        )
+    }
+
+    static func sideColumnCaptionRGB(
+        teamId: String,
+        awayTeamId: String,
+        homeTeamId: String,
+        winnerTeamId: String?,
+        isFinal: Bool,
+        hostAppearance: ColorScheme,
+        glassCompleted: Bool
+    ) -> ColorContrast.RGB {
+        let glass = glassLightestInk(completed: glassCompleted, hostAppearance: hostAppearance)
+        let tint = PlayoffTeamColorSplitDeco.tintSourceRGB(forTeamId: teamId)
+        let isWinner = isFinal && winnerTeamId == teamId
+        let alphas = teamId == homeTeamId
+            ? PlayoffTeamColorSplitDeco.radialAlphasRight(
+                hostAppearance: hostAppearance,
+                isWinner: isWinner,
+                isFinal: isFinal
+            )
+            : PlayoffTeamColorSplitDeco.radialAlphas(
+                hostAppearance: hostAppearance,
+                isWinner: isWinner,
+                isFinal: isFinal
+            )
+        let background = glass.mixed(toward: tint, amount: Double(alphas.peak))
+        let tokens = ink(hostAppearance: hostAppearance)
+        return contrastAdjustedForeground(
+            base: tokens.textSecondary,
+            background: background,
+            toward: tokens.textPrimary
+        )
+    }
+
+    private static func contrastAdjustedForeground(
+        base: ColorContrast.RGB,
+        background: ColorContrast.RGB,
+        toward highlight: ColorContrast.RGB,
+        minimumRatio: Double = ColorContrast.minimumAccentContrast
+    ) -> ColorContrast.RGB {
+        func ratio(foreground: ColorContrast.RGB) -> Double {
+            ColorContrast.contrastRatio(foreground, background)
+        }
+        if ratio(foreground: base) >= minimumRatio {
+            return base
+        }
+        var low = 0.0
+        var high = 1.0
+        var best = base
+        for _ in 0..<12 {
+            let mid = (low + high) / 2
+            let candidate = base.mixed(toward: highlight, amount: mid)
+            if ratio(foreground: candidate) >= minimumRatio {
+                best = candidate
+                high = mid
+            } else {
+                low = mid
+            }
+        }
+        return best
     }
 
     static func lockedSpreadPillStrokeRGB(

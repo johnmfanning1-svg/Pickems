@@ -160,7 +160,7 @@ extension PlayoffTeamColorSplitDeco {
         return rgb
     }
 
-    private static func radialAlphas(
+    static func radialAlphas(
         hostAppearance: ColorScheme,
         isWinner: Bool,
         isFinal: Bool

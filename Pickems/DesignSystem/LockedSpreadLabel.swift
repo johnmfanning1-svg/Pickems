@@ -12,6 +12,8 @@ struct LockedSpreadLabel: View {
     var lockedPillTitle: String = "Locked"
     var lockedPillColor: Color?
     var pillStrokeOpacity: CGFloat = 0.55
+    /// Home scoreboard center column: keep locked line + pill on one horizontal line.
+    var keepsSpreadOnOneLine: Bool = false
     @Environment(\.playoffContrastMeasurementHidesLabelText) private var hidesLabelTextForContrast
 
     private var referenceCaption: String? {
@@ -37,6 +39,7 @@ struct LockedSpreadLabel: View {
                     Text(lockedText)
                         .font(font)
                         .foregroundStyle(inkHidden ? Color.clear : lockedColor)
+                        .modifier(SpreadSingleLineLayout(enabled: keepsSpreadOnOneLine))
 
                     if isLocked {
                         lockedPill(inkHidden: inkHidden)
@@ -62,6 +65,7 @@ struct LockedSpreadLabel: View {
                 Text(referenceCaption)
                     .font(.caption2)
                     .foregroundStyle(PickemsColors.textSecondary)
+                    .modifier(SpreadSingleLineLayout(enabled: keepsSpreadOnOneLine))
                     .accessibilityHidden(true)
             }
         }
@@ -72,6 +76,7 @@ struct LockedSpreadLabel: View {
         return Text(lockedPillTitle)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(inkHidden ? Color.clear : pillInk)
+            .modifier(SpreadSingleLineLayout(enabled: keepsSpreadOnOneLine))
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .overlay(
@@ -83,6 +88,20 @@ struct LockedSpreadLabel: View {
             )
     }
 
+}
+
+private struct SpreadSingleLineLayout: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        } else {
+            content
+        }
+    }
 }
 
 /// ⓘ that presents the locked-vs-market line popover, anchored to this control.

@@ -31,6 +31,14 @@ jobs:
           path: build/marketing-web/
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload home scoreboard CFP snapshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-scoreboard-cfp-snapshots
+          path: build/home-scoreboard-cfp/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload pickems accessory row snapshots
         if: success()
         uses: actions/upload-artifact@v4

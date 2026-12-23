@@ -213,6 +213,8 @@ struct ESPNLiveGameCard: Identifiable, Equatable {
     var homeRecord: String? = nil
     /// `Postponed`, `Canceled`, `Suspended`, or `Delayed` when this is not a real final.
     var statusLabel: String? = nil
+    /// ESPN competition headline (bowl title or playoff round) when present.
+    var competitionEventNote: String? = nil
 
     enum PickResult: Equatable {
         case win, loss, push, pending, voided
@@ -257,6 +259,21 @@ struct ESPNLiveGameCard: Identifiable, Equatable {
         case .conference(let id):
             return homeConferenceId == id || awayConferenceId == id
         }
+    }
+
+    func playoffInfo(playoffEventIds: Set<String> = []) -> CFBBowlPlayoff.Info {
+        CFBBowlPlayoff.playoffInfo(
+            eventNote: competitionEventNote,
+            espnEventId: espnEventId,
+            playoffEventIds: playoffEventIds
+        )
+    }
+
+    var inferredWinnerTeamId: String? {
+        guard status == .final, let home = homeScore, let away = awayScore else { return nil }
+        if home > away { return homeTeamId }
+        if away > home { return awayTeamId }
+        return nil
     }
 }
 
