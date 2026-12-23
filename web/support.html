@@ -39,20 +39,17 @@
       padding: 2.5rem 0 3.5rem;
     }
 
-    header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 1rem;
+    header.site-header-bar {
+      align-items: center;
       margin-bottom: 3.25rem;
       animation: rise 0.7s ease-out both;
     }
 
     .brand {
       font-family: var(--font-display);
-      font-size: clamp(2.4rem, 8vw, 3.4rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
+      font-size: clamp(1.75rem, 6vw, 2.4rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
       line-height: 1;
       text-decoration: none;
     }
@@ -80,8 +77,8 @@
     h1 {
       font-family: var(--font-display);
       font-size: clamp(1.75rem, 5.5vw, 2.55rem);
-      font-weight: 600;
-      letter-spacing: -0.02em;
+      font-weight: 800;
+      letter-spacing: -0.03em;
       line-height: 1.15;
       margin-bottom: 0.75rem;
     }
@@ -286,15 +283,17 @@ twq('config','rfm1d');
   <div class="wrap">
     <header class="site-header-bar">
       <a class="site-brand brand" href="/">Pickems<span>.</span></a>
-      <div class="site-theme-toggle" role="group" aria-label="Site color theme">
-        <button type="button" data-theme-toggle="light">Light</button>
-        <button type="button" data-theme-toggle="dark">Dark</button>
+      <div class="site-header-end">
+        <div class="site-theme-toggle" role="group" aria-label="Site color theme">
+          <button type="button" data-theme-toggle="light">Light</button>
+          <button type="button" data-theme-toggle="dark">Dark</button>
+        </div>
+        <nav class="site-nav">
+          <a class="site-nav-secondary" href="/">Home</a>
+          <a href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">App Store</a>
+          <a href="/support" aria-current="page">Support</a>
+        </nav>
       </div>
-      <nav class="site-nav">
-        <a href="/">Home</a>
-        <a href="https://apps.apple.com/us/app/cfb-pickems/id6785697079">App Store</a>
-        <a href="/support" aria-current="page">Support</a>
-      </nav>
     </header>
 
     <main>

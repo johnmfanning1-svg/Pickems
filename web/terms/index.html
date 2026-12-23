@@ -16,7 +16,7 @@
   <style>
     html { scroll-behavior: smooth; }
     .wrap { width: min(40rem, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 3rem; }
-    header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
+    header.site-header-bar { margin-bottom: 2rem; }
     .brand { font-size: 1.35rem; }
   </style>
 </head>
@@ -24,15 +24,17 @@
   <div class="wrap">
     <header class="site-header-bar">
       <a class="site-brand brand" href="/">Pickems<span>.</span></a>
-      <div class="site-theme-toggle" role="group" aria-label="Site color theme">
-        <button type="button" data-theme-toggle="light">Light</button>
-        <button type="button" data-theme-toggle="dark">Dark</button>
+      <div class="site-header-end">
+        <div class="site-theme-toggle" role="group" aria-label="Site color theme">
+          <button type="button" data-theme-toggle="light">Light</button>
+          <button type="button" data-theme-toggle="dark">Dark</button>
+        </div>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="/support">Support</a>
+          <a class="site-nav-secondary" href="/privacy/">Privacy</a>
+          <a href="/terms/" aria-current="page">Terms</a>
+        </nav>
       </div>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="/support">Support</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="/terms/" aria-current="page">Terms</a>
-      </nav>
     </header>
     <main class="site-prose">
       <h1>Pickems Terms of Service</h1>
