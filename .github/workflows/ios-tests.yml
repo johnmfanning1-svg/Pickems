@@ -39,6 +39,14 @@ jobs:
           path: build/home-scoreboard-cfp/
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload home filter chips snapshots
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-filter-chips-snapshots
+          path: build/home-filter-chips/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload pickems accessory row snapshots
         if: success()
         uses: actions/upload-artifact@v4

@@ -359,6 +359,17 @@ struct LiveScoreboardSection: View {
                 }
             }
         }
+        .onChange(of: games.map(\.id)) { _, _ in
+            reconcileScoreboardFilterIfNeeded()
+        }
+    }
+
+    private func reconcileScoreboardFilterIfNeeded() {
+        guard let scoreboardFilter else { return }
+        let next = HomeScoreboardFilter.reconciled(scoreboardFilter.wrappedValue, for: games)
+        if next != scoreboardFilter.wrappedValue {
+            scoreboardFilter.wrappedValue = next
+        }
     }
 
     private var scoreboardHeaderWithWeekMenu: some View {
@@ -432,7 +443,7 @@ struct LiveScoreboardSection: View {
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: PickemsSpacing.xs) {
-                ForEach(HomeScoreboardFilter.primaryChips, id: \.self) { filter in
+                ForEach(HomeScoreboardFilter.visiblePrimaryChips(for: games), id: \.self) { filter in
                     filterChip(filter)
                 }
                 ForEach(ESPNConferenceCatalog.fbs) { conference in
@@ -468,6 +479,8 @@ struct LiveScoreboardSection: View {
         switch filter {
         case .power4: return "No Power 4 games this week."
         case .top25: return "No Top 25 games this week."
+        case .playoff: return "No playoff games this week."
+        case .bowls: return "No bowl games this week."
         case .myPicks: return "No Pickems selected yet."
         case .groupSlate: return "No games on your group slate."
         case .conference(let id):
@@ -479,6 +492,37 @@ struct LiveScoreboardSection: View {
 }
 
 #if DEBUG
+enum LiveScoreboardSectionSnapshotRenderer {
+    static let width: CGFloat = 390
+    static let height: CGFloat = 390
+
+    @MainActor
+    static func render(
+        games: [ESPNLiveGameCard],
+        filter: HomeScoreboardFilter,
+        colorScheme: ColorScheme
+    ) -> UIImage? {
+        let content = LiveScoreboardSection(
+            games: games,
+            title: "CFB This Week",
+            subtitle: filter == .playoff ? "Playoff games this week" : "Bowl games this week",
+            scoreboardFilter: .constant(filter)
+        )
+        .frame(width: width, height: height, alignment: .topLeading)
+        .pickemsScreenBackground()
+        .environment(\.themePalette, .pickemsDefault)
+        .environment(\.colorScheme, colorScheme)
+        .preferredColorScheme(colorScheme)
+
+        return ShareCardRenderer.render(
+            content,
+            proposedSize: ProposedViewSize(width: width, height: height),
+            scale: 3,
+            colorScheme: colorScheme
+        )
+    }
+}
+
 enum LiveGameRowSnapshotRenderer {
     static let contentWidth: CGFloat = 361
     static let rowPairHeight: CGFloat = 420

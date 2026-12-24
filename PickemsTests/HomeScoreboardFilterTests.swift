@@ -6,8 +6,65 @@ struct HomeScoreboardFilterTests {
     @Test func homeScoreboardDefaultsToTop25ThenMyPicksGroupAllPower4() {
         #expect(HomeScoreboardFilter.default == .top25)
         #expect(HomeScoreboardFilter.primaryChips == [
-            .top25, .myPicks, .groupSlate, .all, .power4
+            .top25, .playoff, .bowls, .myPicks, .groupSlate, .all, .power4
         ])
+    }
+
+    @Test func playoffFilterMatchesEveryCFPRoundHeadline() {
+        let rounds = [
+            "College Football Playoff First Round",
+            "College Football Playoff Quarterfinal",
+            "College Football Playoff Semifinal",
+            "College Football Playoff National Championship"
+        ]
+        for (index, note) in rounds.enumerated() {
+            let card = makeCard(id: "cfp-\(index)", competitionEventNote: note)
+            #expect(card.matches(.playoff))
+            #expect(!card.matches(.bowls))
+        }
+    }
+
+    @Test func bowlsFilterMatchesNonCFPBowlsAndExcludesPlayoff() {
+        let bowl = makeCard(id: "boca", competitionEventNote: "Boca Raton Bowl")
+        let cfp = makeCard(id: "cfp", competitionEventNote: "College Football Playoff Semifinal")
+        #expect(bowl.matches(.bowls))
+        #expect(!bowl.matches(.playoff))
+        #expect(!cfp.matches(.bowls))
+        #expect(cfp.matches(.playoff))
+    }
+
+    @Test func playoffAndBowlsFiltersDoNotOverlap() {
+        let games = [
+            makeCard(id: "reg", competitionEventNote: nil),
+            makeCard(id: "bowl", competitionEventNote: "Citrus Bowl"),
+            makeCard(id: "cfp", competitionEventNote: "College Football Playoff First Round")
+        ]
+        for game in games {
+            #expect(!(game.matches(.playoff) && game.matches(.bowls)))
+        }
+    }
+
+    @Test func postseasonChipsHideWithoutMatchingGames() {
+        let regularSeason = [
+            makeCard(id: "a", isTop25: true),
+            makeCard(id: "b", homeConferenceId: "8")
+        ]
+        #expect(!HomeScoreboardFilter.playoff.isVisible(for: regularSeason))
+        #expect(!HomeScoreboardFilter.bowls.isVisible(for: regularSeason))
+        let visible = HomeScoreboardFilter.visiblePrimaryChips(for: regularSeason)
+        #expect(!visible.contains(.playoff))
+        #expect(!visible.contains(.bowls))
+    }
+
+    @Test func reconciledFilterFallsBackToTop25WhenPostseasonChipVanishes() {
+        let postseason = [
+            makeCard(id: "bowl", competitionEventNote: "Pop-Tarts Bowl")
+        ]
+        let regular = [makeCard(id: "reg")]
+        #expect(HomeScoreboardFilter.reconciled(.bowls, for: postseason) == .bowls)
+        #expect(HomeScoreboardFilter.reconciled(.bowls, for: regular) == .top25)
+        #expect(HomeScoreboardFilter.reconciled(.playoff, for: regular) == .top25)
+        #expect(HomeScoreboardFilter.reconciled(.top25, for: regular) == .top25)
     }
 
     @Test func power4IdsMatchCatalogHead() {
@@ -81,7 +138,8 @@ struct HomeScoreboardFilterTests {
         awayConferenceId: String? = "5",
         isTop25: Bool = false,
         isSlateGame: Bool = false,
-        pickAbbr: String? = nil
+        pickAbbr: String? = nil,
+        competitionEventNote: String? = nil
     ) -> ESPNLiveGameCard {
         ESPNLiveGameCard(
             id: id,
@@ -106,7 +164,8 @@ struct HomeScoreboardFilterTests {
             homeConferenceId: homeConferenceId,
             awayConferenceId: awayConferenceId,
             userPickTeamAbbreviation: pickAbbr,
-            pickResult: nil
+            pickResult: nil,
+            competitionEventNote: competitionEventNote
         )
     }
 }

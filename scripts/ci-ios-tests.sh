@@ -75,7 +75,8 @@ set -e
 # Playoff scope follow-up: +2 picker policy tests, +2 narrow-row layout tests, +1 snapshot test.
 # Marketing web snapshot exports add 4 XCTest cases.
 # Home scoreboard CFP row snapshots (+2 XCTest) and playoff contrast/info tests (+6 Swift Testing).
-MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1194}"
+# Home Playoff / Bowls filter chips (+5 Swift Testing, +2 XCTest snapshots).
+MIN_EXPECTED_TESTS="${MIN_EXPECTED_TESTS:-1201}"
 grep -iE "error:|Test case .* failed|\*\* TEST" "$OUT/logs/test.log" | tail -n 200 || true
 summary="$OUT/logs/test-summary.json"
 if ! xcrun xcresulttool get test-results summary --path "$OUT/TestResults.xcresult" --format json > "$summary" 2>"$OUT/logs/xcresulttool.err"; then
