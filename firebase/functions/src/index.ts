@@ -77,6 +77,7 @@ import { pushLiveActivityUpdates } from "./liveActivityPush";
 import { shouldSendDeadlinePush } from "./deadlinePushPrefs";
 import {
   classifyGameFinal,
+  gameFinalPickSubtitle,
   gameFinalPushCopy,
   periodInputFromGame,
   readLastSpicyGameFinal,
@@ -1281,6 +1282,9 @@ async function notifyGameFinal(
         pickMode,
         matchup: matchupFromGame(game),
       });
+      // Always state this user's pick (and their line) so a loss cannot read as a win.
+      const pickSubtitle = gameFinalPickSubtitle(leagueName, copyInput);
+      if (pickSubtitle) alert.subtitle = pickSubtitle;
       logger.info("game_final", {
         groupId,
         weekId,

@@ -4,7 +4,9 @@ import {
   MAX_PUSH_BODY_LENGTH,
   MAX_PUSH_TITLE_LENGTH,
   THRESHOLDS,
+  MAX_GAME_FINAL_SUBTITLE_LENGTH,
   classifyGameFinal,
+  gameFinalPickSubtitle,
   gameFinalPushCopy,
   periodInputFromGame,
   readLastSpicyGameFinal,
@@ -605,3 +607,91 @@ function inputFor(scenario: GameFinalScenario): GameFinalCopyInput {
       return game({ spread: 7, homeScore: 28, awayScore: 21 });
   }
 }
+
+describe("game-final subtitle states the pick", () => {
+  // Generic stand-in for a road favorite: AWAY -5.5, AWAY wins 31-17 and covers.
+  const roadFavorite = (overrides: GameFinalCopyInput = {}) =>
+    game({
+      awayTeamName: "Away State",
+      homeTeamName: "Home Tech",
+      awayTeamAbbreviation: "AWAY",
+      homeTeamAbbreviation: "HOME",
+      awayTeamId: "away",
+      homeTeamId: "home",
+      spread: 5.5,
+      spreadTeamId: "away",
+      awayScore: 31,
+      homeScore: 17,
+      ...overrides,
+    });
+
+  it("cover: names the picked favorite with its line", () => {
+    const input = roadFavorite({ pickedTeamId: "away" });
+    expect(classifyGameFinal(input).result).toBe("covered");
+    expect(gameFinalPickSubtitle("Test Pool", input)).toBe(
+      "Test Pool · You took AWAY -5.5 · AWAY 31, HOME 17"
+    );
+  });
+
+  it("miss: names the picked underdog with its line, on spicy and plain paths", () => {
+    const input = roadFavorite({ pickedTeamId: "home" });
+    expect(classifyGameFinal(input).result).toBe("missed");
+    const expected = "Test Pool · You took HOME +5.5 · AWAY 31, HOME 17";
+    expect(gameFinalPickSubtitle("Test Pool", input)).toBe(expected);
+    expect(gameFinalPickSubtitle("Test Pool", { ...input, spicyAlerts: false })).toBe(expected);
+    // Titles and quips are untouched by the subtitle.
+    expect(gameFinalPushCopy(input).title).toBe("Tough beat");
+    expect(gameFinalPushCopy({ ...input, spicyAlerts: false })).toEqual({
+      title: "Tough beat",
+      body: "AWAY @ HOME is final.",
+    });
+  });
+
+  it("push: names the pick and its line", () => {
+    const dog = game({ pickedTeamId: "away", spread: 7, spreadTeamId: "home", homeScore: 28, awayScore: 21 });
+    expect(classifyGameFinal(dog).result).toBe("push");
+    expect(gameFinalPickSubtitle("Test Pool", dog)).toBe(
+      "Test Pool · You took MICH +7 · MICH 21, OSU 28"
+    );
+    const fav = game({ pickedTeamId: "home", spread: 7, spreadTeamId: "home", homeScore: 28, awayScore: 21 });
+    expect(classifyGameFinal(fav).result).toBe("push");
+    expect(gameFinalPickSubtitle("Test Pool", fav)).toBe(
+      "Test Pool · You took OSU -7 · MICH 21, OSU 28"
+    );
+  });
+
+  it("straight up: names the team with no line", () => {
+    const loss = roadFavorite({ pickedTeamId: "home", pickMode: "straightUp" });
+    expect(classifyGameFinal(loss).result).toBe("missed");
+    expect(gameFinalPickSubtitle("Test Pool", loss)).toBe(
+      "Test Pool · You took HOME · AWAY 31, HOME 17"
+    );
+    const win = roadFavorite({ pickedTeamId: "away", pickMode: "straightUp" });
+    expect(gameFinalPickSubtitle("Test Pool", win)).toBe(
+      "Test Pool · You took AWAY · AWAY 31, HOME 17"
+    );
+  });
+
+  it("pick'em shows the team with no line", () => {
+    const input = roadFavorite({ pickedTeamId: "home", spread: 0 });
+    expect(gameFinalPickSubtitle("Test Pool", input)).toBe(
+      "Test Pool · You took HOME · AWAY 31, HOME 17"
+    );
+  });
+
+  it("drops the league name, never the pick, when the line would pass 50 characters", () => {
+    const input = roadFavorite({ pickedTeamId: "home" });
+    const subtitle = gameFinalPickSubtitle("The Extremely Long Saturday Office League", input);
+    expect(subtitle).toBe("You took HOME +5.5 · AWAY 31, HOME 17");
+    expect(subtitle!.length).toBeLessThanOrEqual(MAX_GAME_FINAL_SUBTITLE_LENGTH);
+  });
+
+  it("falls back to the matchup when the score is missing, and to null when the pick is unknown", () => {
+    const noScore = roadFavorite({ pickedTeamId: "home", homeScore: null, awayScore: null });
+    expect(gameFinalPickSubtitle("Test Pool", noScore)).toBe(
+      "Test Pool · You took HOME +5.5 · AWAY @ HOME"
+    );
+    expect(gameFinalPickSubtitle("Test Pool", roadFavorite({ pickedTeamId: "other" }))).toBeNull();
+    expect(gameFinalPickSubtitle("Test Pool", null)).toBeNull();
+  });
+});
