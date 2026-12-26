@@ -333,6 +333,75 @@ export function gameFinalPushCopy(input?: GameFinalCopyInput | null): GameFinalC
   }
 }
 
+/** Lock-screen subtitle budget, matching the alert subtitle cap in pushAlert. */
+export const MAX_GAME_FINAL_SUBTITLE_LENGTH = 50;
+
+const SUBTITLE_SEPARATOR = " · ";
+
+function subtitleTeamTag(abbreviation: unknown, name: unknown, fallback: string): string {
+  const short = asNonEmptyString(abbreviation);
+  if (short) return short.replace(/\s+/g, "").slice(0, 6);
+  const full = asNonEmptyString(name);
+  if (full) return full.slice(0, 4).toUpperCase();
+  return fallback;
+}
+
+/**
+ * Game-final subtitle that always names the user's pick, on both the spicy and
+ * plain paths: `{League} · You took {PICK} {+/-line} · {AWAY} {a}, {HOME} {h}`.
+ * The line is from the picked team's side (`-` favorite, `+` underdog); a pick'em
+ * or Straight Up league shows the team alone. When the league name does not fit,
+ * it is dropped rather than the pick. Returns null when the pick is not one of
+ * the two teams, so the caller keeps the existing matchup subtitle.
+ */
+export function gameFinalPickSubtitle(
+  leagueName: unknown,
+  input?: GameFinalCopyInput | null
+): string | null {
+  try {
+    const record = asRecord(input);
+    const picked = asString(record.pickedTeamId);
+    const homeId = asString(record.homeTeamId);
+    const awayId = asString(record.awayTeamId);
+    const pickedHome = picked !== "" && picked === homeId;
+    const pickedAway = picked !== "" && picked === awayId;
+    if (!pickedHome && !pickedAway) return null;
+
+    const away = subtitleTeamTag(record.awayTeamAbbreviation, record.awayTeamName, "AWAY");
+    const home = subtitleTeamTag(record.homeTeamAbbreviation, record.homeTeamName, "HOME");
+    let pick = `You took ${pickedHome ? home : away}`;
+
+    if (resolvePickMode(record.pickMode) !== "straightUp") {
+      const spread = finiteNumber(record.spread);
+      const magnitude = spread == null ? null : Math.abs(spread);
+      const spreadTeamId = asString(record.spreadTeamId);
+      if (magnitude != null && magnitude > 0 && (spreadTeamId === homeId || spreadTeamId === awayId)) {
+        const favorite = spreadTeamId === picked;
+        pick += ` ${favorite ? "-" : "+"}${formatSpread(magnitude)}`;
+      }
+    }
+
+    const homeScore = finiteNumber(record.homeScore);
+    const awayScore = finiteNumber(record.awayScore);
+    const parts = [pick];
+    if (homeScore != null && awayScore != null) {
+      parts.push(`${away} ${formatScore(awayScore)}, ${home} ${formatScore(homeScore)}`);
+    } else {
+      parts.push(`${away} @ ${home}`);
+    }
+    const detail = parts.join(SUBTITLE_SEPARATOR);
+
+    const league = typeof leagueName === "string" ? leagueName.replace(/\s+/g, " ").trim() : "";
+    if (league) {
+      const full = `${league}${SUBTITLE_SEPARATOR}${detail}`;
+      if (full.length <= MAX_GAME_FINAL_SUBTITLE_LENGTH) return full;
+    }
+    return detail;
+  } catch {
+    return null;
+  }
+}
+
 /** Every line a scenario can send for this input, in pool order. For tests and review. */
 export function renderScenarioLines(
   scenario: GameFinalScenario,
