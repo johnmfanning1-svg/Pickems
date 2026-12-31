@@ -76,7 +76,7 @@ export function activeBowlWeekFromSlate(input: {
     groupId: input.groupId,
     weekId: input.weekId,
     weekRef: input.weekRef,
-    week: input.week,
+    week: { ...input.week },
     leagueName: input.leagueName,
     memberIds: input.memberIds,
     games,
@@ -93,7 +93,19 @@ export function bowlPushWeeksForStatuses(
   return [...weeks].filter((week) => allowed.has(String(week.week.status ?? "")));
 }
 
-async function ensurePicksLoaded(weeks: readonly ActiveBowlWeek[]): Promise<void> {
+/** Keep playoff-push preload aligned with Firestore after lock/score in the same run. */
+export function patchCachedBowlWeek(
+  cache: Map<string, ActiveBowlWeek>,
+  groupId: string,
+  weekId: string,
+  patch: Record<string, unknown>
+): void {
+  const row = cache.get(`${groupId}\0${weekId}`);
+  if (!row) return;
+  Object.assign(row.week, patch);
+}
+
+export async function ensurePicksLoaded(weeks: readonly ActiveBowlWeek[]): Promise<void> {
   const loads: Promise<void>[] = [];
   for (const week of weeks) {
     if (week.picksLoaded) continue;

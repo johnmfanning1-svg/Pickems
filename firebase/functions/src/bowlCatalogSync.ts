@@ -99,6 +99,13 @@ function timestampMillis(value: unknown): number | null {
   return null;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (value == null || typeof value !== "object") return false;
+  if (Array.isArray(value)) return false;
+  if (timestampMillis(value) != null) return false;
+  return true;
+}
+
 function fieldValueEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   const aMs = timestampMillis(a);
@@ -107,7 +114,49 @@ function fieldValueEqual(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((item, i) => fieldValueEqual(item, b[i]));
   }
+  if (isPlainRecord(a) && isPlainRecord(b)) {
+    const aKeys = Object.keys(a).sort();
+    const bKeys = Object.keys(b).sort();
+    if (aKeys.length !== bKeys.length) return false;
+    return aKeys.every((key, i) => key === bKeys[i] && fieldValueEqual(a[key], b[key]));
+  }
   return false;
+}
+
+function isFieldValueDelete(value: unknown): boolean {
+  return (
+    value != null &&
+    typeof value === "object" &&
+    ("__delete" in (value as object) || (value as { _methodName?: string })._methodName === "FieldValue.delete")
+  );
+}
+
+function isFieldValueServerTimestamp(value: unknown): boolean {
+  return (
+    value != null &&
+    typeof value === "object" &&
+    ("__serverTimestamp" in (value as object) ||
+      (value as { _methodName?: string })._methodName === "FieldValue.serverTimestamp")
+  );
+}
+
+/** Apply a Firestore update patch to an in-memory doc (no FieldValue sentinels). */
+export function materializeFirestorePatch(
+  stored: Record<string, unknown>,
+  patch: Record<string, unknown>,
+  nowMs: number
+): Record<string, unknown> {
+  const out = { ...stored };
+  for (const [key, value] of Object.entries(patch)) {
+    if (isFieldValueDelete(value)) {
+      delete out[key];
+    } else if (isFieldValueServerTimestamp(value)) {
+      out[key] = Timestamp.fromMillis(nowMs);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 /** Week merge patch for catalog sync — omits keys that already match stored week data. */
@@ -412,6 +461,8 @@ export type CatalogGameSyncPlan = {
   playoffBecamePickable: boolean;
   /** Real-team swap pick clears are skipped on locked weeks (picks are frozen at lock). */
   pickClearRemovedTeamIds: Set<string>;
+  /** Post-transaction game fields (transaction-time read + patch, sentinels materialized). */
+  writtenData?: Record<string, unknown>;
 };
 
 /** Pure patch planner for one stored game + ESPN payload (re-run inside transactions). */
@@ -510,7 +561,10 @@ async function applyCatalogGameSyncTransaction(
     }
     if (Object.keys(next.patch).length === 0) return;
     txn.update(gameRef, next.patch);
-    plan = next;
+    plan = {
+      ...next,
+      writtenData: materializeFirestorePatch(data, next.patch, txnNow),
+    };
   });
   return plan;
 }
@@ -705,7 +759,9 @@ export async function syncBowlCatalogSlate(
       pickClears.push({ gameId: item.id, removedTeamIds: applied.pickClearRemovedTeamIds });
     }
     const row = slateById.get(item.id);
-    if (row) Object.assign(row.data, applied.patch);
+    if (row && applied.writtenData) {
+      row.data = applied.writtenData;
+    }
   }
 
   let pickDeleteWrites = 0;

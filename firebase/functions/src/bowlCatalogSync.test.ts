@@ -4,6 +4,7 @@ import {
   bowlCatalogWeekMergePatch,
   buildCatalogGameSyncPatch,
   catalogGameLockMirrorChanged,
+  materializeFirestorePatch,
   catalogLeagueSpreadUnset,
   catalogLockedSpreadUnset,
   catalogSpreadSyncPatch,
@@ -551,6 +552,44 @@ describe("bowlCatalogSync guards", () => {
     ).toHaveLength(0);
   });
 
+  it("bowlCatalogWeekMergePatch returns null when gameKickoffs maps match by value", () => {
+    const ms = 1_700_000_000_000;
+    const kickA = { g1: Timestamp.fromMillis(ms), g2: Timestamp.fromMillis(ms + 1000) };
+    const kickB = { g2: Timestamp.fromMillis(ms + 1000), g1: Timestamp.fromMillis(ms) };
+    const week = {
+      slateSize: 2,
+      slateSource: "bowlCatalog",
+      bowlFullSlate: true,
+      pickLockMode: "rolling",
+      gameKickoffs: kickA,
+      gameIds: ["g1", "g2"],
+    };
+    const patch = {
+      slateSize: 2,
+      slateSource: "bowlCatalog",
+      bowlFullSlate: true,
+      pickLockMode: "rolling",
+      gameKickoffs: kickB,
+      gameIds: ["g1", "g2"],
+    };
+    expect(bowlCatalogWeekMergePatch(week, patch)).toBeNull();
+  });
+
+  it("materializeFirestorePatch replaces serverTimestamp sentinels for in-memory slate", () => {
+    const merged = materializeFirestorePatch(
+      { playoffPickableNotifyPending: false },
+      {
+        playoffPickableNotifyPending: true,
+        playoffPickableNotifyPendingAt: { __serverTimestamp: true },
+      },
+      1_700_000_000_000
+    );
+    expect(merged.playoffPickableNotifyPending).toBe(true);
+    expect((merged.playoffPickableNotifyPendingAt as { toMillis: () => number }).toMillis()).toBe(
+      1_700_000_000_000
+    );
+  });
+
   it("bowlCatalogWeekMergePatch returns null when week fields already match", () => {
     const ms = 1_700_000_000_000;
     const week = {
@@ -568,6 +607,16 @@ describe("bowlCatalogSync guards", () => {
       pickDeadline: Timestamp.fromMillis(ms),
     };
     expect(bowlCatalogWeekMergePatch(week, patch)).toBeNull();
+  });
+
+  it("catalogGameLockMirrorChanged is false when scorer publishes final phases and liveIds", () => {
+    const ms = 1_700_000_000_000;
+    const kickoffs = { g1: Timestamp.fromMillis(ms) };
+    const phases = { g1: "in" };
+    const liveIds = ["g1"];
+    expect(
+      catalogGameLockMirrorChanged({ kickoffs, phases, liveIds }, kickoffs, phases, liveIds)
+    ).toBe(false);
   });
 
   it("catalogGameLockMirrorChanged detects phase and kickoff deltas only", () => {

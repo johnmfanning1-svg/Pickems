@@ -145,6 +145,7 @@ import {
 import {
   activeBowlWeekFromSlate,
   bowlPushWeeksForStatuses,
+  patchCachedBowlWeek,
   processPlayoffPickablePendingNotifications,
   refreshActiveBowlWeekGames,
   runBowlDayBeforeReminders,
@@ -996,6 +997,8 @@ export const lockAndScoreWeeks = onSchedule(
           "deadline_locked",
           { groupId, weekId }
         );
+        week.status = "locked";
+        patchCachedBowlWeek(bowlWeeksForPush, groupId, weekId, { status: "locked" });
       }
 
       let anyFinalizedThisPass = false;
@@ -1216,6 +1219,8 @@ export const lockAndScoreWeeks = onSchedule(
       const anyGameFinal = updatedGames.some((g) => g.status === "final");
       if ((week.status === "locked" || week.status === "picking") && allFinal) {
         await scoreWeek(groupId, weekId, week.weekNumber as number, updatedGames, memberIds, pickMode);
+        week.status = "scored";
+        patchCachedBowlWeek(bowlWeeksForPush, groupId, weekId, { status: "scored" });
       } else if (anyGameFinal) {
         // Rolling weeks stay `picking` until the last kickoff; refresh on those finals too,
         // and self-heal a standings doc still pointing at last week.
