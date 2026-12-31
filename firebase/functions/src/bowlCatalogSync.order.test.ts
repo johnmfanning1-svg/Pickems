@@ -81,7 +81,12 @@ const mockWeekRef = {
       return { get: async () => ({ docs: picksDocs, empty: picksDocs.length === 0 }) };
     }
     if (name === "gameLock") {
-      return { doc: () => ({ set: vi.fn().mockResolvedValue(undefined) }) };
+      return {
+        doc: () => ({
+          get: async () => ({ exists: false, data: () => ({}) }),
+          set: vi.fn().mockResolvedValue(undefined),
+        }),
+      };
     }
     return {};
   },

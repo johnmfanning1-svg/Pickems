@@ -34,7 +34,13 @@ import {
   userFacingWeekLabel,
   type BowlSeasonRules,
 } from "./bowlWeek";
-import { bowlGameAllowsEspnScoreUpdate, syncBowlCatalogSlate, type BowlCatalogSyncOptions } from "./bowlCatalogSync";
+import {
+  bowlGameAllowsEspnScoreUpdate,
+  catalogGameLockMirrorChanged,
+  syncBowlCatalogSlate,
+  type BowlCatalogSyncOptions,
+  type BowlSlateGameDoc,
+} from "./bowlCatalogSync";
 import {
   buildScoreboardFetchTargets,
   bowlWeekCatalogEvents,
@@ -136,7 +142,14 @@ import {
   tookTheLeadRecipients,
   userIdsWithPicks,
 } from "./leadAlert";
-import { processPlayoffPickablePendingNotifications, runBowlDayBeforeReminders } from "./bowlPushNotify";
+import {
+  activeBowlWeekFromSlate,
+  bowlPushWeeksForStatuses,
+  processPlayoffPickablePendingNotifications,
+  refreshActiveBowlWeekGames,
+  runBowlDayBeforeReminders,
+  type ActiveBowlWeek,
+} from "./bowlPushNotify";
 
 initializeApp();
 const db = getFirestore();
@@ -744,15 +757,39 @@ function bowlCatalogSyncOptions(
  * Mode B also runs `syncBowlCatalogSlate`, which writes the full-catalog
  * kickoff map (and `liveIds` as games finalize) on `gameLock/current`.
  */
+function rememberBowlWeekForPush(
+  cache: Map<string, ActiveBowlWeek>,
+  input: {
+    groupId: string;
+    weekId: string;
+    weekRef: DocumentReference;
+    week: Record<string, unknown>;
+    leagueName: string;
+    memberIds: string[];
+    gamesDocs: BowlSlateGameDoc[];
+  }
+): void {
+  const row = activeBowlWeekFromSlate({
+    groupId: input.groupId,
+    weekId: input.weekId,
+    weekRef: input.weekRef,
+    week: input.week,
+    leagueName: input.leagueName,
+    memberIds: input.memberIds,
+    gamesDocs: input.gamesDocs,
+  });
+  if (row) cache.set(`${input.groupId}\0${input.weekId}`, row);
+}
+
 async function publishSelectionKickoffCatalog(
   weekDoc: QueryDocumentSnapshot,
   eventsByScoreboardWeek: Map<number, EspnEvent[]>,
   postseasonByEspnWeek: Map<number, EspnEvent[]>,
   syncOptions?: BowlCatalogSyncOptions,
   playoffPickableOut?: Set<string>
-): Promise<void> {
+): Promise<BowlSlateGameDoc[] | null> {
   const weekNumber = weekDoc.data().weekNumber;
-  if (typeof weekNumber !== "number") return;
+  if (typeof weekNumber !== "number") return null;
   const data = weekDoc.data();
   const bowl =
     isBowlWeekId(weekDoc.id) ||
@@ -760,32 +797,38 @@ async function publishSelectionKickoffCatalog(
   const events = bowl
     ? bowlWeekCatalogEvents(weekDoc.id, data, postseasonByEspnWeek)
     : eventsByScoreboardWeek.get(espnScoreboardWeek(weekNumber)) ?? [];
-  if (!events || events.length === 0) return;
+  if (!events || events.length === 0) return null;
   if (isBowlFullSlateWeek(data, weekDoc.id)) {
     const syncResult = await syncBowlCatalogSlate(weekDoc.ref, weekDoc.id, data, events, syncOptions);
     if (syncResult && playoffPickableOut) {
       for (const id of syncResult.playoffPickableGameIds) playoffPickableOut.add(id);
     }
-    return;
+    return syncResult?.gamesDocs ?? null;
   }
   const millisById = kickoffsMillisByEspnEventId(events);
   const ids = Object.keys(millisById);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return null;
   const kickoffs: Record<string, Timestamp> = {};
   const phases: Record<string, string> = {};
   for (const id of ids) {
     kickoffs[id] = Timestamp.fromMillis(millisById[id]);
     phases[id] = "pre";
   }
-  await weekDoc.ref.collection("gameLock").doc("current").set(
-    {
-      kickoffs,
-      phases,
-      liveIds: [],
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
+  const lockRef = weekDoc.ref.collection("gameLock").doc("current");
+  const lockSnap = await lockRef.get();
+  const lockExisting = lockSnap.exists ? lockSnap.data() : undefined;
+  if (catalogGameLockMirrorChanged(lockExisting, kickoffs, phases, [])) {
+    await lockRef.set(
+      {
+        kickoffs,
+        phases,
+        liveIds: [],
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  }
+  return null;
 }
 
 /** Lock weeks past deadline; score finals from ESPN. Also catalogs Selection kickoffs. */
@@ -794,6 +837,7 @@ export const lockAndScoreWeeks = onSchedule(
   async () => {
   const now = Date.now();
   const playoffPickableGameIds = new Set<string>();
+  const bowlWeeksForPush = new Map<string, ActiveBowlWeek>();
   const groups = await db.collection("groups").get();
   const activeWeeksByGroup: Array<{
     groupDoc: QueryDocumentSnapshot;
@@ -838,14 +882,29 @@ export const lockAndScoreWeeks = onSchedule(
 
   for (const { selectionWeeks, groupDoc } of activeWeeksByGroup) {
     const syncOptions = bowlCatalogSyncOptions(groupDoc.data()?.rules, postseasonByEspnWeek);
+    const memberIds = (groupDoc.data().memberIds as string[]) ?? [];
+    const leagueName = leagueDisplayName(groupDoc.data()?.name);
     for (const weekDoc of selectionWeeks) {
-      await publishSelectionKickoffCatalog(
+      const gamesDocs = await publishSelectionKickoffCatalog(
         weekDoc,
         byWeek,
         postseasonByEspnWeek,
         syncOptions,
         playoffPickableGameIds
       );
+      if (gamesDocs && gamesDocs.length > 0) {
+        const refreshed = await weekDoc.ref.get();
+        const weekData = refreshed.exists ? (refreshed.data() ?? weekDoc.data()) : weekDoc.data();
+        rememberBowlWeekForPush(bowlWeeksForPush, {
+          groupId: groupDoc.id,
+          weekId: weekDoc.id,
+          weekRef: weekDoc.ref,
+          week: weekData,
+          leagueName,
+          memberIds,
+          gamesDocs,
+        });
+      }
     }
   }
 
@@ -864,6 +923,7 @@ export const lockAndScoreWeeks = onSchedule(
       const pickMode = resolveWeekPickMode(week.pickMode, leaguePickMode);
       const rolling = isRollingLock(week.pickLockMode);
 
+      let gamesDocs: BowlSlateGameDoc[] | null = null;
       if (isBowlFullSlateWeek(week, weekId)) {
         const catalogEvents = bowlWeekCatalogEvents(weekId, week, postseasonByEspnWeek);
         if (catalogEvents.length > 0) {
@@ -871,20 +931,38 @@ export const lockAndScoreWeeks = onSchedule(
           const syncResult = await syncBowlCatalogSlate(weekDoc.ref, weekId, week, catalogEvents, {
             groupRules: groupDoc.data()?.rules as { bowlSeason?: BowlSeasonRules | null },
             playoffEventIds: playoffIdsForSync,
+            skipGameLockMirror: true,
           });
           if (syncResult) {
             for (const id of syncResult.playoffPickableGameIds) playoffPickableGameIds.add(id);
+            gamesDocs = syncResult.gamesDocs;
           }
         }
       }
 
-      const gamesSnap = await weekDoc.ref.collection("games").get();
+      const gamesSnap =
+        gamesDocs != null && gamesDocs.length > 0
+          ? { docs: gamesDocs, empty: gamesDocs.length === 0 }
+          : await weekDoc.ref.collection("games").get();
       if (gamesSnap.empty) {
         if (week.status === "picking") {
           await materializeNominations(groupId, weekId);
         }
         continue;
       }
+
+      rememberBowlWeekForPush(bowlWeeksForPush, {
+        groupId,
+        weekId,
+        weekRef: weekDoc.ref,
+        week,
+        leagueName,
+        memberIds,
+        gamesDocs: gamesSnap.docs as BowlSlateGameDoc[],
+      });
+
+      const gameLockSnap = await weekDoc.ref.collection("gameLock").doc("current").get();
+      const gameLockExisting = gameLockSnap.exists ? gameLockSnap.data() : undefined;
 
       if (rolling && week.status === "picking") {
         await revealLockedGames({
@@ -1115,16 +1193,19 @@ export const lockAndScoreWeeks = onSchedule(
       }
 
       if (Object.keys(lockPhases).length > 0) {
-        await weekDoc.ref.collection("gameLock").doc("current").set(
-          {
-            kickoffs: lockKickoffs,
-            phases: lockPhases,
-            // Non-pregame ids. Rules `hasAny` this list instead of walking `phases`.
-            liveIds: phaseLockedGameIds(updatedGames),
-            updatedAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
+        const liveIds = phaseLockedGameIds(updatedGames);
+        if (catalogGameLockMirrorChanged(gameLockExisting, lockKickoffs, lockPhases, liveIds)) {
+          await weekDoc.ref.collection("gameLock").doc("current").set(
+            {
+              kickoffs: lockKickoffs,
+              phases: lockPhases,
+              // Non-pregame ids. Rules `hasAny` this list instead of walking `phases`.
+              liveIds,
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
       }
 
       if (noPickGames.length > 0) {
@@ -1165,6 +1246,11 @@ export const lockAndScoreWeeks = onSchedule(
         }
       }
 
+      const cachedBowlWeek = bowlWeeksForPush.get(`${groupId}\0${weekId}`);
+      if (cachedBowlWeek) {
+        refreshActiveBowlWeekGames(cachedBowlWeek, updatedGames);
+      }
+
       if (scoreChangedGameIds.size > 0 || allFinal) {
         const rules = (groupDoc.data()?.rules ?? {}) as {
           allowLatePicks?: unknown;
@@ -1196,8 +1282,15 @@ export const lockAndScoreWeeks = onSchedule(
     }
   }
 
+  const pushMarkerWeeks = bowlPushWeeksForStatuses(bowlWeeksForPush.values(), ["picking", "locked"]);
+  const pushPickingWeeks = bowlPushWeeksForStatuses(bowlWeeksForPush.values(), ["picking"]);
+  const playoffPreload =
+    pushMarkerWeeks.length > 0 || pushPickingWeeks.length > 0
+      ? { markerWeeks: pushMarkerWeeks, pickingWeeks: pushPickingWeeks }
+      : undefined;
+
   try {
-    await processPlayoffPickablePendingNotifications(db, now, [...playoffPickableGameIds]);
+    await processPlayoffPickablePendingNotifications(db, now, [...playoffPickableGameIds], playoffPreload);
   } catch (err) {
     logger.error("playoff pickable notify failed", { error: String(err) });
   }

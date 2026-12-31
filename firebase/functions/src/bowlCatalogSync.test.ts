@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EspnEvent } from "./espn";
 import {
+  bowlCatalogWeekMergePatch,
   buildCatalogGameSyncPatch,
+  catalogGameLockMirrorChanged,
   catalogLeagueSpreadUnset,
   catalogLockedSpreadUnset,
   catalogSpreadSyncPatch,
@@ -9,6 +11,7 @@ import {
   removedRealTeamIds,
   teamFieldsRefreshPatch,
 } from "./bowlCatalogSync";
+import { Timestamp } from "firebase-admin/firestore";
 import { gameEffectivelyLocked, hasLockedSpread } from "./spreadLock";
 import { isBowlFullSlateWeek } from "./bowlWeek";
 
@@ -518,6 +521,73 @@ describe("bowlCatalogSync guards", () => {
         Date.now()
       ).patch
     ).toEqual({});
+  });
+
+  it("buildCatalogGameSyncPatch skips catalog txn when live spread unchanged", () => {
+    const kickoff = { toMillis: () => Date.now() + 86_400_000 };
+    const stored = {
+      ...ESPN_LINE,
+      kickoff,
+      status: "scheduled",
+      liveSpread: 6.5,
+      liveSpreadTeamId: "254",
+    };
+    const payload = {
+      ...ESPN_LINE,
+      kickoff,
+      liveSpread: 6.5,
+      liveSpreadTeamId: "254",
+    };
+    expect(
+      Object.keys(
+        buildCatalogGameSyncPatch(
+          { status: "picking", pickLockMode: "firstKickoff", pickDeadline: Date.now() + 86_400_000 },
+          stored,
+          payload,
+          "g1",
+          Date.now()
+        ).patch
+      )
+    ).toHaveLength(0);
+  });
+
+  it("bowlCatalogWeekMergePatch returns null when week fields already match", () => {
+    const ms = 1_700_000_000_000;
+    const week = {
+      slateSize: 42,
+      slateSource: "bowlCatalog",
+      bowlFullSlate: true,
+      pickLockMode: "rolling",
+      pickDeadline: Timestamp.fromMillis(ms),
+    };
+    const patch = {
+      slateSize: 42,
+      slateSource: "bowlCatalog",
+      bowlFullSlate: true,
+      pickLockMode: "rolling",
+      pickDeadline: Timestamp.fromMillis(ms),
+    };
+    expect(bowlCatalogWeekMergePatch(week, patch)).toBeNull();
+  });
+
+  it("catalogGameLockMirrorChanged detects phase and kickoff deltas only", () => {
+    const ms = 1_700_000_000_000;
+    const kickoffs = { g1: Timestamp.fromMillis(ms) };
+    const phases = { g1: "in" };
+    const existing = {
+      kickoffs: { g1: Timestamp.fromMillis(ms) },
+      phases: { g1: "pre" },
+      liveIds: [],
+    };
+    expect(catalogGameLockMirrorChanged(existing, kickoffs, phases, ["g1"])).toBe(true);
+    expect(
+      catalogGameLockMirrorChanged(
+        { kickoffs, phases, liveIds: ["g1"] },
+        kickoffs,
+        phases,
+        ["g1"]
+      )
+    ).toBe(false);
   });
 
   it("espn events carry kickoff for mirror merge", () => {

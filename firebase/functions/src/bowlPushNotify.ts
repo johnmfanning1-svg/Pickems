@@ -37,7 +37,75 @@ export type ActiveBowlWeek = {
   memberIds: string[];
   games: BowlDayGame[];
   picksByUserId: Map<string, Record<string, string>>;
+  /** When false, picks were not loaded yet (lazy load before notifying). */
+  picksLoaded?: boolean;
 };
+
+export type PlayoffNotifyPreload = {
+  pickingWeeks: ActiveBowlWeek[];
+  markerWeeks: ActiveBowlWeek[];
+};
+
+export function refreshActiveBowlWeekGames(
+  week: ActiveBowlWeek,
+  games: ReadonlyArray<{ id: string }>
+): void {
+  const byId = new Map(games.map((g) => [g.id, g as Record<string, unknown>]));
+  week.games = week.games.map((game) => {
+    const next = byId.get(game.id);
+    return next ? ({ ...game, ...next } as BowlDayGame) : game;
+  });
+}
+
+export function activeBowlWeekFromSlate(input: {
+  groupId: string;
+  weekId: string;
+  weekRef: DocumentReference;
+  week: Record<string, unknown>;
+  leagueName: string;
+  memberIds: string[];
+  gamesDocs: Array<{ id: string; data: () => Record<string, unknown> }>;
+}): ActiveBowlWeek | null {
+  if (!isBowlFullSlateWeek(input.week, input.weekId)) return null;
+  if (input.gamesDocs.length === 0) return null;
+  const games: BowlDayGame[] = input.gamesDocs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as BowlDayGame[];
+  return {
+    groupId: input.groupId,
+    weekId: input.weekId,
+    weekRef: input.weekRef,
+    week: input.week,
+    leagueName: input.leagueName,
+    memberIds: input.memberIds,
+    games,
+    picksByUserId: new Map(),
+    picksLoaded: false,
+  };
+}
+
+export function bowlPushWeeksForStatuses(
+  weeks: Iterable<ActiveBowlWeek>,
+  statuses: readonly string[]
+): ActiveBowlWeek[] {
+  const allowed = new Set(statuses);
+  return [...weeks].filter((week) => allowed.has(String(week.week.status ?? "")));
+}
+
+async function ensurePicksLoaded(weeks: readonly ActiveBowlWeek[]): Promise<void> {
+  const loads: Promise<void>[] = [];
+  for (const week of weeks) {
+    if (week.picksLoaded) continue;
+    loads.push(
+      (async () => {
+        week.picksByUserId = await loadPicksByUser(week.weekRef);
+        week.picksLoaded = true;
+      })()
+    );
+  }
+  await Promise.all(loads);
+}
 
 const DEDUPE_COLLECTION = "pushDedupe";
 
@@ -113,12 +181,19 @@ export function shouldClearPlayoffPickablePending(
 export async function processPlayoffPickablePendingNotifications(
   db: Firestore,
   nowMs: number,
-  extraGameIds: readonly string[] = []
+  extraGameIds: readonly string[] = [],
+  preload?: PlayoffNotifyPreload
 ): Promise<void> {
-  const pickingWeeks = await loadPickingBowlWeeksForPush(db);
-  const markerWeeks = await loadBowlWeeksForPush(db, ["picking", "locked"]);
+  const markerWeeks =
+    preload?.markerWeeks ?? (await loadBowlWeeksForPush(db, ["picking", "locked"]));
   const gameIds = new Set([...collectPendingPlayoffGameIds(markerWeeks), ...extraGameIds]);
   if (gameIds.size === 0) return;
+
+  const pickingWeeks =
+    preload?.pickingWeeks ?? (await loadPickingBowlWeeksForPush(db));
+  if (preload?.pickingWeeks) {
+    await ensurePicksLoaded(pickingWeeks);
+  }
 
   for (const gameId of gameIds) {
     const allClear = await notifyOnePlayoffGamePickable(db, gameId, pickingWeeks, nowMs);
